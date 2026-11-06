@@ -162,6 +162,10 @@ def test_stage_compose_observability_services_present() -> None:
             missing.append(f"{service}: stage port default missing ({port_default})")
         if "127.0.0.1" not in block:
             missing.append(f"{service}: must bind 127.0.0.1 only")
+        if service in ("prometheus", "grafana", "loki", "tempo") and (
+            f"{service}-stage-data" not in block
+        ):
+            missing.append(f"{service}: dedicated *-stage-data volume missing")
     assert not missing, missing
 
 

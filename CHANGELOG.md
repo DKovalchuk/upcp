@@ -20,6 +20,11 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - Surface-aware observability: `X-Request-ID` prefixed `web:`/`agent:` (sanitized), `surface` field in JSON logs, span attrs `upcp.auth.surface`, additive metrics label `surface`
 - Aspect-review (independent) → 8 findings fixed in-branch (`fail-closed scopes`, rate fail-open+threadpool, MCP identity args, JWT memo, AC gaps); medium/low → TASK-0178
 
+### Observability — stage contour (TASK-0180)
+- `docker-compose.stage.yml`: prometheus/grafana/loki/tempo/otel-collector under the `observability` profile — stage ports 39093/33002/3102/3202/4321/4322 (disjoint from dev/test), loopback-only binds, dedicated `*-stage-data` volumes; CI deploy jobs never activate the profile
+- Stage scrape config `observability/prometheus-stage.yml` (`environment: stage` label, no pushgateway job); app `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`; `opentelemetry-exporter-otlp-proto-grpc` added to requirements (OTLP export activates on the next image build — until then the existing console fallback)
+- `.env.stage.example` observability ports section + runbook (`docs/11` §Observability, `docs/ops/observability-stack.md` §8.1); 5 contract tests in `test_observability_configs.py`
+
 ### Docs
 - `docs/security/auth-rbac` (EN/RU) rewritten for dependency-based auth + agent key TTL/scopes; rate-limit docs describe the two-layer scheme; `.env.example` +4 rate vars + agent TTL
 
