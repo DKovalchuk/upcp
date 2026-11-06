@@ -404,6 +404,38 @@ curl http://localhost:3100/ready                   # Loki
 curl http://localhost:3200/ready                   # Tempo
 ```
 
+### 8.1 Stage environment (TASK-0180)
+
+The stage stack (`docker-compose.stage.yml`, project `upcp-stage`) carries the
+same five services under the `observability` profile — CI deploy jobs never
+activate it (`.gitlab-ci.yml` unchanged), and profiled containers survive a
+deploy-style `up -d --remove-orphans` (verified 2026-11-06):
+
+```bash
+# start (env-precedence: unset shell values BEFORE --env-file — see docs/11)
+env -u UPCP_PORT_PROMETHEUS -u UPCP_PORT_GRAFANA -u GRAFANA_ADMIN_PASSWORD \
+  -u UPCP_SECRET_KEY docker compose -f docker-compose.stage.yml \
+  --env-file .env.stage --profile observability \
+  up -d prometheus grafana loki tempo otel-collector
+
+# verify (stage ports)
+curl http://localhost:39093/-/ready                 # Prometheus
+curl http://localhost:33002/api/health              # Grafana (admin/admin_stage)
+curl http://localhost:3102/ready                    # Loki
+curl http://localhost:3202/ready                    # Tempo
+```
+
+Stage specifics:
+
+- scrape config: `observability/prometheus-stage.yml` (label
+  `environment: stage`, no pushgateway job — stage runs no security suites);
+- app → collector: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`
+  in the `app` service; traces reach Tempo only after the image build that
+  ships `opentelemetry-exporter-otlp-proto-grpc` (until then the app logs
+  `OTLP exporter not installed, using console` — TASK-0180 deviation);
+- Grafana password is seeded once per volume (`admin_stage` default);
+  reset via `docker volume rm upcp-stage_grafana-stage-data`.
+
 ## 9. Ports (observability)
 
 | Service | Port | Purpose |
@@ -416,3 +448,13 @@ curl http://localhost:3200/ready                   # Tempo
 | Grafana | 33000 | UI |
 | Loki | 3100 | Log API |
 | Tempo | 3200 | Trace API |
+
+Stage host bindings (loopback only, `UPCP_PORT_*` → see docs/11):
+
+| Service | Dev | Test | Stage |
+|---------|-----|------|-------|
+| Prometheus | 39090 | 39091 | 39093 |
+| Grafana | 33000 | 33001 | 33002 |
+| Loki | — | 3101 | 3102 |
+| Tempo | — | 3201 | 3202 |
+| OTel gRPC / HTTP | — | 4319 / 4320 | 4321 / 4322 |

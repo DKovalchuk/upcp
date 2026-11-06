@@ -68,6 +68,28 @@ app/redis healthy, login probe **401** (напрямую и через nginx).
 `/builds` в постоянный хост-каталог — пока не закрыто, каждый деплой
 заново сотрёт данные stage (и dev).
 
+**TASK-0180 DONE 2026-11-06 — контур наблюдаемости для stage (MR !109)**:
+запрос владельца «Запусти контур наблюдаемости для стейджа» → 5 сервисов
+(prometheus/grafana/loki/tempo/otel-collector) в `docker-compose.stage.yml`
+под профилем `observability`, stage-порты **39093/33002/3102/3202/4321/4322**
+(изолированы от dev/test, T4-гейт), `app` → `OTEL_EXPORTER_OTLP_ENDPOINT
+=http://otel-collector:4317`, новый `observability/prometheus-stage.yml`
+(скрейп `app:8080/metrics`, `environment: stage`, без pushgateway),
+`opentelemetry-exporter-otlp-proto-grpc` в requirements, секция портов в
+`.env.stage.example`. TDD: red `4 failed` → green `11 passed`; локально
+**1578 passed / cov 91.44%**, ruff/format/mypy(119) чисто. **Live-верификация**:
+targets up ×3, `up{job="upcp-app"}=1`, grafana `/api/health` + provisioned
+datasources (admin_stage), loki/tempo `/ready` 200, collector ready, login
+**401** (напрямую и через nginx), ноль ERROR-логов app. **Девиация**: трейсы
+в Tempo оживут после следующего билда образа (пакета в образе нет —
+console-fallback до этого). **Пойманная ловушка**: shell-наследие root
+`.env` перебило дефолты (первый запуск — на dev-портах) → создан untracked
+`.env.stage` + паттерн `env -u … --env-file .env.stage` (задокументировано
+в docs/11 §Observability и observability-stack §8.1); данные stage-БД при
+всех пересозданиях целы (0023/2/139). `.gitlab-ci.yml` не менялся;
+profiled-контейнеры переживают deploy-style `up --remove-orphans`
+(scratch-проверка). Evidence: `tasks/TASK-0180-stage-observability.md`.
+
 **TASK-0179 DONE 2026-11-04 — quality-gate fallout (MR !106 merged)**:
 первый запуск hard-gate на коде пачки (develop **#536 RED** — MR-пайплайны
 gate не запускают): 4 кластера. **authz ×2 + perf ×25**: фикстуры чеканили

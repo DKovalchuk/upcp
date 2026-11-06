@@ -12,9 +12,17 @@ All external-facing ports use `UPCP_PORT_*` prefix:
 | `UPCP_PORT_BACKEND` | 38080 | 38082 | 38081 | 38081 |
 | `UPCP_PORT_POSTGRES` | 35432 | 35434 | 35433 | 35433 |
 | `UPCP_PORT_REDIS` | 36380 | — | 36382 | 36380 |
-| `UPCP_PORT_PROMETHEUS` | 39090 | 39091 | — | 39090 |
+| `UPCP_PORT_PROMETHEUS` | 39090 | 39091 | 39093 | 39090 |
 | `UPCP_PORT_PUSHGATEWAY` | — | 39092 | — | — |
-| `UPCP_PORT_GRAFANA` | 33000 | 33001 | — | 33000 |
+| `UPCP_PORT_GRAFANA` | 33000 | 33001 | 33002 | 33000 |
+| `UPCP_PORT_LOKI` | — | 3101 | 3102 | — |
+| `UPCP_PORT_TEMPO` | — | 3201 | 3202 | — |
+| `UPCP_PORT_OTEL_GRPC` | — | 4319 | 4321 | — |
+| `UPCP_PORT_OTEL_HTTP` | — | 4320 | 4322 | — |
+
+Stage contour values (`39093`/`33002`/`3102`/`3202`/`4321`/`4322`) live in
+`.env.stage.example` (TASK-0180) and are disjoint from dev/test so all three
+stacks can run simultaneously.
 
 ## Environment Files
 
@@ -66,5 +74,14 @@ See [ENVIRONMENTS.md](./ENVIRONMENTS.md) for login/password for each environment
 Observability services are optional and use Docker profile:
 
 ```bash
+# dev (root compose)
 docker compose --env-file .env.dev --profile observability up
+
+# stage (TASK-0180) — unset shell UPCP_PORT_*/GRAFANA_ADMIN_PASSWORD first:
+# the launcher's root .env would otherwise override .env.stage at compose
+# interpolation (precedence: OS env > --env-file > compose-dir .env)
+env -u UPCP_PORT_PROMETHEUS -u UPCP_PORT_GRAFANA -u GRAFANA_ADMIN_PASSWORD \
+  -u UPCP_SECRET_KEY docker compose -f docker-compose.stage.yml \
+  --env-file .env.stage --profile observability \
+  up -d prometheus grafana loki tempo otel-collector
 ```
