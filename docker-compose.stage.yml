@@ -99,9 +99,14 @@ services:
   # Started manually on the host, never by the CI deploy jobs:
   #   docker compose -f docker-compose.stage.yml --profile observability \
   #     up -d prometheus grafana loki tempo otel-collector
-  # NB: a shell inheriting the repo .env (UPCP_PORT_*, GRAFANA_ADMIN_PASSWORD)
-  # overrides these defaults with dev values — unset those first
-  # (memory: compose env-precedence).
+  # NB (env-precedence, caught live 2026-11-06): BOTH layers must be handled —
+  # the compose-dir root .env carries dev UPCP_PORT_*/GRAFANA_ADMIN_PASSWORD
+  # (replaced via --env-file .env.stage) AND an inherited shell env beats
+  # --env-file (strip via env -u …). See docs/11-docker-and-ports.md §
+  # Observability for the exact command.
+  # Note: with the profile off and the OTLP package present (next image build),
+  # the app's exporter retries against the missing collector — harmless but
+  # noisy; stop/start the contour with the profile commands above.
 
   prometheus:
     image: prom/prometheus:latest
