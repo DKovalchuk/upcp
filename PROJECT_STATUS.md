@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-04
+Updated: 2026-11-06
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 Current Task: **ПАЧКА SPEC-0028/0029 DONE 2026-11-04 — Auth rework +
@@ -23,6 +23,27 @@ medium/low → **TASK-0178** (в очереди). Финальные гейты:
 coverage 91.40%**, ruff/format/mypy (119) чисто, boundary gate green.
 Evidence: `tasks/TASK-0168…0178`; CHANGELOG [Unreleased] заполнен.
 MR: **!105 merged** (feature/TASK-0168-api-surface-registry → develop).
+
+**RELEASE 2026-11-06 — develop→main + GitHub publish: ВЕСЬ ЦИКЛ DONE**:
+MR **!107** (develop→main) merged → main pipeline **#544 success**
+(lint/test/build green); **бэкап stage-БД перед деплоем**:
+`backups/postgres-stage_20261106_045726.dump` (pg_dump -Fc,
+`pg_restore --list` = TOC 224 ✓) + offline `pgdata-stage_20261106_045612.tar.gz`
++ `redis-stage_20261106_045612.tar.gz` (pre-deploy alembic = **0017**);
+`deploy:stage` (manual) **success** → verify: 5/5 контейнеров stage healthy,
+alembic **0017 → 0023**, `/health` 200; `publish:github` **success**
+(gitleaks: 467 commits, no leaks) → GitHub `main` = scrubbed
+**`37aacdb7`** (public, pushed 02:46Z). Prerequisites закрыты владельцем:
+masked CI-переменные `UPCP_SECRET_KEY` (deploy:dev retry → success) +
+`GITHUB_PUB_TOKEN` (repo+workflow). **Инцидент**: настройка проекта
+`remove_source_branch_after_merge: True` + source=develop у MR !107 →
+GitLab **удалил develop** при мерже в main (повтор инцидента 2026-10-17) →
+восстановлен `git push origin a8751703:refs/heads/develop`; впредь у
+develop→main MR снимать «Delete source branch».
+**Правило владельца**: `publish:github` push только ПОСЛЕ успешного
+`deploy:stage` (первый экспорт 2026-11-06 ушёл до stage — оставлено по
+решению владельца; правило действует со следующего релиза; зафиксировано
+в memory `public-github-portfolio`).
 
 **TASK-0179 DONE 2026-11-04 — quality-gate fallout (MR !106 merged)**:
 первый запуск hard-gate на коде пачки (develop **#536 RED** — MR-пайплайны
