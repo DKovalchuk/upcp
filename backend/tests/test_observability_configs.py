@@ -124,3 +124,100 @@ def test_security_dashboard_exists_and_queries_gauges() -> None:
     assert exprs, "dashboard must have panels with promql targets"
     for metric in ("upcp_security_pass", "upcp_security_findings", "upcp_security_timestamp"):
         assert any(metric in e for e in exprs), f"no panel queries {metric}"
+
+
+# ────────────────────────────────────────────────────────────────────
+# TASK-0180 — observability contour for the stage stack
+# ────────────────────────────────────────────────────────────────────
+
+_STAGE_COMPOSE = _ROOT / "docker-compose.stage.yml"
+_STAGE_PROM_CFG = _ROOT / "observability" / "prometheus-stage.yml"
+
+# service → (image family, canonical port default for stage)
+_STAGE_OBSERVABILITY_SERVICES = {
+    "prometheus": ("prom/prometheus", "UPCP_PORT_PROMETHEUS:-39093"),
+    "grafana": ("grafana/grafana", "UPCP_PORT_GRAFANA:-33002"),
+    "loki": ("grafana/loki", "UPCP_PORT_LOKI:-3102"),
+    "tempo": ("grafana/tempo", "UPCP_PORT_TEMPO:-3202"),
+    "otel-collector": ("otel/opentelemetry-collector-contrib", "UPCP_PORT_OTEL_GRPC:-4321"),
+}
+
+
+def test_stage_compose_observability_services_present() -> None:
+    """AC1: 5 сервисов контура под профилем observability со stage-портами.
+
+    Бинды только на 127.0.0.1 (contract docs/11) и канонический
+    префикс UPCP_PORT_* (TASK-0119). Стейдж-порты обязаны отличаться от
+    dev/test — иначе два стека не поднимутся одновременно (T4).
+    """
+    compose = _STAGE_COMPOSE.read_text(encoding="utf-8")
+    missing = []
+    for service, (image, port_default) in _STAGE_OBSERVABILITY_SERVICES.items():
+        block = _compose_service_block(compose, service)
+        if "observability" not in block:
+            missing.append(f"{service}: no observability profile")
+        if image not in block:
+            missing.append(f"{service}: image {image} not found")
+        if port_default not in block:
+            missing.append(f"{service}: stage port default missing ({port_default})")
+        if "127.0.0.1" not in block:
+            missing.append(f"{service}: must bind 127.0.0.1 only")
+    assert not missing, missing
+
+
+def test_stage_app_sets_otlp_endpoint() -> None:
+    """AC2: stage-app должен слать трейсы в коллектор контура.
+
+    tracing.py для env=stage использует OTLPSpanExporter() с default
+    localhost:4317 — без явного endpoint трейсы уходят в никуда.
+    """
+    compose = _STAGE_COMPOSE.read_text(encoding="utf-8")
+    block = _compose_service_block(compose, "app")
+    assert "OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317" in block, (
+        "stage app must export OTLP/gRPC to the collector service"
+    )
+
+
+def test_prometheus_stage_scrapes_app_with_stage_label() -> None:
+    """AC3: stage-Prometheus скрейпит app /metrics с меткой environment=stage."""
+    assert _STAGE_PROM_CFG.is_file(), "observability/prometheus-stage.yml missing"
+    cfg = _STAGE_PROM_CFG.read_text(encoding="utf-8")
+    assert "job_name: upcp-app" in cfg, "app scrape job"
+    assert "- app:8080" in cfg, "target must be the compose service name"
+    assert "environment: stage" in cfg, "stage label distinguishes series from test/dev"
+    assert "job_name: upcp-otel" in cfg and "- otel-collector:8889" in cfg, (
+        "collector self-metrics scrape"
+    )
+    assert "alerts.yml" in cfg, "rule files mount parity with the test stack"
+    assert "upcp-security" not in cfg, (
+        "stage runs no security suites — pushgateway job belongs to the test stack only"
+    )
+
+
+def _port_defaults(compose_text: str) -> dict[str, str]:
+    """Extract {VAR: default} for every UPCP_PORT_* interpolation."""
+    import re
+
+    return dict(re.findall(r"UPCP_PORT_([A-Z_]+):-([0-9]+)", compose_text))
+
+
+def test_stage_ports_do_not_collide_with_dev_test() -> None:
+    """AC1/T4: ни один дефолтный порт stage не совпадает с dev/test."""
+    stage = _port_defaults(_STAGE_COMPOSE.read_text(encoding="utf-8"))
+    dev = _port_defaults((_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    test = _port_defaults((_ROOT / "docker-compose.test.yml").read_text(encoding="utf-8"))
+    for env_name, other in (("dev", dev), ("test", test)):
+        clash = sorted(set(stage.values()) & set(other.values()))
+        assert not clash, f"stage ports clash with {env_name}: {clash}"
+
+
+def test_requirements_include_otlp_exporter() -> None:
+    """AC4: tracing.py импортирует otlp.grpc-экспортер — пакет обязан быть в requirements.
+
+    В stage-образе пакета нет (ModuleNotFoundError: opentelemetry.exporter,
+    проверено 2026-11-06) → console-fallback вместо трейсов.
+    """
+    reqs = (_ROOT / "backend" / "requirements.txt").read_text(encoding="utf-8")
+    assert "opentelemetry-exporter-otlp-proto-grpc" in reqs, (
+        "OTLP gRPC exporter required by app/shared/tracing.py (stage/dev envs)"
+    )

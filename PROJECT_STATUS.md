@@ -45,6 +45,51 @@ develop→main MR снимать «Delete source branch».
 решению владельца; правило действует со следующего релиза; зафиксировано
 в memory `public-github-portfolio`).
 
+**Инцидент 2026-11-06 — stage БД уничтожена деплоями (login 500) —
+RESOLVED (restore), структурный фикс в очереди**: `./data/*` в
+`docker-compose.stage.yml` резолвится в build-директорию CI-раннера
+(mount `upcp-stage-db-1` = `/builds/MLCZrzL_C/0/.../data/postgres-stage`),
+и деплой-джобы с `GIT_STRATEGY: clone` стирают её целиком:
+`deploy:stage` (#544 job 4252, 03:01:39Z, трейс «Created fresh
+repository») → `initdb` на пустом каталоге 03:01:45 (alembic схему
+пересоздал с нуля, данных нет), затем `deploy:dev` (#547 job 4288,
+03:29:26Z, тот же слот `concurrent-0`) → второй wipe → рестарт postgres
+03:29:34 на пустом каталоге → **login 500** `relation "user_account"
+does not exist` (03:39 попытка `admin@example.com` — этот адрес на
+стейдже никогда не существовал; реальные аккаунты `test@test.com`,
+`admin@upcp.dev`). **Restore**: `pg_restore` дампа
+`backups/postgres-stage_20261106_045726.dump` (0017, 139 tasks, 2
+projects, 2 users) → restart app → alembic **0017→0023**; redis
+пересоздан (stale mount после wipe — `docker exec` падал; теперь mount
+указал на repo-каталог `./data/redis-stage` — дивергенция до фикса);
+app/redis healthy, login probe **401** (напрямую и через nginx).
+**В очереди (решение владельца: отдельной задачей позже)**: вынести
+`UPCP_DATA_POSTGRES`/`UPCP_DATA_REDIS` для deploy:stage/deploy:dev из
+`/builds` в постоянный хост-каталог — пока не закрыто, каждый деплой
+заново сотрёт данные stage (и dev).
+
+**TASK-0180 DONE 2026-11-06 — контур наблюдаемости для stage (MR !109)**:
+запрос владельца «Запусти контур наблюдаемости для стейджа» → 5 сервисов
+(prometheus/grafana/loki/tempo/otel-collector) в `docker-compose.stage.yml`
+под профилем `observability`, stage-порты **39093/33002/3102/3202/4321/4322**
+(изолированы от dev/test, T4-гейт), `app` → `OTEL_EXPORTER_OTLP_ENDPOINT
+=http://otel-collector:4317`, новый `observability/prometheus-stage.yml`
+(скрейп `app:8080/metrics`, `environment: stage`, без pushgateway),
+`opentelemetry-exporter-otlp-proto-grpc` в requirements, секция портов в
+`.env.stage.example`. TDD: red `4 failed` → green `11 passed`; локально
+**1578 passed / cov 91.44%**, ruff/format/mypy(119) чисто. **Live-верификация**:
+targets up ×3, `up{job="upcp-app"}=1`, grafana `/api/health` + provisioned
+datasources (admin_stage), loki/tempo `/ready` 200, collector ready, login
+**401** (напрямую и через nginx), ноль ERROR-логов app. **Девиация**: трейсы
+в Tempo оживут после следующего билда образа (пакета в образе нет —
+console-fallback до этого). **Пойманная ловушка**: shell-наследие root
+`.env` перебило дефолты (первый запуск — на dev-портах) → создан untracked
+`.env.stage` + паттерн `env -u … --env-file .env.stage` (задокументировано
+в docs/11 §Observability и observability-stack §8.1); данные stage-БД при
+всех пересозданиях целы (0023/2/139). `.gitlab-ci.yml` не менялся;
+profiled-контейнеры переживают deploy-style `up --remove-orphans`
+(scratch-проверка). Evidence: `tasks/TASK-0180-stage-observability.md`.
+
 **TASK-0179 DONE 2026-11-04 — quality-gate fallout (MR !106 merged)**:
 первый запуск hard-gate на коде пачки (develop **#536 RED** — MR-пайплайны
 gate не запускают): 4 кластера. **authz ×2 + perf ×25**: фикстуры чеканили
@@ -176,7 +221,10 @@ TASK-0176 (cross-context cleanup), TASK-0177 (boundary contract)~~ —
 aspect-review пачки → 8 фиксов в ветке. **В очереди: TASK-0178**
 (follow-ups: сканер `db.query` на весь identity, denylist → cache
 provider, RBAC subject → сервис, MCP tools → threadpool, locust
-scopes-fix).
+scopes-fix); **CI data-path fix (инцидент 2026-11-06, stage wipe)** —
+вынести `UPCP_DATA_POSTGRES`/`UPCP_DATA_REDIS` deploy-jobs из `/builds`
+(build-директория раннера) в постоянный хост-каталог + перенос текущих
+данных; до закрытия каждый деплой стирает stage/dev-данные.
 **TASK-0161** (e2e coverage audit + gap closure),
 **TASK-0162** (deployment guide), **TASK-0163** (performance baselines),
 **TASK-0164** (notifications API contract: user_id bucket + envelope —
