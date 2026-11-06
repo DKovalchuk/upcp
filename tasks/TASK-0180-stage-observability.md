@@ -129,5 +129,8 @@ Red-факт: на момент написания ни T1–T5 не сущес�
 - **Коммиты**: `40bf825` (docs(status): инцидент stage-wipe),
   `37ae033` (test: контракт-тесты red), `f7c2529` (feat: контур + OTLP
   endpoint), + docs/status коммит этой ветки.
-- **MR**: **!109** (feature/TASK-0180-stage-observability → develop).
+- **MR**: **!109** (основной: контур + контракт-тесты + docs) + **!110**
+  (follow-up: aspect-review фиксы). Develop **#552 quality:gate success —
+  `RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0`, exit 0**, все джобы
+  включая build + deploy:dev.
 - `.gitlab-ci.yml` не изменён (AC8) — контур запускается только вручную.
