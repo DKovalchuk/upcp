@@ -67,6 +67,14 @@ app/redis healthy, login probe **401** (напрямую и через nginx).
 `UPCP_DATA_POSTGRES`/`UPCP_DATA_REDIS` для deploy:stage/deploy:dev из
 `/builds` в постоянный хост-каталог — пока не закрыто, каждый деплой
 заново сотрёт данные stage (и dev).
+**Проявление на dev 2026-11-06 (доказано)**: каждый джоб с checkout чистит
+`/builds/.../data/*`; после гейт-чекаута 04:40 `upcp-dev-db-1` перезапустился
+пустым (нет `user_account`/`alembic_version`), у redis удалён mount-каталог
+(stale → unhealthy); `deploy:dev` (#552) пересоздал dev-стек → healthy, но
+**на свежей пустой БД** — сиды TASK-0166 и аккаунты утеряны. Восстановление:
+`/auth/setup` + `seed_*.py`/`verify_seed.py`, либо (предпочтительно) закрытие
+самой очередной задачи — данные на постоянный хост-каталог. Stage после
+04:13 (переезд данных в repo-каталог) от этих wipe не страдает.
 
 **TASK-0180 DONE 2026-11-06 — контур наблюдаемости для stage (MR !109)**:
 запрос владельца «Запусти контур наблюдаемости для стейджа» → 5 сервисов
@@ -88,7 +96,15 @@ console-fallback до этого). **Пойманная ловушка**: shell-
 в docs/11 §Observability и observability-stack §8.1); данные stage-БД при
 всех пересозданиях целы (0023/2/139). `.gitlab-ci.yml` не менялся;
 profiled-контейнеры переживают deploy-style `up --remove-orphans`
-(scratch-проверка). Evidence: `tasks/TASK-0180-stage-observability.md`.
+(scratch-проверка). **Delivery**: MR **!109** (основной) + **!110**
+(follow-up: aspect-review фиксы — env-precedence комментарий, volumes-pin в
+T1, CHANGELOG-секция) → develop **#552 quality:gate success —
+`RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0`, `quality gate exit: 0`**
+(все джобы включая build + deploy:dev). Эпизод CI: #550 (после !109)
+отменён по `interruptible` посреди гейта → leftover unhealthy redis в
+`upcp-test-ci` → первый старт гейта в #552 упал на
+`dependency failed to start` (инфра-стейт, не код) → after_script-очистка +
+retry job → зелёный. Evidence: `tasks/TASK-0180-stage-observability.md`.
 
 **TASK-0179 DONE 2026-11-04 — quality-gate fallout (MR !106 merged)**:
 первый запуск hard-gate на коде пачки (develop **#536 RED** — MR-пайплайны
