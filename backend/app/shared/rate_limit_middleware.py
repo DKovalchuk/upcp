@@ -25,6 +25,8 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 from app.shared.logging import get_logger
+from app.shared.metrics import rate_limit_hits_total
+from app.shared.metrics_middleware import normalize_handler
 from app.shared.rate_limit import check_rate_limit
 
 logger = get_logger(__name__)
@@ -78,6 +80,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         result = await run_in_threadpool(check_rate_limit, client_ip, route)
 
         if not result["allowed"]:
+            rate_limit_hits_total.labels(endpoint=normalize_handler(path)).inc()
             logger.warning(
                 "Rate limit exceeded",
                 extra={"entity_type": "rate_limit", "action": "blocked", "client_ip": client_ip},

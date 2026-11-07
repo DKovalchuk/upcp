@@ -9,6 +9,12 @@ global:
 rule_files:
   - /etc/prometheus/alerts.yml
 
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
 scrape_configs:
   - job_name: upcp-app
     metrics_path: /metrics
@@ -22,6 +28,21 @@ scrape_configs:
     static_configs:
       - targets:
           - otel-collector:8889
+
+  # Exporters backing the DB/Redis alerts (TASK-0182)
+  - job_name: upcp-postgres
+    static_configs:
+      - targets:
+          - postgres-exporter:9187
+        labels:
+          environment: stage
+
+  - job_name: upcp-redis
+    static_configs:
+      - targets:
+          - redis-exporter:9121
+        labels:
+          environment: stage
 
   - job_name: prometheus
     static_configs:

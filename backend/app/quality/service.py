@@ -17,6 +17,7 @@ from app.quality.models import (
 )
 from app.shared.errors import AppError, Conflict, NotFound, ValidationError
 from app.shared.events import event_bus
+from app.shared.metrics import evidence_uploads_total
 from app.shared.text import utcnow
 
 logger = logging.getLogger(__name__)
@@ -193,6 +194,7 @@ class EvidenceService:
             metadata={"evidence_title": title, "file_name": file_name},
         )
 
+        evidence_uploads_total.labels(file_type=content_type).inc()
         return e
 
     def get_file(self, evidence_id: str) -> tuple[Path, str]:

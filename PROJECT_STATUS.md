@@ -1,8 +1,53 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-06
+Updated: 2026-11-07
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
+
+**TASK-0181 DONE 2026-11-07 — контур наблюдаемости для dev (по образцу
+TASK-0180/stage)**: `docker-compose.yml` (проект `upcp`) получил
+prometheus/grafana/loki/tempo/otel-collector под профилем `observability` на
+dev-портах **39090/33000/3100/3200/4317-4318** (нативные порты образов,
+свободны на хосте, disjoint от test 39091/33001/3101/3201/4319-4320 и stage
+39093/33002/3102/3202/4321-4322), бинды 127.0.0.1, named volumes
+`*-dev-data`; `observability/prometheus-dev.yml` (label `environment: dev`);
+app → `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`. `tracing.py`:
+OTLP выбирается при явно заданном endpoint даже в `env=local` (опт-ин dev),
+`http://` → insecure gRPC target, console-fallback сохранён. Общий
+`otel-collector-config.yaml`: метка окружения стала env-driven
+(`${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}`), dev=`dev`, stage=`stage`
+(исправлена прежняя жёсткая метка `test`). Live: 4/4 готовы
+(prom 39090/grafana 33000/loki 3100/tempo 3200), targets `upcp-app` **up** с
+`environment="dev"`, Grafana datasources Prometheus/Loki/Tempo provisioned,
+синтетический OTLP-трейс и метрика дошли (метрика с `environment="dev"`),
+после пересборки образа dev-app шлёт реальные трейсы в Tempo
+(`service.name=upcp-backend`, 5 шт). Гейты: **1591 passed, coverage
+91.41%**, ruff/format/mypy (119) чисто, `docker compose config` dev+stage OK,
+конфиг коллектора проходит `validate`. Docs: docs/11 (dev-колонка + запуск),
+`docs/ops/observability-stack.md` §8.2, CHANGELOG. Замечание: stage-коллектор
+подхватит метку `stage` при следующем пересоздании (`.env.stage` локально
+отсутствует, контейнер не трогали). Evidence:
+`tasks/TASK-0181-dev-observability.md`.
+
+**TASK-0182 DONE 2026-11-07 — адекватность контура: аудит + фиксы F1–F10**:
+проверены 5 дашбордов (Prometheus API до/после нагрузки, путь Grafana
+`/api/ds/query`, headless-браузер), `alerts.yml`, Loki/Tempo, сценарий
+отказа app. **Починено**: (F1) алерты на реальные `upcp_http_*` (3 правила
+были мертвы); (F2) Alertmanager в контуре (dev 39094/stage 39095) + forward
+из Prometheus + inhibit AppDown, live: AppDown → `firing` → Alertmanager
+`active` → очищено; (F3) rate-limit внутри metrics/tracing — 429 видны
+(31 серия) + `upcp_rate_limit_hits_total`; (F4) 8 «мёртвых» метрик
+инструментированы (auth/claims/heartbeats/evidence/rate-limit/redis/DB-pool/
+tasks_active, сэмплеры 15s/30s); (F5) error-rate = 0% вместо NaN/No data;
+(F6) OTLP-логи app → collector → Loki (`service_name=upcp-backend`, панель
+логов); (F7) postgres/redis exporters (pg_up/redis_up=1); (F8) Go-панели
+заменены; (F9) `dashboards/common` + security только в test; (F10) docs.
+Панели — на datasource-переменных (UID-пин откачен: ронял живой Grafana).
+Live-браузер: overview 10/10, performance 9/9, resources 8/8, chaos 6/6 с
+данными, 0 errors. Гейты: **1617 passed, coverage 91.09%**, ruff/format/mypy
+(122) чисто. Замечание: stage подхватит конфиг при следующем запуске контура
+(нет `.env.stage`). Evidence: `tasks/TASK-0182-observability-contour-audit.md`.
+
 Current Task: **ПАЧКА SPEC-0028/0029 DONE 2026-11-04 — Auth rework +
 identity layering (TASK-0168…0177, 10 задач) — MR !105 merged**:
 default-deny реестр поверхностей + `web_auth`/`agent_auth` зависимости

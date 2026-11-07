@@ -1,0 +1,15 @@
+# Dashboard provider — shared dashboards (all environments, TASK-0182).
+# Mounted into dev/stage/test; the test stack also mounts dashboards/test.
+
+apiVersion: 1
+
+providers:
+  - name: UPCP
+    orgId: 1
+    folder: UPCP
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards/common
+      foldersFromFilesStructure: false

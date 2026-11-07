@@ -12,6 +12,7 @@ from app.delivery.lifecycle import validate_transition
 from app.delivery.models import ClarificationRequest, Heartbeat, Task, TaskClaim
 from app.shared.errors import Conflict, NotFound
 from app.shared.events import event_bus
+from app.shared.metrics import claims_total, heartbeat_total
 from app.shared.text import new_id
 
 logger = logging.getLogger(__name__)
@@ -31,13 +32,16 @@ class WorkflowService:
         """Claim a ready task for an agent."""
         task = self._session.get(Task, task_id)
         if task is None:
+            claims_total.labels(result="not_found").inc()
             raise NotFound(f"task '{task_id}' not found")
 
         if task.status != "ready":
+            claims_total.labels(result="conflict").inc()
             raise Conflict(f"task is '{task.status}', must be 'ready' to claim")
 
         existing = self._session.query(TaskClaim).filter_by(task_id=task_id, state="active").first()
         if existing is not None:
+            claims_total.labels(result="conflict").inc()
             raise Conflict("task is already claimed")
 
         claim = TaskClaim(
@@ -61,6 +65,7 @@ class WorkflowService:
             metadata={"task_title": task.title},
         )
 
+        claims_total.labels(result="success").inc()
         return claim
 
     def release(self, task_id: str, *, agent_id: str) -> None:
@@ -94,8 +99,15 @@ class WorkflowService:
         eta: str | None = None,
     ) -> Heartbeat:
         """Send a heartbeat on a claimed task."""
-        claim = self._get_active_claim(task_id, agent_id)
-        self._validate_progress(progress_percent)
+        try:
+            claim = self._get_active_claim(task_id, agent_id)
+            self._validate_progress(progress_percent)
+        except NotFound:
+            heartbeat_total.labels(status="not_claimed").inc()
+            raise
+        except Conflict:
+            heartbeat_total.labels(status="conflict").inc()
+            raise
 
         hb = Heartbeat(
             id=new_id(),
@@ -109,6 +121,7 @@ class WorkflowService:
         self._session.add(hb)
         claim.last_heartbeat_at = datetime.now(UTC)
         self._session.flush()
+        heartbeat_total.labels(status="success").inc()
         return hb
 
     def progress(

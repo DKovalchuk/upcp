@@ -7,7 +7,7 @@
       "title": "App Memory Usage",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "process_resident_memory_bytes{job=\"upcp-app\"}", "legendFormat": "Resident Memory" }
       ],
@@ -17,7 +17,7 @@
       "title": "DB Pool Connections",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "upcp_db_pool_connections", "legendFormat": "{{state}}" }
       ]
@@ -26,7 +26,7 @@
       "title": "App CPU Usage",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "rate(process_cpu_seconds_total{job=\"upcp-app\"}[1m])", "legendFormat": "CPU" }
       ],
@@ -36,35 +36,39 @@
       "title": "Open File Descriptors",
       "type": "stat",
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "process_open_fds{job=\"upcp-app\"}", "legendFormat": "Open FDs" }
       ]
     },
     {
-      "title": "Goroutines (if applicable)",
+      "title": "Process Uptime",
       "type": "stat",
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 8 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
-        { "expr": "go_goroutines{job=\"upcp-app\"} or upcp_http_requests_in_progress", "legendFormat": "Active" }
-      ]
+        { "expr": "time() - process_start_time_seconds{job=\"upcp-app\"}", "legendFormat": "Uptime" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "dtdurations" } }
     },
     {
-      "title": "GC Duration",
+      "title": "Python GC Objects Collected",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
-        { "expr": "rate(go_gc_duration_seconds_sum{job=\"upcp-app\"}[5m]) / rate(go_gc_duration_seconds_count{job=\"upcp-app\"}[5m])", "legendFormat": "Avg GC Duration" }
+        {
+          "expr": "sum(rate(python_gc_objects_collected_total{job=\"upcp-app\"}[5m])) by (generation)",
+          "legendFormat": "gen {{generation}}"
+        }
       ],
-      "fieldConfig": { "defaults": { "unit": "s" } }
+      "fieldConfig": { "defaults": { "unit": "short" } }
     },
     {
       "title": "Redis Operations",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "sum(rate(upcp_redis_operations_total[1m])) by (operation)", "legendFormat": "{{operation}}" }
       ]
@@ -73,17 +77,20 @@
       "title": "Evidence Uploads",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "sum(rate(upcp_evidence_uploads_total[5m])) by (file_type)", "legendFormat": "{{file_type}}" }
       ]
     }
   ],
   "schemaVersion": 39,
-  "tags": ["upcp", "test", "resources"],
-  "templating": { "list": [] },
+  "tags": ["upcp", "common", "resources"],
+  "templating": { "list": [
+    { "name": "prometheus_ds", "label": "Prometheus", "type": "datasource", "query": "prometheus", "hide": 2, "refresh": 1 },
+    { "name": "loki_ds", "label": "Loki", "type": "datasource", "query": "loki", "hide": 2, "refresh": 1 }
+  ] },
   "time": { "from": "now-1h", "to": "now" },
-  "title": "UPCP Test — Resources",
+  "title": "UPCP — Resources",
   "uid": "upcp-test-resources",
   "version": 1
 }

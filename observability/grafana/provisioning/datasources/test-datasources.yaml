@@ -1,4 +1,8 @@
-# Grafana datasource provisioning — UPCP Test Environment
+# Grafana datasource provisioning — shared by ALL environments (TASK-0182).
+# UIDs stay Grafana-managed: pinning a custom uid on an existing install
+# fails provisioning ("data source not found") and needs a volume reset.
+# Dashboards therefore reference dashboard datasource *variables*
+# (${prometheus_ds} / ${loki_ds}) instead of concrete uids.
 
 apiVersion: 1
 
@@ -23,9 +27,9 @@ datasources:
 
   - name: Tempo
     type: tempo
+    uid: tempo
     access: proxy
     url: http://tempo:3200
-    uid: tempo
     editable: false
     jsonData:
       tracesToLogsV2:

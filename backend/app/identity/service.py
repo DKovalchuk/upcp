@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.identity.denylist import deny_access_token
 from app.identity.models import LoginAudit, Membership, Organization, RefreshToken, User
 from app.identity.token_service import ACCESS_TOKEN_EXPIRY, TokenService
+from app.shared.metrics import auth_attempts_total
 
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_MINUTES = 30
@@ -94,16 +95,19 @@ class AuthService:
         # Constant-time: always hash even if user not found
         if user is None:
             bcrypt.hashpw(b"dummy", bcrypt.gensalt())
+            auth_attempts_total.labels(result="invalid_credentials").inc()
             self._log_audit(None, email, "login_failed", ip_address)
             raise ValueError("INVALID_CREDENTIALS")
 
         if not user.is_active:
+            auth_attempts_total.labels(result="invalid_credentials").inc()
             self._log_audit(user.id, email, "login_failed", ip_address)
             raise ValueError("INVALID_CREDENTIALS")
 
         # Check lockout
         if user.locked_until is not None:
             if user.locked_until > datetime.now(UTC):
+                auth_attempts_total.labels(result="account_locked").inc()
                 self._log_audit(user.id, email, "login_failed", ip_address)
                 raise ValueError("ACCOUNT_LOCKED")
             else:
@@ -118,6 +122,7 @@ class AuthService:
 
                 user.locked_until = datetime.now(UTC) + timedelta(minutes=LOCKOUT_MINUTES)
                 self._log_audit(user.id, email, "account_locked", ip_address)
+            auth_attempts_total.labels(result="invalid_credentials").inc()
             self._db.flush()
             self._log_audit(user.id, email, "login_failed", ip_address)
             raise ValueError("INVALID_CREDENTIALS")
@@ -132,6 +137,7 @@ class AuthService:
         refresh = self._tokens.create_refresh_token(user.id, self._db)
 
         self._log_audit(user.id, email, "login_success", ip_address)
+        auth_attempts_total.labels(result="success").inc()
         # commit before respond — teardown runs after the response (TASK-0142)
         self._db.commit()
 
