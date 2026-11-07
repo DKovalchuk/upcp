@@ -35,7 +35,11 @@ def main() -> int:
     agents = (s.get("/api/v1/agents", params={"limit": 50}) or {}).get("items", [])
     tokens: dict[str, str] = {}
     for a in agents:  # type: ignore[union-attr]
-        tok = s.post(f"/api/v1/agents/{a['id']}/tokens", {"name": f"seed-{a['name']}"},
+        # SPEC-0028: a key without scopes is deny-all (fail-closed), so the
+        # workflow writes below need the agent scopes explicitly.
+        tok = s.post(f"/api/v1/agents/{a['id']}/tokens",
+                     {"name": f"seed-{a['name']}",
+                      "scopes": ["agent:self", "agent:workflow", "agent:mcp"]},
                      expect=(201,))
         if tok:
             tokens[str(a["name"])] = str(tok["token"])
@@ -104,6 +108,9 @@ def main() -> int:
     new_task("Seed: already shipped", status="done")          # create allows any status
     new_task("Seed: in review", status="ready_for_review")    # (state machine is
     new_task("Seed: changes requested", status="changes_requested")  # PATCH-only)
+    # Deterministic probe for the forbidden-edge check below: its status is
+    # set at creation, so later workflow steps cannot move it first.
+    t_probe = new_task("Seed: forbidden-edge probe", status="ready_for_review")
     t_release = new_task("Seed: claimed then released back")
 
     patch_status(t_gate, "ready")
@@ -294,7 +301,7 @@ def main() -> int:
         "claim without agent token", json={})
     raw("POST", "/api/v1/tasks/00000000-0000-0000-0000-000000000000/claim", 404,
         "claim unknown task", agent_token=commander, json={})
-    raw("PATCH", f"/api/v1/tasks/{t_gate}", 422,
+    raw("PATCH", f"/api/v1/tasks/{t_probe}", 422,
         "invalid transition ready_for_review → backlog", json={"status": "backlog"})
     raw("POST", f"/api/v1/tasks/{t_block}/submit-review", 400,
         "review gate: task blocked", json={})

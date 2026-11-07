@@ -32,6 +32,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - `otel-collector-config.yaml`: environment label is env-driven (`${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}`) — dev/stage collectors no longer mislabel metrics as `test`
 - `.env.example` +4 contour ports; docs/11 + `docs/ops/observability-stack.md` §8.2; 5 compose-contract tests + 8 tracing selection tests
 
+### DevOps — dev re-seed + seed tooling sync (TASK-0184)
+- dev environment re-seeded on the durable data path: 3 projects / 11 features / 54 tasks / 25 audit events; `verify_seed.py` 56/56 PASS
+- `seed_mechanisms.py`: agent keys carry `scopes` (SPEC-0028 fail-closed made unscoped keys deny-all → 403 instead of the expected 409/404), and the forbidden-edge probe uses a dedicated `ready_for_review` task instead of a task moved by earlier steps
+- `seed_dev.py`: third project (DePIN AI Network) so the portfolio view and `project_count ≥ 3` check hold
+- `seed_backfill.sql`: psql `seed_email` variable instead of the hardcoded `admin@dev.com`; `verify_seed.py` mints an `agent:mcp` key for the MCP check (web JWT no longer accepted)
+
 ### DevOps — durable data paths for deployed environments (TASK-0183)
 - `deploy:dev`/`deploy:stage` pass absolute `UPCP_DATA_POSTGRES`/`UPCP_DATA_REDIS` under `/var/lib/upcp/data` — compose binds resolve on the host, so the old relative paths lived inside the runner's `/builds` clone and every deploy re-initialised the database (stage/dev wiped 2026-11-06, dev again 2026-11-07)
 - Pre-flight guard in both deploy jobs fails before `up -d` if a data path is relative or under `/builds`; contract test `test_deploy_data_paths.py` pins it

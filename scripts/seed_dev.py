@@ -77,6 +77,21 @@ else:
     AI_PID = ai_lab["id"]
     print(f"✓ Project: ИИ Лаба ({AI_PID[:8]})")
 
+# ── Project: DePIN AI Network (portfolio needs a third card) ──────
+depin = next((p for p in existing_proj.get("items", []) if p["name"] == "DePIN AI Network"), None)
+if depin:
+    DEPIN_PID = depin["id"]
+    print(f"✓ Project: DePIN AI Network (existing, {DEPIN_PID[:8]})")
+else:
+    depin = post("/api/v1/projects", {
+        "name": "DePIN AI Network",
+        "slug": "depin-ai-network",
+        "description": "Decentralized physical-infrastructure network for distributed AI compute.",
+        "status": "active",
+    })
+    DEPIN_PID = depin["id"]
+    print(f"✓ Project: DePIN AI Network ({DEPIN_PID[:8]})")
+
 # ── Components ──────────────────────────────────────
 components = {}
 for name, desc in [
