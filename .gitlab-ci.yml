@@ -573,8 +573,13 @@ deploy:dev:
     UPCP_PORT_BACKEND: "38083"
     UPCP_PORT_POSTGRES: "35435"
     UPCP_PORT_REDIS: "36384"
-    UPCP_DATA_POSTGRES: ./data/postgres-dev
-    UPCP_DATA_REDIS: ./data/redis-dev
+    # TASK-0183: compose binds resolve on the HOST daemon, while this job
+    # clones into the runner build dir (/builds/...). A relative data path
+    # therefore lives inside the checkout and the next clone deletes it —
+    # postgres runs initdb and the environment starts empty. Absolute
+    # durable paths only.
+    UPCP_DATA_POSTGRES: /var/lib/upcp/data/postgres-dev
+    UPCP_DATA_REDIS: /var/lib/upcp/data/redis-dev
   environment:
     name: dev
     url: http://localhost:3073
@@ -590,6 +595,17 @@ deploy:dev:
     # with the image the pipeline just built (no local re-tag aliases).
     - export UPCP_BACKEND_IMAGE=$REGISTRY/backend:dev
     - export UPCP_FRONTEND_IMAGE=$REGISTRY/frontend:dev
+    # TASK-0183 pre-flight: refuse to deploy over a build-dir data path.
+    - |
+      for dir in "$UPCP_DATA_POSTGRES" "$UPCP_DATA_REDIS"; do
+        case "$dir" in
+          /*) ;;
+          *) echo "ERROR: data dir '$dir' is not absolute — refusing to deploy (TASK-0183)"; exit 1 ;;
+        esac
+        case "$dir" in
+          /builds/*) echo "ERROR: data dir '$dir' is inside the runner build dir — refusing to deploy (TASK-0183)"; exit 1 ;;
+        esac
+      done
     - docker compose -f docker-compose.stage.yml build nginx
     - docker compose -f docker-compose.stage.yml up -d --force-recreate --remove-orphans
     - echo "Waiting for app health check..."
@@ -623,6 +639,9 @@ deploy:stage:
     DOCKER_TLS_CERTDIR: ""
     REGISTRY: registry.gitlab.local:5050/dmitry.kovalchuk/upcp
     GIT_STRATEGY: clone
+    # TASK-0183: durable host data paths (see deploy:dev comment).
+    UPCP_DATA_POSTGRES: /var/lib/upcp/data/postgres-stage
+    UPCP_DATA_REDIS: /var/lib/upcp/data/redis-stage
   environment:
     name: stage
     url: http://localhost:3070
@@ -638,6 +657,17 @@ deploy:stage:
     # this main pipeline pushed :stage, so this deploys the just-built image.
     - export UPCP_BACKEND_IMAGE=$REGISTRY/backend:stage
     - export UPCP_FRONTEND_IMAGE=$REGISTRY/frontend:stage
+    # TASK-0183 pre-flight: refuse to deploy over a build-dir data path.
+    - |
+      for dir in "$UPCP_DATA_POSTGRES" "$UPCP_DATA_REDIS"; do
+        case "$dir" in
+          /*) ;;
+          *) echo "ERROR: data dir '$dir' is not absolute — refusing to deploy (TASK-0183)"; exit 1 ;;
+        esac
+        case "$dir" in
+          /builds/*) echo "ERROR: data dir '$dir' is inside the runner build dir — refusing to deploy (TASK-0183)"; exit 1 ;;
+        esac
+      done
     - docker compose -f docker-compose.stage.yml build nginx
     - docker compose -f docker-compose.stage.yml up -d --force-recreate --remove-orphans
     - echo "Waiting for app health check..."

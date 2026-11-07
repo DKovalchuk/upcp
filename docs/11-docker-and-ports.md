@@ -35,6 +35,41 @@ three stacks can run simultaneously.
 
 **To change a port:** edit the `.env.*` file. Docker Compose picks it up on next `up`.
 
+## Data paths (deploy environments)
+
+Compose bind sources are resolved by the **host** docker daemon. CI deploy
+jobs clone into the runner build directory (`/builds/<...>`), so a relative
+data path lives inside the checkout and the next clone deletes it — postgres
+re-runs `initdb` and the environment starts empty (stage/dev wiped
+2026-11-06, dev again 2026-11-07 — TASK-0183).
+
+Deployed environments therefore use an absolute durable host root:
+**`/var/lib/upcp/data`**.
+
+| Variable | deploy:dev | deploy:stage |
+|----------|------------|--------------|
+| `UPCP_DATA_POSTGRES` | `/var/lib/upcp/data/postgres-dev` | `/var/lib/upcp/data/postgres-stage` |
+| `UPCP_DATA_REDIS` | `/var/lib/upcp/data/redis-dev` | `/var/lib/upcp/data/redis-stage` |
+
+- The directories are created by Docker on first start; the official
+  postgres/redis images fix ownership in their entrypoints (run as root
+  before dropping privileges), so no manual `chown` is needed.
+- Both deploy jobs run a pre-flight check and **fail before `up -d`** if the
+  path is relative or under `/builds`.
+- Local runs keep the compose defaults (`./data/postgres-stage`,
+  `./data/redis-stage`) — nothing changes for `docker compose up` in the
+  working tree.
+
+One-off migration of an existing data dir (stop the environment first):
+
+```bash
+docker run --rm \
+  -v /home/dmitry/sources/upcp/data/postgres-stage:/src:ro \
+  -v /var/lib/upcp/data:/dst \
+  alpine sh -c 'mkdir -p /dst && cp -a /src /dst/postgres-stage'
+# same pattern for redis-stage / *-dev
+```
+
 ## Usage
 
 ```bash

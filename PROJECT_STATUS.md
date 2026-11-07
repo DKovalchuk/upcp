@@ -48,6 +48,24 @@ Live-браузер: overview 10/10, performance 9/9, resources 8/8, chaos 6/6 �
 (122) чисто. Замечание: stage подхватит конфиг при следующем запуске контура
 (нет `.env.stage`). Evidence: `tasks/TASK-0182-observability-contour-audit.md`.
 
+**TASK-0183 DONE 2026-11-07 — структурный фикс data-path деплоев**: причина
+инцидента 2026-11-06 (и повторного опустошения `upcp-dev` 2026-11-07,
+44 таблицы / 0 пользователей после `deploy:dev` #558) устранена:
+`deploy:dev`/`deploy:stage` больше не используют относительные пути внутри
+checkout'а раннера (`/builds/...`, который удаляется при `GIT_STRATEGY:
+clone`), а передают абсолютные постоянные пути
+**`/var/lib/upcp/data/{postgres,redis}-{stage,dev}`**; в обоих job'ах
+pre-flight guard падает до `up -d`, если путь относительный или под
+`/builds`. Compose-дефолты `./data/*` сохранены для локального запуска.
+Данные stage перенесены (`cp -a` через alpine, 64.8 МБ, uid 999; исходник
+оставлен как rollback), stage поднят на новом пути: **2 пользователя /
+139 задач / alembic 0023**, app healthy, nginx 200, login 401 (не 500),
+prometheus stage `pg_up=1` (`environment=stage`). Контракт:
+`backend/tests/test_deploy_data_paths.py` (4 теста, red→green); docs/11
+§Data paths + runbook миграции; CHANGELOG. Следующий шаг (по решению
+владельца): пересидить dev после деплоя с новым путём. Evidence:
+`tasks/TASK-0183-deploy-data-paths.md`.
+
 Current Task: **ПАЧКА SPEC-0028/0029 DONE 2026-11-04 — Auth rework +
 identity layering (TASK-0168…0177, 10 задач) — MR !105 merged**:
 default-deny реестр поверхностей + `web_auth`/`agent_auth` зависимости

@@ -32,6 +32,11 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - `otel-collector-config.yaml`: environment label is env-driven (`${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}`) — dev/stage collectors no longer mislabel metrics as `test`
 - `.env.example` +4 contour ports; docs/11 + `docs/ops/observability-stack.md` §8.2; 5 compose-contract tests + 8 tracing selection tests
 
+### DevOps — durable data paths for deployed environments (TASK-0183)
+- `deploy:dev`/`deploy:stage` pass absolute `UPCP_DATA_POSTGRES`/`UPCP_DATA_REDIS` under `/var/lib/upcp/data` — compose binds resolve on the host, so the old relative paths lived inside the runner's `/builds` clone and every deploy re-initialised the database (stage/dev wiped 2026-11-06, dev again 2026-11-07)
+- Pre-flight guard in both deploy jobs fails before `up -d` if a data path is relative or under `/builds`; contract test `test_deploy_data_paths.py` pins it
+- compose keeps `./data/*` defaults for local runs; docs/11 §Data paths documents the canonical root and the one-off migration recipe
+
 ### Observability — contour adequacy fixes (TASK-0182)
 - **Metrics actually emitted**: auth attempts, claims, heartbeats, evidence uploads, rate-limit hits, Redis operation outcomes, DB-pool gauges (15s sampler) and task-status gauges (30s sampler) — eight declared metrics were never written, leaving eight panels permanently empty
 - **Rate limiting is observable**: the limiter is mounted inside metrics/tracing, so 429 responses are counted (`upcp_http_requests_total{status="429"}`) and traced; blocked requests increment `upcp_rate_limit_hits_total{endpoint}`
