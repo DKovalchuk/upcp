@@ -1,0 +1,25 @@
+# Alertmanager — UPCP observability contour (TASK-0182)
+#
+# Prometheus evaluates alerts.yml and forwards firing alerts here; the
+# contour previously had no Alertmanager at all, so a firing alert stayed
+# inside Prometheus ("инцидент виден, но никому не сообщён").
+#
+# No pager/webhook is wired yet (no external endpoint in this project).
+# Alerts are grouped and visible in the Alertmanager API/UI; wire a real
+# receiver by adding `webhook_configs`/`slack_configs` under the receiver.
+
+route:
+  receiver: default
+  group_by: [alertname, environment]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+
+inhibit_rules:
+  # A down app explains its own latency/error alert — one page, not three.
+  - source_matchers: [alertname="AppDown"]
+    target_matchers: [alertname=~"HighErrorRate|VeryHighErrorRate|HighLatencyP95"]
+    equal: [environment]

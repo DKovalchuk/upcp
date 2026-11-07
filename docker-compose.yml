@@ -103,10 +103,14 @@ services:
       - "127.0.0.1:${UPCP_PORT_GRAFANA:-33000}:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_change_me}
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/test/overview.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/common/overview.json
     volumes:
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      # dev/stage mount the shared dashboards only; the security dashboard is
+      # a test-stack artefact (mount of that folder lives in the test compose,
+      # TASK-0182).
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards/common.yaml:/etc/grafana/provisioning/dashboards/common.yaml:ro
+      - ./observability/grafana/dashboards/common:/etc/grafana/dashboards/common:ro
       - grafana-dev-data:/var/lib/grafana
 
   loki:
@@ -148,6 +152,36 @@ services:
       - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
     command: --config=/etc/otel/config.yaml
 
+  # Alert delivery: Prometheus forwards firing rules here (TASK-0182).
+  alertmanager:
+    image: prom/alertmanager:latest
+    restart: unless-stopped
+    profiles:
+      - observability
+    ports:
+      - "127.0.0.1:${UPCP_PORT_ALERTMANAGER:-39094}:9093"
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-dev-data:/alertmanager
+
+  # Exporters backing the DB/Redis alerts and resource panels (TASK-0182).
+  # Internal-only: Prometheus scrapes them on the compose network.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    restart: unless-stopped
+    profiles:
+      - observability
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-upcp}:${POSTGRES_PASSWORD:-upcp_local_change_me}@db:5432/${POSTGRES_DB:-upcp}?sslmode=disable
+
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    restart: unless-stopped
+    profiles:
+      - observability
+    environment:
+      REDIS_ADDR: redis://redis:6379
+
   frontend:
     build:
       context: ./frontend
@@ -184,3 +218,4 @@ volumes:
   grafana-dev-data:
   loki-dev-data:
   tempo-dev-data:
+  alertmanager-dev-data:
