@@ -1,13 +1,14 @@
 # Grafana datasource provisioning — shared by ALL environments (TASK-0182).
-# Explicit uids keep dashboard panel references portable: panels point at
-# `prometheus`/`loki`/`tempo` instead of Grafana's generated hashes.
+# UIDs stay Grafana-managed: pinning a custom uid on an existing install
+# fails provisioning ("data source not found") and needs a volume reset.
+# Dashboards therefore reference dashboard datasource *variables*
+# (${prometheus_ds} / ${loki_ds}) instead of concrete uids.
 
 apiVersion: 1
 
 datasources:
   - name: Prometheus
     type: prometheus
-    uid: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
@@ -20,7 +21,6 @@ datasources:
 
   - name: Loki
     type: loki
-    uid: loki
     access: proxy
     url: http://loki:3100
     editable: false
@@ -33,9 +33,9 @@ datasources:
     editable: false
     jsonData:
       tracesToLogsV2:
-        datasourceUid: loki
+        datasourceUid: Loki
         filterByTraceID: true
       serviceMap:
-        datasourceUid: prometheus
+        datasourceUid: Prometheus
       nodeGraph:
         enabled: true

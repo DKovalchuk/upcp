@@ -29,21 +29,24 @@ OTLP выбирается при явно заданном endpoint даже в 
 отсутствует, контейнер не трогали). Evidence:
 `tasks/TASK-0181-dev-observability.md`.
 
-**TASK-0182 AUDIT DONE 2026-11-07 — адекватность контура наблюдаемости**:
-проверены 5 дашбордов/36 панелей (Prometheus API до/после нагрузки, путь
-Grafana `/api/ds/query`, headless-браузер), `alerts.yml`, Loki/Tempo,
-сценарий отказа app. **Работает**: все панели рендерятся (0 console/request
-errors), targets up, метка `environment="dev"`, HTTP-метрики с
-`handler/status/surface` (401/404/409/422, p95 0.485s), 123 спана в Tempo,
-`AppDown` корректно firing→cleared. **Находки**: **High** — 3 алерта не
-сработают (`http_requests_total` без префикса `upcp_`), нет доставки алертов
-(Alertmanager/Grafana rules), 429 rate-limit невидимы (0 серий, счётчик не
-инкрементируется, спанов нет — middleware внешний); **Medium** — 8 метрик
-объявлены, но не эмитятся (8 панелей пусты навсегда), Error Rate показывает
-`No data` вместо 0%, Loki пуст (нет OTLP-логов, 0 streams), 3 алерта на
-несуществующие `pg_up`/`redis_up`; **Low** — Go-панели в Python-приложении,
-security-дашборд в dev без pushgateway, §7.2 docs завышает. Фиксы (TDD) —
-в очереди: `tasks/TASK-0182-observability-contour-audit.md`.
+**TASK-0182 DONE 2026-11-07 — адекватность контура: аудит + фиксы F1–F10**:
+проверены 5 дашбордов (Prometheus API до/после нагрузки, путь Grafana
+`/api/ds/query`, headless-браузер), `alerts.yml`, Loki/Tempo, сценарий
+отказа app. **Починено**: (F1) алерты на реальные `upcp_http_*` (3 правила
+были мертвы); (F2) Alertmanager в контуре (dev 39094/stage 39095) + forward
+из Prometheus + inhibit AppDown, live: AppDown → `firing` → Alertmanager
+`active` → очищено; (F3) rate-limit внутри metrics/tracing — 429 видны
+(31 серия) + `upcp_rate_limit_hits_total`; (F4) 8 «мёртвых» метрик
+инструментированы (auth/claims/heartbeats/evidence/rate-limit/redis/DB-pool/
+tasks_active, сэмплеры 15s/30s); (F5) error-rate = 0% вместо NaN/No data;
+(F6) OTLP-логи app → collector → Loki (`service_name=upcp-backend`, панель
+логов); (F7) postgres/redis exporters (pg_up/redis_up=1); (F8) Go-панели
+заменены; (F9) `dashboards/common` + security только в test; (F10) docs.
+Панели — на datasource-переменных (UID-пин откачен: ронял живой Grafana).
+Live-браузер: overview 10/10, performance 9/9, resources 8/8, chaos 6/6 с
+данными, 0 errors. Гейты: **1617 passed, coverage 91.09%**, ruff/format/mypy
+(122) чисто. Замечание: stage подхватит конфиг при следующем запуске контура
+(нет `.env.stage`). Evidence: `tasks/TASK-0182-observability-contour-audit.md`.
 
 Current Task: **ПАЧКА SPEC-0028/0029 DONE 2026-11-04 — Auth rework +
 identity layering (TASK-0168…0177, 10 задач) — MR !105 merged**:

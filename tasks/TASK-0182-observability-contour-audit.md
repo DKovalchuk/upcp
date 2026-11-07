@@ -5,8 +5,8 @@
 виджеты работают; смоделировать нагрузку и сценарии и убедиться, что контур
 реагирует ожидаемо.
 
-**Status:** AUDIT DONE (2026-11-07) — фиксы не начаты (план ниже)
-**Branch:** audit выполнен на `feature/TASK-0181-dev-observability`
+**Status:** DONE (2026-11-07) — аудит + фиксы F1–F10
+**Branch:** `feature/TASK-0181-dev-observability` (аудит и фиксы в той же ветке)
 **Created:** 2026-11-07
 
 ## Метод (evidence-based)
@@ -84,8 +84,57 @@
 
 ## Отклонения / out of scope
 
-- Фиксы не реализованы в этой задаче: аудит + план. Реализация — отдельным
-  заходом (TDD), после подтверждения приоритета владельцем.
 - Нагрузка — синтетическая (HTTP-микс), без Locust-профилей: для проверки
   видимости метрик/трейсов/429 достаточно; perf-SLO не пересматривались.
 - Контур dev после аудита оставлен запущенным (это результат TASK-0181).
+
+## Реализовано (2026-11-07)
+
+| # | Что сделано |
+|---|-------------|
+| F1 | `alerts.yml` переведён на `upcp_http_requests_total` / `upcp_http_request_duration_seconds_bucket`; контракт-тест запрещает беспрефиксные имена |
+| F2 | Сервис `alertmanager` (dev :39094, stage :39095) + `observability/alertmanager.yml` (route/receiver, inhibit AppDown→error/latency) + `alerting:` в prometheus-dev/stage |
+| F3 | `RateLimitMiddleware` монтируется ДО metrics/tracing (429 видны и в метриках, и в спанах); `upcp_rate_limit_hits_total{endpoint}` инкрементируется в обоих лимитерах; `upcp_redis_operations_total` пишет outcome Redis-проверок |
+| F4 | Инструментированы: `auth_attempts_total` (login), `claims_total`/`heartbeat_total` (workflow), `evidence_uploads_total` (quality), `db_pool_connections` (15s sampler), `tasks_active` (30s sampler, delivery), `rate_limit_hits_total`, `redis_operations_total` |
+| F5 | Error-rate выражения: `or vector(0)` в числителе и `(denominator > 0) or vector(1)` — панели показывают 0%, а не NaN/No data |
+| F6 | `setup_logging` шлёт OTLP-логи в коллектор → Loki (`service_name=upcp-backend`, `deployment_environment=dev`), выключатель `OTEL_LOGS_EXPORTER=none`, handler только на логгере `app`; в overview добавлена панель логов |
+| F7 | `postgres-exporter` (9187) и `redis-exporter` (9121) в контуре dev/stage, scrape-jobs `upcp-postgres`/`upcp-redis` с меткой окружения |
+| F8 | Go-панели убраны: «Process Uptime» и «Python GC Objects Collected» |
+| F9 | `dashboards/common` (overview/performance/resources/chaos) + provider `common.yaml`; security остаётся в `dashboards/test` и монтируется только тест-стеком; заголовки «UPCP — …» |
+| F10 | docs/11 (§порты, §Observability), `docs/ops/observability-stack.md` §7.2/§7.3/§8.2/§9, CHANGELOG, PROJECT_STATUS |
+
+Дополнительно: панели переведены на datasource-переменные
+`${prometheus_ds}`/`${loki_ds}` (попытка зафиксировать UID в provижининге
+уронила живой Grafana — «data source not found», откат зафиксирован
+контракт-тестом), в overview добавлена панель «Active Tasks by Status».
+
+## Evidence (после фиксов, live dev)
+
+- Тесты: `python -m pytest backend/tests -n auto` → **1617 passed**,
+  coverage 91.09%; ruff/format/mypy (122 файла) чисто; JSON дашбордов
+  валиден; `docker compose config` dev/stage/test OK.
+- Метрики: `pg_up=1`, `redis_up=1`, `upcp_db_pool_connections` (3 состояния),
+  `upcp_tasks_active` (11 статусов), `upcp_auth_attempts_total{result=
+  "invalid_credentials"}=1`, `upcp_rate_limit_hits_total{endpoint}`,
+  `upcp_redis_operations_total{operation="rate_limit.check"}`.
+- 429: burst 110 запросов → 17×429 → в Prometheus `upcp_http_requests_total
+  {status="429"}=31` (включая предыдущий), в Loki — `Rate limit exceeded`
+  с trace_id.
+- Ошибка: error-rate → **0** (было NaN/No data).
+- Алерты: `AppDown` → Prometheus `firing` **и** Alertmanager
+  `/api/v2/alerts` `active`; после старта — очищено; `alertmanagers` в
+  Prometheus: `activeAlertmanagers: 1`.
+- Логи: Loki labels `service_name=upcp-backend`, потоки с
+  `deployment_environment=dev`, `scope_name=app.shared.*`, trace/span id.
+- Дашборды (браузер, Playwright): overview **10/10** панелей с данными
+  (Error Rate 0%, DB Pool по состояниям, статусы 401/429/404/409/422,
+  Rate Limit Hits по endpoint, Active Tasks, Application Logs), performance
+  9/9, resources 8/8, chaos 6/6; **0 console/request errors**. Пустыми
+  остаются только панели, ждущие бизнес-событий (claims/heartbeats/evidence —
+  инструментированы и покрыты unit-тестами) и security-дашборд (test-only).
+- Поймано вживую: новые bind-mount файлы были 0600 → app/grafana/alertmanager
+  падали `permission denied`; `chmod 664` (git хранит 100644) — тот же
+  класс проблемы, что в памяти `observability-config-mount-permissions`.
+- Stage-контур не пересоздавался (нет `.env.stage`): новые prometheus-конфиг,
+  alertmanager и монтирования Grafana применятся при следующем запуске
+  контура на stage.

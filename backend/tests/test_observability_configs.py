@@ -462,17 +462,32 @@ def test_dashboards_have_no_go_runtime_metrics() -> None:
         assert "go_goroutines" not in exprs, f"{name}: Go goroutine metric in a Python app"
 
 
-def test_dashboards_reference_explicit_datasource_uids() -> None:
-    """Panels must not depend on Grafana's generated datasource hashes."""
-    for name in _COMMON_DASHBOARDS:
-        data = _dashboard(name)
+def test_dashboards_reference_datasource_variables() -> None:
+    """Panels must not depend on Grafana's generated datasource hashes.
+
+    Pinning custom uids in provisioning breaks existing installs ("data
+    source not found"), so dashboards resolve datasources through their own
+    ``${prometheus_ds}`` / ``${loki_ds}`` template variables instead.
+    """
+    for name in _COMMON_DASHBOARDS + ("security",):
+        path = (
+            _DASHBOARDS / "test" / "security.json"
+            if name == "security"
+            else _DASHBOARDS / "common" / f"{name}.json"
+        )
+        data = json.loads(path.read_text(encoding="utf-8"))
+        variables = {v["name"] for v in data.get("templating", {}).get("list", [])}
+        assert {"prometheus_ds", "loki_ds"} <= variables, f"{name}: datasource variables missing"
         for panel in data["panels"]:
-            ds = panel.get("datasource", {})
-            assert ds.get("uid"), f"{name}/{panel['title']}: datasource uid missing"
-            assert ds.get("uid") in ("prometheus", "loki", "tempo")
+            uid = panel.get("datasource", {}).get("uid", "")
+            assert uid in ("${prometheus_ds}", "${loki_ds}"), (
+                f"{name}/{panel['title']}: panel must use a datasource variable, got {uid!r}"
+            )
 
     overview = _dashboard("overview")
-    loki_panels = [p for p in overview["panels"] if p.get("datasource", {}).get("uid") == "loki"]
+    loki_panels = [
+        p for p in overview["panels"] if p.get("datasource", {}).get("uid") == "${loki_ds}"
+    ]
     assert loki_panels, "TASK-0182: no Loki logs panel — the logs pillar has no widget"
     assert any(p.get("type") == "logs" for p in loki_panels), "logs panel type"
 
@@ -495,8 +510,8 @@ def test_security_dashboard_is_test_only() -> None:
     assert "./observability/grafana/dashboards" in test_grafana, "test stack mounts both folders"
 
 
-def test_provisioning_datasources_use_explicit_uids() -> None:
-    """Dashboard refs (prometheus/loki/tempo) must be backed by provisioning."""
+def test_provisioning_does_not_pin_datasource_uids() -> None:
+    """Provisioning must stay uid-agnostic so deployed volumes keep working."""
     cfg = (
         _ROOT
         / "observability"
@@ -505,5 +520,8 @@ def test_provisioning_datasources_use_explicit_uids() -> None:
         / "datasources"
         / "test-datasources.yaml"
     ).read_text(encoding="utf-8")
-    for uid in ("uid: prometheus", "uid: loki", "uid: tempo"):
-        assert uid in cfg, f"datasource provisioning missing {uid}"
+    for pinned in ("uid: prometheus", "uid: loki"):
+        assert pinned not in cfg, (
+            f"{pinned} fails provisioning on an existing Grafana volume "
+            "(datasource not found) — use dashboard datasource variables"
+        )

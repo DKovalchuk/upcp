@@ -384,15 +384,37 @@ def setup_telemetry(service_name: str, otlp_endpoint: str):
 
 ### 7.2 Key Application Metrics
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `upcp_http_requests_total` | counter | Total HTTP requests |
-| `upcp_http_request_duration_seconds` | histogram | Request latency |
-| `upcp_tasks_active` | gauge | Active tasks |
-| `upcp_tasks_stale_total` | counter | Stale detections |
-| `upcp_heartbeat_total` | counter | Heartbeats received |
-| `upcp_review_rounds_total` | counter | Review rounds completed |
-| `upcp_auth_failures_total` | counter | Failed auth attempts |
+| Metric | Labels | Emitted by (TASK-0182) |
+|--------|--------|------------------------|
+| `upcp_http_requests_total` | `method`, `handler`, `status`, `surface` | metrics middleware (429 included) |
+| `upcp_http_request_duration_seconds` | `method`, `handler`, `surface` | metrics middleware |
+| `upcp_http_requests_in_progress` | `method` | metrics middleware |
+| `upcp_auth_attempts_total` | `result` (success / invalid_credentials / account_locked) | `AuthService.login` |
+| `upcp_claims_total` | `result` (success / conflict / not_found) | `WorkflowService.claim` |
+| `upcp_heartbeat_total` | `status` (success / conflict / not_claimed) | `WorkflowService.heartbeat` |
+| `upcp_evidence_uploads_total` | `file_type` | `EvidenceService.upload_file` |
+| `upcp_rate_limit_hits_total` | `endpoint` (normalized path) | IP-floor + surface limiters |
+| `upcp_redis_operations_total` | `operation`, `result` | rate-limiter Redis calls |
+| `upcp_db_pool_connections` | `state` (checked_out / checked_in / overflow) | 15s pool sampler |
+| `upcp_tasks_active` | `status` | 30s task-status sampler |
+| `upcp_auth_subject_rejections_total`, `upcp_auth_token_denials_total`, `upcp_rbac_denials_total`, `upcp_agent_scope_denials_total` | reason/action/scope | auth blankets |
+
+Before TASK-0182 eight of these were declared but never written, so their
+panels were permanently empty.
+
+## 7.3 Alerting (TASK-0182)
+
+`observability/alerts.yml` is evaluated by Prometheus and forwarded to
+Alertmanager (`alertmanager.yml`, UI/API on `UPCP_PORT_ALERTMANAGER`):
+
+- rules use the exported `upcp_*` names (three rules were dead on unprefixed
+  names), while `pg_up` / `pg_stat_activity_count` / `redis_up` are backed by
+  the `postgres-exporter` / `redis-exporter` services in the contour;
+- `AppDown` inhibits the error-rate/latency rules for the same `environment`
+  (one page, not four);
+- no external pager is wired yet — firing alerts are grouped and visible in
+  the Alertmanager API (`/api/v2/alerts`); add a receiver (`webhook_configs`,
+  `slack_configs`, …) to deliver them.
 
 ## 8. Launch
 
@@ -400,7 +422,7 @@ def setup_telemetry(service_name: str, otlp_endpoint: str):
 # App only
 docker compose up -d
 
-# With full observability stack
+# With full observability stack (dev)
 docker compose --profile observability up -d
 
 # Verify endpoints
@@ -408,6 +430,7 @@ curl http://localhost:39090/api/v1/status/config  # Prometheus
 curl http://localhost:33000/api/health             # Grafana
 curl http://localhost:3100/ready                   # Loki
 curl http://localhost:3200/ready                   # Tempo
+curl http://localhost:39094/-/ready                # Alertmanager
 ```
 
 ### 8.1 Stage environment (TASK-0180)
@@ -450,33 +473,43 @@ three stacks run side by side (SPEC-0024):
 
 ```bash
 # start (root .env is auto-loaded; plain `up -d` never starts the contour)
-docker compose --profile observability \
-  up -d prometheus grafana loki tempo otel-collector
+docker compose --profile observability up -d
 
 # verify (dev ports)
 curl http://localhost:39090/-/ready                 # Prometheus
 curl http://localhost:33000/api/health              # Grafana (admin/admin_change_me)
 curl http://localhost:3100/ready                    # Loki
 curl http://localhost:3200/ready                    # Tempo
+curl http://localhost:39094/-/ready                 # Alertmanager
+curl http://localhost:39094/api/v2/alerts           # firing/pending alerts
 ```
 
 Dev specifics:
 
 - scrape config: `observability/prometheus-dev.yml` (label `environment: dev`,
-  no pushgateway job — dev runs no security suites);
+  `alerting:` → `alertmanager:9093`, exporter jobs `upcp-postgres` /
+  `upcp-redis`; no pushgateway job — dev runs no security suites);
 - app → collector: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`;
   unlike `stage`/`test`, dev runs with `UPCP_ENV=local`, so `tracing.py`
   selects the OTLP exporter **because the endpoint is set** (opt-in, verified
-  live: `service.name=upcp-backend` spans land in Tempo). The image must ship
-  `opentelemetry-exporter-otlp-proto-grpc` — rebuild with
+  live: `service.name=upcp-backend` spans land in Tempo). The same endpoint
+  enables OTLP **logs** (`setup_logging` → collector → Loki,
+  `service_name=upcp-backend`); `OTEL_LOGS_EXPORTER=none` disables them.
+  The image must ship `opentelemetry-exporter-otlp-proto-grpc` — rebuild with
   `docker compose build app` after pulling requirements changes; otherwise the
   app logs `OTLP exporter not installed, using console`;
 - collector labels: `OTEL_DEPLOYMENT_ENVIRONMENT: dev` (the shared
   `otel-collector-config.yaml` expands `${env:…:-test}`);
-- Grafana datasources/dashboards use the shared provisioning mount (the test
-  dashboard folder is visible here too — same cosmetic gap as stage);
+- exporters: `postgres-exporter` / `redis-exporter` (internal only) back the
+  DB/Redis alert rules and `pg_up` / `redis_up`;
+- Grafana: shared dashboards live in `dashboards/common` (provider
+  `common.yaml`); the Pushgateway-backed security dashboard stays in
+  `dashboards/test` and is mounted by the test stack only. Panels resolve
+  datasources through the dashboard variables `${prometheus_ds}` /
+  `${loki_ds}` — no hardcoded uids (custom uids in provisioning break
+  existing volumes with "data source not found");
 - volumes: `prometheus-dev-data` / `grafana-dev-data` / `loki-dev-data` /
-  `tempo-dev-data`; reset Grafana with
+  `tempo-dev-data` / `alertmanager-dev-data`; reset Grafana with
   `docker volume rm upcp_grafana-dev-data`.
 
 ## 9. Ports (observability)
@@ -491,6 +524,8 @@ Dev specifics:
 | Grafana | 33000 | UI |
 | Loki | 3100 | Log API |
 | Tempo | 3200 | Trace API |
+| Alertmanager | 39094 | Alert delivery (dev), 39095 (stage) |
+| postgres-exporter / redis-exporter | 9187 / 9121 | internal-only scrape targets |
 
 Stage host bindings (loopback only, `UPCP_PORT_*` → see docs/11):
 
@@ -501,3 +536,4 @@ Stage host bindings (loopback only, `UPCP_PORT_*` → see docs/11):
 | Loki | 3100 | 3101 | 3102 |
 | Tempo | 3200 | 3201 | 3202 |
 | OTel gRPC / HTTP | 4317 / 4318 | 4319 / 4320 | 4321 / 4322 |
+| Alertmanager | 39094 | — | 39095 |

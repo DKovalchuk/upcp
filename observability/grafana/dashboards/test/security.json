@@ -7,7 +7,7 @@
       "title": "Latest Run — Pass (worst suite)",
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "min(upcp_security_pass)", "legendFormat": "Pass" }
       ],
@@ -31,7 +31,7 @@
       "title": "Findings (latest push)",
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "sum(upcp_security_findings)", "legendFormat": "Findings" }
       ],
@@ -52,7 +52,7 @@
       "title": "Findings by Suite × Severity",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "sum by (suite, severity) (upcp_security_findings)",
@@ -65,7 +65,7 @@
       "title": "Run Duration by Suite (s)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "upcp_security_duration_seconds", "legendFormat": "{{suite}}" }
       ],
@@ -75,7 +75,7 @@
       "title": "Last Push Age",
       "type": "stat",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         { "expr": "time() - max(upcp_security_timestamp)", "legendFormat": "Age" }
       ],
@@ -95,7 +95,10 @@
   ],
   "schemaVersion": 39,
   "tags": ["upcp", "test", "security"],
-  "templating": { "list": [] },
+  "templating": { "list": [
+    { "name": "prometheus_ds", "label": "Prometheus", "type": "datasource", "query": "prometheus", "hide": 2, "refresh": 1 },
+    { "name": "loki_ds", "label": "Loki", "type": "datasource", "query": "loki", "hide": 2, "refresh": 1 }
+  ] },
   "time": { "from": "now-7d", "to": "now" },
   "title": "UPCP Test — Security",
   "uid": "upcp-test-security",

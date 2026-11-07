@@ -10,7 +10,7 @@
       "title": "App Status",
       "type": "stat",
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "up{job=\"upcp-app\"}",
@@ -31,7 +31,7 @@
       "title": "Request Rate (req/s)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 4, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "sum(rate(upcp_http_requests_total[5m])) by (method)",
@@ -47,10 +47,10 @@
       "title": "Error Rate (%)",
       "type": "gauge",
       "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
-          "expr": "100 * (sum(rate(upcp_http_requests_total{status=~\"5..\"}[5m])) or vector(0)) / (sum(rate(upcp_http_requests_total[5m])) or vector(1))",
+          "expr": "100 * (sum(rate(upcp_http_requests_total{status=~\"5..\"}[5m])) or vector(0)) / (sum(rate(upcp_http_requests_total[5m])) > 0 or vector(1))",
           "refId": "A"
         }
       ],
@@ -66,7 +66,7 @@
       "title": "Latency (p50 / p95 / p99)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "histogram_quantile(0.50, sum(rate(upcp_http_request_duration_seconds_bucket[5m])) by (le))",
@@ -92,7 +92,7 @@
       "title": "DB Pool Connections",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "upcp_db_pool_connections",
@@ -105,7 +105,7 @@
       "title": "Requests by Status",
       "type": "piechart",
       "gridPos": { "h": 8, "w": 8, "x": 0, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "sum(increase(upcp_http_requests_total[1h])) by (status)",
@@ -118,7 +118,7 @@
       "title": "In-Progress Requests",
       "type": "stat",
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "sum(upcp_http_requests_in_progress)",
@@ -130,7 +130,7 @@
       "title": "Rate Limit Hits",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 8, "x": 12, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "sum(rate(upcp_rate_limit_hits_total[5m])) by (endpoint)",
@@ -143,7 +143,7 @@
       "title": "Active Tasks by Status",
       "type": "bargauge",
       "gridPos": { "h": 8, "w": 8, "x": 0, "y": 24 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${prometheus_ds}" },
       "targets": [
         {
           "expr": "upcp_tasks_active",
@@ -157,10 +157,10 @@
       "title": "Application Logs (Loki)",
       "type": "logs",
       "gridPos": { "h": 8, "w": 16, "x": 8, "y": 24 },
-      "datasource": { "type": "loki", "uid": "loki" },
+      "datasource": { "type": "loki", "uid": "${loki_ds}" },
       "targets": [
         {
-          "expr": "{service_name=\"upcp\"}",
+          "expr": "{service_name=\"upcp-backend\"}",
           "queryType": "range",
           "refId": "A"
         }
@@ -174,7 +174,10 @@
   ],
   "schemaVersion": 39,
   "tags": ["upcp", "common"],
-  "templating": { "list": [] },
+  "templating": { "list": [
+    { "name": "prometheus_ds", "label": "Prometheus", "type": "datasource", "query": "prometheus", "hide": 2, "refresh": 1 },
+    { "name": "loki_ds", "label": "Loki", "type": "datasource", "query": "loki", "hide": 2, "refresh": 1 }
+  ] },
   "time": { "from": "now-1h", "to": "now" },
   "title": "UPCP — Overview",
   "uid": "upcp-test-overview",

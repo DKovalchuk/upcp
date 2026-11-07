@@ -19,6 +19,7 @@ All external-facing ports use `UPCP_PORT_*` prefix:
 | `UPCP_PORT_TEMPO` | 3200 | 3201 | 3202 | 3200 |
 | `UPCP_PORT_OTEL_GRPC` | 4317 | 4319 | 4321 | 4317 |
 | `UPCP_PORT_OTEL_HTTP` | 4318 | 4320 | 4322 | 4318 |
+| `UPCP_PORT_ALERTMANAGER` | 39094 | — | 39095 | 39094 |
 
 Contour values live in `.env.example` (dev, TASK-0181), `.env.stage.example`
 (stage, TASK-0180) and the test stack defaults — they are disjoint, so all
@@ -59,7 +60,12 @@ docker compose --env-file .env.dev config
 | Loki | 3100 | 3100 | `UPCP_PORT_LOKI` |
 | Tempo | 3200 | 3200 | `UPCP_PORT_TEMPO` |
 | OTel Collector (gRPC / HTTP) | 4317 / 4318 | 4317 / 4318 | `UPCP_PORT_OTEL_GRPC` / `UPCP_PORT_OTEL_HTTP` |
+| Alertmanager | 9093 | 39094 | `UPCP_PORT_ALERTMANAGER` |
 | Frontend (nginx) | 80 | 3072 | `UPCP_PORT_FRONTEND` |
+
+Postgres/Redis exporters (`postgres-exporter:9187`, `redis-exporter:9121`)
+are internal-only — Prometheus scrapes them on the compose network, no host
+port is published.
 
 ## Rules
 
@@ -77,10 +83,10 @@ See [ENVIRONMENTS.md](./ENVIRONMENTS.md) for login/password for each environment
 Observability services are optional and use Docker profile:
 
 ```bash
-# dev (root compose) — TASK-0181: prometheus/grafana/loki/tempo/otel-collector
+# dev (root compose) — TASK-0181/0182: prometheus/grafana/loki/tempo/
+# otel-collector/alertmanager + postgres/redis exporters
 # (root .env is auto-loaded; add --env-file .env.dev if you keep one)
-docker compose --profile observability \
-  up -d prometheus grafana loki tempo otel-collector
+docker compose --profile observability up -d
 
 # stage (TASK-0180) — unset shell UPCP_PORT_*/GRAFANA_ADMIN_PASSWORD first:
 # the launcher's root .env would otherwise override .env.stage at compose

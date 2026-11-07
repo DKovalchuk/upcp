@@ -32,6 +32,14 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - `otel-collector-config.yaml`: environment label is env-driven (`${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}`) — dev/stage collectors no longer mislabel metrics as `test`
 - `.env.example` +4 contour ports; docs/11 + `docs/ops/observability-stack.md` §8.2; 5 compose-contract tests + 8 tracing selection tests
 
+### Observability — contour adequacy fixes (TASK-0182)
+- **Metrics actually emitted**: auth attempts, claims, heartbeats, evidence uploads, rate-limit hits, Redis operation outcomes, DB-pool gauges (15s sampler) and task-status gauges (30s sampler) — eight declared metrics were never written, leaving eight panels permanently empty
+- **Rate limiting is observable**: the limiter is mounted inside metrics/tracing, so 429 responses are counted (`upcp_http_requests_total{status="429"}`) and traced; blocked requests increment `upcp_rate_limit_hits_total{endpoint}`
+- **OTLP logs**: `setup_logging` ships app logs to the collector → Loki when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (opt-out `OTEL_LOGS_EXPORTER=none`, attached to the `app` logger only); new logs panel in the overview dashboard
+- **Alerts work**: `alerts.yml` uses the exported `upcp_*` names (three rules were dead), Prometheus forwards to a new Alertmanager service (dev :39094 / stage :39095) with an AppDown inhibit rule; `postgres-exporter`/`redis-exporter` back the DB/Redis rules
+- **Dashboards**: error-rate panels read 0% instead of "No data" (`or vector` + non-zero denominator), Go-runtime panels replaced by Python GC / process uptime, shared dashboards moved to `dashboards/common` (security stays test-only), panels use `${prometheus_ds}`/`${loki_ds}` variables instead of generated datasource hashes
+- `.env.example`/`.env.stage.example` + alertmanager port; docs/11 + `observability-stack.md` §7.2/§7.3/§8.2/§9; 8 new contract tests + 17 instrumentation tests
+
 ### Docs
 - `docs/security/auth-rbac` (EN/RU) rewritten for dependency-based auth + agent key TTL/scopes; rate-limit docs describe the two-layer scheme; `.env.example` +4 rate vars + agent TTL
 
