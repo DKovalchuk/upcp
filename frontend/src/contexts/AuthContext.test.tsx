@@ -133,6 +133,45 @@ describe('AuthContext', () => {
     expect(mockSetItem).toHaveBeenCalledWith('upcp_refresh_token', 'new-refresh');
   });
 
+  it('setTokens keeps the guard in loading until the user is fetched (login race)', async () => {
+    // TASK-0185: after a manual login the router guard used to see
+    // `isAuthenticated === false` (user still loading) and bounce the user
+    // back to /login. The provider must report loading until /auth/me lands.
+    let resolveMe: ((value: unknown) => void) | undefined;
+    mockAuthMe.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveMe = resolve;
+        }) as ReturnType<typeof authMe>,
+    );
+
+    renderAuth();
+    await waitFor(() => {
+      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+    });
+
+    fireEvent.click(screen.getByText('Set Tokens'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading')).toHaveTextContent('true');
+    });
+    expect(screen.getByTestId('authenticated')).toHaveTextContent('false');
+
+    resolveMe?.({
+      id: 'u1',
+      email: 'test@example.com',
+      display_name: 'Test',
+      is_active: true,
+      is_superuser: false,
+      organizations: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('authenticated')).toHaveTextContent('true');
+    });
+    expect(screen.getByTestId('loading')).toHaveTextContent('false');
+  });
+
   it('logout clears tokens and resets state', async () => {
     mockGetItem.mockImplementation((key: string) => {
       if (key === 'upcp_access_token') return 'token';
