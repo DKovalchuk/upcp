@@ -1,0 +1,30 @@
+# Prometheus configuration — UPCP Dev Environment (TASK-0181)
+# Mirrors prometheus-stage.yml: app /metrics + OTel Collector self-metrics;
+# the environment=dev label keeps series disjoint from test (prometheus-test.yml)
+# and stage (prometheus-stage.yml).
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: upcp-app
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - app:8080
+        labels:
+          environment: dev
+
+  - job_name: upcp-otel
+    static_configs:
+      - targets:
+          - otel-collector:8889
+
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090

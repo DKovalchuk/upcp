@@ -162,6 +162,9 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
     restart: unless-stopped
+    environment:
+      # Labels metrics/traces of this contour (shared collector config).
+      OTEL_DEPLOYMENT_ENVIRONMENT: stage
     ports:
       - "127.0.0.1:${UPCP_PORT_OTEL_GRPC:-4321}:4317"
       - "127.0.0.1:${UPCP_PORT_OTEL_HTTP:-4322}:4318"

@@ -47,6 +47,10 @@ services:
       UPCP_LOG_LEVEL: ${UPCP_LOG_LEVEL:-INFO}
       UPCP_DEBUG: ${UPCP_DEBUG:-false}
       UPCP_SECRET_KEY: ${UPCP_SECRET_KEY:-change_me_local_only}
+      # TASK-0181: OTLP/gRPC export to the observability contour. tracing.py
+      # switches from the console exporter to OTLP when this endpoint is set,
+      # even though dev runs with UPCP_ENV=local.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports:
       - "127.0.0.1:${UPCP_PORT_BACKEND:-38080}:8080"
     volumes:
@@ -67,6 +71,17 @@ services:
       retries: 10
       start_period: 10s
 
+  # ══════════════════════════════════════════════════════════════
+  # Observability Stack (profile: observability) — TASK-0181
+  # ══════════════════════════════════════════════════════════════
+  # Mirror of the stage contour (TASK-0180) on dev ports:
+  # 39090/33000/3100/3200/4317-4318, disjoint from test (39091/33001/3101/
+  # 3201/4319-4320) and stage (39093/33002/3102/3202/4321-4322) so all three
+  # stacks run side by side (SPEC-0024).
+  #   docker compose --profile observability up -d \
+  #     prometheus grafana loki tempo otel-collector
+  # The contour is optional: plain `up -d` never starts these services.
+
   prometheus:
     image: prom/prometheus:latest
     restart: unless-stopped
@@ -75,8 +90,9 @@ services:
     ports:
       - "127.0.0.1:${UPCP_PORT_PROMETHEUS:-39090}:9090"
     volumes:
-      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus-dev.yml:/etc/prometheus/prometheus.yml:ro
       - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-dev-data:/prometheus
 
   grafana:
     image: grafana/grafana:latest
@@ -87,8 +103,50 @@ services:
       - "127.0.0.1:${UPCP_PORT_GRAFANA:-33000}:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_change_me}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/test/overview.json
     volumes:
-      - ./data/grafana:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-dev-data:/var/lib/grafana
+
+  loki:
+    image: grafana/loki:3.4.2
+    restart: unless-stopped
+    profiles:
+      - observability
+    ports:
+      - "127.0.0.1:${UPCP_PORT_LOKI:-3100}:3100"
+    volumes:
+      - ./observability/loki-config.yaml:/etc/loki/config.yaml:ro
+      - loki-dev-data:/loki
+    command: -config.file=/etc/loki/config.yaml
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    restart: unless-stopped
+    profiles:
+      - observability
+    ports:
+      - "127.0.0.1:${UPCP_PORT_TEMPO:-3200}:3200"
+    volumes:
+      - ./observability/tempo-config.yaml:/etc/tempo/config.yaml:ro
+      - tempo-dev-data:/var/tempo
+    command: -config.file=/etc/tempo/config.yaml
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    restart: unless-stopped
+    profiles:
+      - observability
+    environment:
+      # Labels metrics/traces of this contour (shared collector config).
+      OTEL_DEPLOYMENT_ENVIRONMENT: dev
+    ports:
+      - "127.0.0.1:${UPCP_PORT_OTEL_GRPC:-4317}:4317"
+      - "127.0.0.1:${UPCP_PORT_OTEL_HTTP:-4318}:4318"
+    volumes:
+      - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    command: --config=/etc/otel/config.yaml
 
   frontend:
     build:
@@ -115,3 +173,14 @@ services:
     depends_on:
       - app
       - frontend
+
+# ══════════════════════════════════════════════════════════════
+# Named Volumes (TASK-0181 — dev suffix keeps contour state out of
+# the repo tree and disjoint from the test/stage *-data volumes)
+# ══════════════════════════════════════════════════════════════
+
+volumes:
+  prometheus-dev-data:
+  grafana-dev-data:
+  loki-dev-data:
+  tempo-dev-data:
