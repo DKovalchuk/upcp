@@ -7,7 +7,7 @@
       "title": "Latest Run — Pass (worst suite)",
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         { "expr": "min(upcp_security_pass)", "legendFormat": "Pass" }
       ],
@@ -31,7 +31,7 @@
       "title": "Findings (latest push)",
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         { "expr": "sum(upcp_security_findings)", "legendFormat": "Findings" }
       ],
@@ -52,7 +52,7 @@
       "title": "Findings by Suite × Severity",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "expr": "sum by (suite, severity) (upcp_security_findings)",
@@ -65,7 +65,7 @@
       "title": "Run Duration by Suite (s)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         { "expr": "upcp_security_duration_seconds", "legendFormat": "{{suite}}" }
       ],
@@ -75,7 +75,7 @@
       "title": "Last Push Age",
       "type": "stat",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         { "expr": "time() - max(upcp_security_timestamp)", "legendFormat": "Age" }
       ],

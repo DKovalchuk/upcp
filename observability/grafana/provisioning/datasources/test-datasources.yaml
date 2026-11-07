@@ -1,10 +1,13 @@
-# Grafana datasource provisioning — UPCP Test Environment
+# Grafana datasource provisioning — shared by ALL environments (TASK-0182).
+# Explicit uids keep dashboard panel references portable: panels point at
+# `prometheus`/`loki`/`tempo` instead of Grafana's generated hashes.
 
 apiVersion: 1
 
 datasources:
   - name: Prometheus
     type: prometheus
+    uid: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
@@ -17,21 +20,22 @@ datasources:
 
   - name: Loki
     type: loki
+    uid: loki
     access: proxy
     url: http://loki:3100
     editable: false
 
   - name: Tempo
     type: tempo
+    uid: tempo
     access: proxy
     url: http://tempo:3200
-    uid: tempo
     editable: false
     jsonData:
       tracesToLogsV2:
-        datasourceUid: Loki
+        datasourceUid: loki
         filterByTraceID: true
       serviceMap:
-        datasourceUid: Prometheus
+        datasourceUid: prometheus
       nodeGraph:
         enabled: true
