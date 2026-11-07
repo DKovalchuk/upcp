@@ -302,22 +302,46 @@ class TestOtlpLogs:
         assert otlp_logs_enabled("   ", "") is False
         assert otlp_logs_enabled("http://otel-collector:4317", "none") is False
 
-    def test_setup_logging_keeps_stdout_when_exporter_missing(
+    def test_setup_logging_attaches_otlp_handler_when_endpoint_set(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Outcome of the policy, independent of the installed exporter package.
+
+        CI installs opentelemetry-exporter-otlp-proto-grpc while the local
+        venv may not, so the test patches the attach step instead of probing
+        for a real ``LoggingHandler``.
+        """
+        from app.shared import logging as app_logging
+
+        calls: list[int] = []
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4317")
+        monkeypatch.setattr(app_logging, "_attach_otlp_log_handler", calls.append)
+
+        app_logging.setup_logging("INFO")
+
+        assert calls, "configured endpoint must enable OTLP log export"
+        monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+        app_logging.setup_logging("INFO")  # detach for later tests
+
+    def test_setup_logging_survives_missing_exporter(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A missing OTLP package must degrade to stdout, never crash startup."""
         import logging as std_logging
 
         from app.shared import logging as app_logging
 
+        def _raise_import_error(_level: int) -> None:
+            raise ImportError("exporter not installed")
+
         monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4317")
+        monkeypatch.setattr(app_logging, "_attach_otlp_log_handler", _raise_import_error)
+
         app_logging.setup_logging("INFO")
 
         root = std_logging.getLogger()
         assert any(isinstance(h, std_logging.StreamHandler) for h in root.handlers)
-        # The exporter package is absent from the unit env — the app must not
-        # crash, and no OTLP handler may be attached (console fallback).
         assert not any(
             h.__class__.__name__ == "LoggingHandler"
             for h in std_logging.getLogger(_APP_LOGGER).handlers
         )
         monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+        app_logging.setup_logging("INFO")
