@@ -19,8 +19,8 @@ from app.shared.metrics import (
 _SKIP_PATHS = frozenset({"/health", "/api/v1/health", "/metrics", "/docs", "/openapi.json"})
 
 
-def _normalize_handler(path: str) -> str:
-    """Normalize path to a stable handler label.
+def normalize_handler(path: str) -> str:
+    """Normalize path to a stable handler label (bounded cardinality).
 
     /api/v1/projects/abc-123/tasks → /api/v1/projects/*/tasks
     /api/v1/tasks/abc-123/claim → /api/v1/tasks/*/claim
@@ -50,7 +50,7 @@ class MetricsMiddleware(BaseHTTPMiddleware):
         if path in _SKIP_PATHS:
             return await call_next(request)
 
-        handler = _normalize_handler(path)
+        handler = normalize_handler(path)
         method = request.method
 
         http_requests_in_progress.labels(method=method).inc()

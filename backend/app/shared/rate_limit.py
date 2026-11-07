@@ -17,6 +17,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.shared.config import Settings, get_settings
 from app.shared.logging import get_logger
+from app.shared.metrics import rate_limit_hits_total, redis_operations_total
+from app.shared.metrics_middleware import normalize_handler
 from app.shared.redis import get_redis_client
 
 logger = get_logger(__name__)
@@ -92,6 +94,7 @@ def check_rate_limit(
         else:
             denied = False
     except Exception as exc:
+        redis_operations_total.labels(operation="rate_limit.check", result="error").inc()
         logger.warning(
             "rate limiter unavailable — allowing request (fail-open): %s",
             exc,
@@ -104,6 +107,10 @@ def check_rate_limit(
             "limit": max_req,
             "window": window,
         }
+
+    redis_operations_total.labels(
+        operation="rate_limit.check", result="blocked" if denied else "allowed"
+    ).inc()
 
     if denied:
         retry_after = window  # Wait for full window to expire
@@ -175,6 +182,7 @@ class SurfaceRateLimit:
         )
         request.state.surface_rate_limit = result
         if not result["allowed"]:
+            rate_limit_hits_total.labels(endpoint=normalize_handler(request.url.path)).inc()
             # surface_var is already set by the auth blanket (it ran first),
             # so this warning is emitted with the surface in the log record.
             logger.warning(

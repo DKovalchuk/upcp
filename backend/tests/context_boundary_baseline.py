@@ -17,6 +17,10 @@ BASELINE: dict[tuple[str, str, str], tuple[str, str]] = {
         "composition root starts reaper",
         "—",
     ),
+    ("main.py", "foreign-internal", "app.delivery.metrics_sampler"): (
+        "composition root starts task-status metrics sampler (TASK-0182)",
+        "—",
+    ),
     ("main.py", "session-local", "SessionLocal"): ("root passes SessionLocal to reaper loop", "—"),
     ("main.py", "redis", "app.shared.redis"): ("root health probe (check_redis_health)", "—"),
     ("api/registry.py", "foreign-internal", "app.identity.agent_endpoints"): (

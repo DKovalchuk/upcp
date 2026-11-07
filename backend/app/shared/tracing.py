@@ -9,40 +9,13 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExport
 
 from app.shared.config import get_settings
 from app.shared.logging import get_logger
+from app.shared.otlp import ENDPOINT_ENV
+from app.shared.otlp import otlp_grpc_target as _otlp_grpc_target
+from app.shared.otlp import use_otlp_exporter as _use_otlp_exporter
 
 logger = get_logger(__name__)
 
 _tracer_provider: TracerProvider | None = None
-
-_ENDPOINT_ENV = "OTEL_EXPORTER_OTLP_ENDPOINT"
-
-# Environments without an observability contour by default. A configured
-# OTLP endpoint overrides this and selects the OTLP exporter (dev contour).
-_CONSOLE_ONLY_ENVS = frozenset({"local", "test"})
-
-
-def _use_otlp_exporter(env: str, endpoint: str) -> bool:
-    """Return True when spans must be exported via OTLP.
-
-    Deployed environments always use OTLP; local/test stay on the console
-    exporter unless an endpoint is configured explicitly (opt-in).
-    """
-    return bool(endpoint.strip()) or env not in _CONSOLE_ONLY_ENVS
-
-
-def _otlp_grpc_target(endpoint: str) -> tuple[str, bool]:
-    """Split an endpoint URL into a gRPC target and its TLS requirement.
-
-    The gRPC channel expects ``host:port``; an ``http://`` prefix would make
-    grpc treat ``http`` as an unknown target scheme, so the scheme is stripped
-    and mapped to ``insecure``. Any other scheme keeps the exporter's TLS
-    default (``insecure=False``).
-    """
-    endpoint = endpoint.strip()
-    if "://" in endpoint:
-        scheme, endpoint = endpoint.split("://", 1)
-        return endpoint, scheme == "http"
-    return endpoint, False
 
 
 def _build_otlp_exporter(endpoint: str) -> SpanExporter:
@@ -78,7 +51,7 @@ def setup_tracing() -> None:
 
     _tracer_provider = TracerProvider(resource=resource)
 
-    endpoint = os.getenv(_ENDPOINT_ENV, "")
+    endpoint = os.getenv(ENDPOINT_ENV, "")
 
     if not _use_otlp_exporter(settings.env, endpoint):
         _tracer_provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
