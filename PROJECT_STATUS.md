@@ -82,6 +82,17 @@ probe-задача для forbidden-edge, третий проект. Наблю�
 проекте нет → OTLP-ретраи в логах (нужен `OTEL_TRACES_EXPORTER=none` для
 dev-деплоя). Evidence: `tasks/TASK-0184-dev-reseed.md`.
 
+**TASK-0185 DONE 2026-11-07 — UI-логин: гонка после 200 от `/auth/login`**:
+симптом — API отвечает 200, токены в localStorage, `/auth/me` 200, но SPA
+остаётся на `/login`; прямой переход на `/` показывает дашборд. Причина:
+`LoginPage` вызывает `navigate('/')` до ответа `/auth/me`, `AuthGuard`
+видит `isAuthenticated=false` и возвращает на `/login`; `/login` не
+редиректил аутентифицированную сессию. Фикс: `AuthContext.setTokens`
+держит `isLoading=true` до загрузки пользователя; `LoginPage` редиректит на
+`/` при `!isLoading && isAuthenticated`. Регрессия-тест red→green,
+`AuthContext` 8/8, `tsc`/`oxlint` чисто. Evidence:
+`tasks/TASK-0185-login-race.md`.
+
 Current Task: **ПАЧКА SPEC-0028/0029 DONE 2026-11-04 — Auth rework +
 identity layering (TASK-0168…0177, 10 задач) — MR !105 merged**:
 default-deny реестр поверхностей + `web_auth`/`agent_auth` зависимости

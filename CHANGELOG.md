@@ -32,6 +32,10 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - `otel-collector-config.yaml`: environment label is env-driven (`${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}`) — dev/stage collectors no longer mislabel metrics as `test`
 - `.env.example` +4 contour ports; docs/11 + `docs/ops/observability-stack.md` §8.2; 5 compose-contract tests + 8 tracing selection tests
 
+### Fixed — UI login race (TASK-0185)
+- After a successful `POST /auth/login` the SPA stayed on `/login`: `navigate('/')` ran while `/auth/me` was still in flight, so `AuthGuard` saw `isAuthenticated === false` and bounced back. `setTokens` now reports loading until the user is fetched, and `/login` redirects an already authenticated session to the dashboard
+- Regression test `setTokens keeps the guard in loading until the user is fetched` (red → green); `tsc`/`oxlint` clean
+
 ### DevOps — dev re-seed + seed tooling sync (TASK-0184)
 - dev environment re-seeded on the durable data path: 3 projects / 11 features / 54 tasks / 25 audit events; `verify_seed.py` 56/56 PASS
 - `seed_mechanisms.py`: agent keys carry `scopes` (SPEC-0028 fail-closed made unscoped keys deny-all → 403 instead of the expected 409/404), and the forbidden-edge probe uses a dedicated `ready_for_review` task instead of a task moved by earlier steps

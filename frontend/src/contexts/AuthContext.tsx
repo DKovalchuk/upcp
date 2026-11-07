@@ -58,11 +58,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token, loadUser]);
 
-  const setTokens = useCallback((access: string, refresh: string) => {
-    safeStorage.setItem(TOKEN_KEY, access);
-    safeStorage.setItem(REFRESH_KEY, refresh);
-    setToken(access);
-  }, []);
+  const setTokens = useCallback(
+    (access: string, refresh: string) => {
+      safeStorage.setItem(TOKEN_KEY, access);
+      safeStorage.setItem(REFRESH_KEY, refresh);
+      // TASK-0185: keep the router guard in its loading state until the
+      // /auth/me round-trip fills `user`; otherwise the post-login
+      // navigate('/') is bounced straight back to /login.
+      if (access !== token) {
+        setIsLoading(true);
+      }
+      setToken(access);
+    },
+    [token],
+  );
 
   const logout = useCallback(() => {
     safeStorage.removeItem(TOKEN_KEY);
