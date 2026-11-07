@@ -25,6 +25,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - Stage scrape config `observability/prometheus-stage.yml` (`environment: stage` label, no pushgateway job); app `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`; `opentelemetry-exporter-otlp-proto-grpc` added to requirements (OTLP export activates on the next image build — until then the existing console fallback)
 - `.env.stage.example` observability ports section + runbook (`docs/11` §Observability, `docs/ops/observability-stack.md` §8.1); 5 contract tests in `test_observability_configs.py`
 
+### Observability — dev contour (TASK-0181)
+- `docker-compose.yml`: prometheus/grafana/loki/tempo/otel-collector under the `observability` profile — dev ports 39090/33000/3100/3200/4317-4318 (disjoint from test/stage), loopback-only binds, dedicated `*-dev-data` volumes; plain `up -d` never starts them
+- `observability/prometheus-dev.yml` (`environment: dev` label, no pushgateway job); app `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`
+- `tracing.py`: OTLP exporter selected when `OTEL_EXPORTER_OTLP_ENDPOINT` is set even for `UPCP_ENV=local` (dev opt-in), `http://` scheme → insecure gRPC target, console fallback preserved; verified live — `service.name=upcp-backend` spans reach Tempo
+- `otel-collector-config.yaml`: environment label is env-driven (`${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}`) — dev/stage collectors no longer mislabel metrics as `test`
+- `.env.example` +4 contour ports; docs/11 + `docs/ops/observability-stack.md` §8.2; 5 compose-contract tests + 8 tracing selection tests
+
 ### Docs
 - `docs/security/auth-rbac` (EN/RU) rewritten for dependency-based auth + agent key TTL/scopes; rate-limit docs describe the two-layer scheme; `.env.example` +4 rate vars + agent TTL
 

@@ -40,6 +40,9 @@ exporters:
   prometheus:
     endpoint: "0.0.0.0:8889"
     namespace: upcp
+    const_labels:
+      # one config serves all stacks; dev/test/stage set the variable
+      environment: ${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}
 
   otlphttp/loki:
     # Native OTLP = HTTP on Loki's MAIN port (/otlp → /v1/logs); the
@@ -61,6 +64,9 @@ processors:
     actions:
       - key: service.name
         value: upcp
+        action: upsert
+      - key: deployment.environment
+        value: ${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}
         action: upsert
 
 service:
@@ -436,6 +442,43 @@ Stage specifics:
 - Grafana password is seeded once per volume (`admin_stage` default);
   reset via `docker volume rm upcp-stage_grafana-stage-data`.
 
+### 8.2 Dev environment (TASK-0181)
+
+The root `docker-compose.yml` (project `upcp`) carries the same five services
+under `observability`, on dev ports — disjoint from test and stage so all
+three stacks run side by side (SPEC-0024):
+
+```bash
+# start (root .env is auto-loaded; plain `up -d` never starts the contour)
+docker compose --profile observability \
+  up -d prometheus grafana loki tempo otel-collector
+
+# verify (dev ports)
+curl http://localhost:39090/-/ready                 # Prometheus
+curl http://localhost:33000/api/health              # Grafana (admin/admin_change_me)
+curl http://localhost:3100/ready                    # Loki
+curl http://localhost:3200/ready                    # Tempo
+```
+
+Dev specifics:
+
+- scrape config: `observability/prometheus-dev.yml` (label `environment: dev`,
+  no pushgateway job — dev runs no security suites);
+- app → collector: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`;
+  unlike `stage`/`test`, dev runs with `UPCP_ENV=local`, so `tracing.py`
+  selects the OTLP exporter **because the endpoint is set** (opt-in, verified
+  live: `service.name=upcp-backend` spans land in Tempo). The image must ship
+  `opentelemetry-exporter-otlp-proto-grpc` — rebuild with
+  `docker compose build app` after pulling requirements changes; otherwise the
+  app logs `OTLP exporter not installed, using console`;
+- collector labels: `OTEL_DEPLOYMENT_ENVIRONMENT: dev` (the shared
+  `otel-collector-config.yaml` expands `${env:…:-test}`);
+- Grafana datasources/dashboards use the shared provisioning mount (the test
+  dashboard folder is visible here too — same cosmetic gap as stage);
+- volumes: `prometheus-dev-data` / `grafana-dev-data` / `loki-dev-data` /
+  `tempo-dev-data`; reset Grafana with
+  `docker volume rm upcp_grafana-dev-data`.
+
 ## 9. Ports (observability)
 
 | Service | Port | Purpose |
@@ -455,6 +498,6 @@ Stage host bindings (loopback only, `UPCP_PORT_*` → see docs/11):
 |---------|-----|------|-------|
 | Prometheus | 39090 | 39091 | 39093 |
 | Grafana | 33000 | 33001 | 33002 |
-| Loki | — | 3101 | 3102 |
-| Tempo | — | 3201 | 3202 |
-| OTel gRPC / HTTP | — | 4319 / 4320 | 4321 / 4322 |
+| Loki | 3100 | 3101 | 3102 |
+| Tempo | 3200 | 3201 | 3202 |
+| OTel gRPC / HTTP | 4317 / 4318 | 4319 / 4320 | 4321 / 4322 |
