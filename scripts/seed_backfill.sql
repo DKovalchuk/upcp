@@ -1,7 +1,7 @@
 -- TASK-0166 — dev seed: SQL backfill for domains without a write API.
 -- Run after scripts/seed_full.py + scripts/seed_mechanisms.py:
 --   docker exec -i upcp-dev-db-1 psql -U upcp -d upcp -v ON_ERROR_STOP=1 \
---     < scripts/seed_backfill.sql
+--     -v seed_email="$SEED_EMAIL" < scripts/seed_backfill.sql
 --
 -- Covers: membership, audit_event (Recent Activity + project audit pages),
 -- git branches/commits, task dependencies, analytics history backdating,
@@ -9,12 +9,19 @@
 
 \set ON_ERROR_STOP on
 
--- ── 1. Membership: admin owns the default org (/auth/me organizations) ──
+-- TASK-0183: the first account is whatever /auth/setup created; pass it via
+-- `-v seed_email=...`. The historical dev address stays as the default.
+\if :{?seed_email}
+\else
+\set seed_email 'admin@dev.com'
+\endif
+
+-- ── 1. Membership: the setup owner owns the default org (/auth/me orgs) ──
 INSERT INTO membership (id, user_id, org_id, role, created_at)
 SELECT gen_random_uuid()::text, u.id, o.id, 'owner', now()
 FROM user_account u
 JOIN organization o ON o.is_default = true
-WHERE u.email = 'admin@dev.com'
+WHERE u.email = :'seed_email'
 ON CONFLICT (user_id, org_id) DO NOTHING;
 SELECT 'membership' AS entity, count(*) FROM membership;
 
@@ -38,7 +45,7 @@ SELECT gen_random_uuid()::text,
        'project',
        p.id,
        ev.actor,
-       COALESCE((SELECT id FROM user_account WHERE email = 'admin@dev.com')::text, 'system'),
+       COALESCE((SELECT id FROM user_account WHERE email = :'seed_email')::text, 'system'),
        jsonb_build_object('actor_name', CASE ev.actor WHEN 'agent' THEN 'qa-engineer'
                                                        WHEN 'system' THEN 'quality-gate'
                                                        ELSE 'Admin' END,
@@ -72,7 +79,7 @@ SELECT gen_random_uuid()::text,
        'project',
        up.id,
        ev.actor,
-       COALESCE((SELECT id FROM user_account WHERE email = 'admin@dev.com')::text, 'system'),
+       COALESCE((SELECT id FROM user_account WHERE email = :'seed_email')::text, 'system'),
        jsonb_build_object('actor_name', CASE ev.actor WHEN 'agent' THEN 'qa-engineer'
                                                        WHEN 'system' THEN 'reaper'
                                                        ELSE 'Admin' END,
