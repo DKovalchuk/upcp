@@ -276,8 +276,13 @@ def test_dev_compose_observability_services_present() -> None:
     assert "./observability/alerts.yml" in prometheus, "alert rules parity with test/stage"
 
     grafana = _compose_service_block(compose, "grafana")
-    assert "./observability/grafana/provisioning" in grafana, "datasource provisioning mount"
-    assert "./observability/grafana/dashboards" in grafana, "dashboard provisioning mount"
+    assert "./observability/grafana/provisioning/datasources" in grafana, (
+        "datasource provisioning mount"
+    )
+    assert "./observability/grafana/provisioning/dashboards/common.yaml" in grafana, (
+        "dev/stage mount the shared dashboard provider only (TASK-0182)"
+    )
+    assert "./observability/grafana/dashboards/common" in grafana, "shared dashboards mount"
     assert "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in grafana, (
         "home dashboard parity with test/stage"
     )
@@ -340,3 +345,165 @@ def test_collector_environment_label_is_env_driven() -> None:
     assert "OTEL_DEPLOYMENT_ENVIRONMENT: dev" in dev, "dev collector label"
     stage = _compose_service_block(_STAGE_COMPOSE.read_text(encoding="utf-8"), "otel-collector")
     assert "OTEL_DEPLOYMENT_ENVIRONMENT: stage" in stage, "stage collector label"
+
+
+# ────────────────────────────────────────────────────────────────────
+# TASK-0182 — alerts must fire and reach someone
+# ────────────────────────────────────────────────────────────────────
+
+_ALERTS = _ROOT / "observability" / "alerts.yml"
+_ALERTMANAGER_CFG = _ROOT / "observability" / "alertmanager.yml"
+
+
+def test_alert_rules_use_emitted_metric_names() -> None:
+    """F1: the app exports ``upcp_http_*`` — unprefixed names never existed.
+
+    Three rules (HighErrorRate/VeryHighErrorRate/HighLatencyP95) were
+    permanently inactive because they queried ``http_requests_total``.
+    """
+    import re
+
+    cfg = _ALERTS.read_text(encoding="utf-8")
+    assert re.search(r"(?<!upcp_)http_requests_total", cfg) is None, (
+        "alerts must use upcp_http_requests_total (the exported name)"
+    )
+    assert re.search(r"(?<!upcp_)http_request_duration_seconds", cfg) is None, (
+        "alerts must use upcp_http_request_duration_seconds_bucket"
+    )
+    assert "upcp_http_requests_total" in cfg
+    assert "upcp_http_request_duration_seconds_bucket" in cfg
+    # exporter-backed rules stay, but only because the contour now runs the exporters
+    for metric in ("pg_up", "pg_stat_activity_count", "redis_up"):
+        assert metric in cfg, f"{metric} rule disappeared"
+
+
+def test_prometheus_forwards_alerts_to_alertmanager() -> None:
+    """F2: rules without an Alertmanager stay inside Prometheus."""
+    for cfg_path, env_label in (
+        (_DEV_PROM_CFG, "dev"),
+        (_ROOT / "observability" / "prometheus-stage.yml", "stage"),
+    ):
+        cfg = cfg_path.read_text(encoding="utf-8")
+        assert "alerting:" in cfg, f"{env_label}: no alerting block"
+        assert "alertmanager:9093" in cfg, f"{env_label}: alertmanager target missing"
+
+    assert _ALERTMANAGER_CFG.is_file(), "observability/alertmanager.yml missing"
+    am = _ALERTMANAGER_CFG.read_text(encoding="utf-8")
+    assert "route:" in am and "receivers:" in am, "alertmanager needs a route + receiver"
+    assert "inhibit_rules:" in am, "AppDown must suppress dependent noise"
+
+
+def test_compose_runs_alertmanager_and_exporters() -> None:
+    """F2/F7: delivery + the exporters behind the DB/Redis alerts."""
+    for compose_path, env_name in ((_DEV_COMPOSE, "dev"), (_STAGE_COMPOSE, "stage")):
+        compose = compose_path.read_text(encoding="utf-8")
+
+        am_block = _compose_service_block(compose, "alertmanager")
+        assert "prom/alertmanager" in am_block
+        assert "observability" in am_block
+        assert "alertmanager.yml" in am_block
+        assert "127.0.0.1" in am_block
+
+        for exporter, image in (
+            ("postgres-exporter", "prometheuscommunity/postgres-exporter"),
+            ("redis-exporter", "oliver006/redis_exporter"),
+        ):
+            block = _compose_service_block(compose, exporter)
+            assert image in block, f"{env_name}: {exporter} image missing"
+            assert "observability" in block, f"{env_name}: {exporter} not in the profile"
+
+        prom = (
+            _DEV_PROM_CFG.read_text(encoding="utf-8")
+            if env_name == "dev"
+            else (_ROOT / "observability" / "prometheus-stage.yml").read_text(encoding="utf-8")
+        )
+        for job, target in (
+            ("upcp-postgres", "- postgres-exporter:9187"),
+            ("upcp-redis", "- redis-exporter:9121"),
+        ):
+            assert f"job_name: {job}" in prom, f"{env_name}: {job} scrape job missing"
+            assert target in prom, f"{env_name}: {job} target missing"
+
+
+# ────────────────────────────────────────────────────────────────────
+# TASK-0182 — dashboard logic and per-environment scoping
+# ────────────────────────────────────────────────────────────────────
+
+_DASHBOARDS = _ROOT / "observability" / "grafana" / "dashboards"
+_COMMON_DASHBOARDS = ("overview", "performance", "resources", "chaos")
+
+
+def _dashboard(name: str) -> dict:
+    import json
+
+    return json.loads((_DASHBOARDS / "common" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _targets(data: dict) -> list[str]:
+    return [t.get("expr", "") for p in data.get("panels", []) for t in p.get("targets", [])]
+
+
+def test_error_rate_panels_read_zero_without_traffic() -> None:
+    """F5: a bare ratio is empty (not 0) when no 5xx exist — panels said No data."""
+    for name in ("overview", "performance", "chaos"):
+        exprs = [e for e in _targets(_dashboard(name)) if 'status=~"5.."' in e]
+        assert exprs, f"{name}: error-rate panel disappeared"
+        for expr in exprs:
+            assert "or vector(0)" in expr and "or vector(1)" in expr, (
+                f"{name}: error-rate must fall back to 0 / 1 instead of an empty vector: {expr}"
+            )
+
+
+def test_dashboards_have_no_go_runtime_metrics() -> None:
+    """F8: Go GC/goroutine panels in a Python app were permanently empty."""
+    for name in _COMMON_DASHBOARDS:
+        exprs = " ".join(_targets(_dashboard(name)))
+        assert "go_gc_" not in exprs, f"{name}: Go GC metric in a Python app"
+        assert "go_goroutines" not in exprs, f"{name}: Go goroutine metric in a Python app"
+
+
+def test_dashboards_reference_explicit_datasource_uids() -> None:
+    """Panels must not depend on Grafana's generated datasource hashes."""
+    for name in _COMMON_DASHBOARDS:
+        data = _dashboard(name)
+        for panel in data["panels"]:
+            ds = panel.get("datasource", {})
+            assert ds.get("uid"), f"{name}/{panel['title']}: datasource uid missing"
+            assert ds.get("uid") in ("prometheus", "loki", "tempo")
+
+    overview = _dashboard("overview")
+    loki_panels = [p for p in overview["panels"] if p.get("datasource", {}).get("uid") == "loki"]
+    assert loki_panels, "TASK-0182: no Loki logs panel — the logs pillar has no widget"
+    assert any(p.get("type") == "logs" for p in loki_panels), "logs panel type"
+
+
+def test_task_status_gauge_has_a_panel() -> None:
+    """The newly emitted ``upcp_tasks_active`` must be visible somewhere."""
+    exprs = " ".join(_targets(_dashboard("overview")))
+    assert "upcp_tasks_active" in exprs
+
+
+def test_security_dashboard_is_test_only() -> None:
+    """F9: its source is the test-stack Pushgateway — dev/stage must not mount it."""
+    assert (_DASHBOARDS / "test" / "security.json").is_file()
+    assert not (_DASHBOARDS / "common" / "security.json").exists()
+    dev_grafana = _compose_service_block(_DEV_COMPOSE.read_text(encoding="utf-8"), "grafana")
+    stage_grafana = _compose_service_block(_STAGE_COMPOSE.read_text(encoding="utf-8"), "grafana")
+    for env_name, block in (("dev", dev_grafana), ("stage", stage_grafana)):
+        assert "dashboards/test" not in block, f"{env_name} mounts the test-only dashboard folder"
+    test_grafana = _compose_service_block(_TEST_COMPOSE.read_text(encoding="utf-8"), "grafana")
+    assert "./observability/grafana/dashboards" in test_grafana, "test stack mounts both folders"
+
+
+def test_provisioning_datasources_use_explicit_uids() -> None:
+    """Dashboard refs (prometheus/loki/tempo) must be backed by provisioning."""
+    cfg = (
+        _ROOT
+        / "observability"
+        / "grafana"
+        / "provisioning"
+        / "datasources"
+        / "test-datasources.yaml"
+    ).read_text(encoding="utf-8")
+    for uid in ("uid: prometheus", "uid: loki", "uid: tempo"):
+        assert uid in cfg, f"datasource provisioning missing {uid}"
