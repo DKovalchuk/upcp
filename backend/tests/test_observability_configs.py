@@ -225,3 +225,118 @@ def test_requirements_include_otlp_exporter() -> None:
     assert "opentelemetry-exporter-otlp-proto-grpc" in reqs, (
         "OTLP gRPC exporter required by app/shared/tracing.py (stage/dev envs)"
     )
+
+
+# ────────────────────────────────────────────────────────────────────
+# TASK-0181 — observability contour for the dev stack (root compose)
+# ────────────────────────────────────────────────────────────────────
+
+_DEV_COMPOSE = _ROOT / "docker-compose.yml"
+_TEST_COMPOSE = _ROOT / "docker-compose.test.yml"
+_DEV_PROM_CFG = _ROOT / "observability" / "prometheus-dev.yml"
+_COLLECTOR_CFG = _ROOT / "observability" / "otel-collector-config.yaml"
+
+# service → (image family, canonical port default for dev)
+_DEV_OBSERVABILITY_SERVICES = {
+    "prometheus": ("prom/prometheus", "UPCP_PORT_PROMETHEUS:-39090"),
+    "grafana": ("grafana/grafana", "UPCP_PORT_GRAFANA:-33000"),
+    "loki": ("grafana/loki", "UPCP_PORT_LOKI:-3100"),
+    "tempo": ("grafana/tempo", "UPCP_PORT_TEMPO:-3200"),
+    "otel-collector": ("otel/opentelemetry-collector-contrib", "UPCP_PORT_OTEL_GRPC:-4317"),
+}
+
+
+def test_dev_compose_observability_services_present() -> None:
+    """AC1: 5 сервисов контура под профилем observability на dev-портах.
+
+    Dev-порты (39090/33000/3100/3200/4317-4318) не пересекаются с test и
+    stage — все три стека запускаются одновременно на одном хосте.
+    """
+    compose = _DEV_COMPOSE.read_text(encoding="utf-8")
+    missing = []
+    for service, (image, port_default) in _DEV_OBSERVABILITY_SERVICES.items():
+        block = _compose_service_block(compose, service)
+        if "observability" not in block:
+            missing.append(f"{service}: no observability profile")
+        if image not in block:
+            missing.append(f"{service}: image {image} not found")
+        if port_default not in block:
+            missing.append(f"{service}: dev port default missing ({port_default})")
+        if "127.0.0.1" not in block:
+            missing.append(f"{service}: must bind 127.0.0.1 only")
+        if service in ("prometheus", "grafana", "loki", "tempo") and (
+            f"{service}-dev-data" not in block
+        ):
+            missing.append(f"{service}: dedicated *-dev-data volume missing")
+
+    prometheus = _compose_service_block(compose, "prometheus")
+    assert "./observability/prometheus-dev.yml" in prometheus, (
+        "dev prometheus must use its own scrape config (environment: dev label)"
+    )
+    assert "./observability/alerts.yml" in prometheus, "alert rules parity with test/stage"
+
+    grafana = _compose_service_block(compose, "grafana")
+    assert "./observability/grafana/provisioning" in grafana, "datasource provisioning mount"
+    assert "./observability/grafana/dashboards" in grafana, "dashboard provisioning mount"
+    assert "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in grafana, (
+        "home dashboard parity with test/stage"
+    )
+    assert not missing, missing
+
+
+def test_dev_app_sets_otlp_endpoint() -> None:
+    """AC4: dev-app шлёт трейсы в коллектор контура."""
+    compose = _DEV_COMPOSE.read_text(encoding="utf-8")
+    block = _compose_service_block(compose, "app")
+    assert "OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317" in block, (
+        "dev app must export OTLP/gRPC to the collector service"
+    )
+
+
+def test_prometheus_dev_scrapes_app_with_dev_label() -> None:
+    """AC3: dev-Prometheus скрейпит app /metrics с меткой environment=dev."""
+    assert _DEV_PROM_CFG.is_file(), "observability/prometheus-dev.yml missing"
+    cfg = _DEV_PROM_CFG.read_text(encoding="utf-8")
+    assert "job_name: upcp-app" in cfg, "app scrape job"
+    assert "- app:8080" in cfg, "target must be the compose service name"
+    assert "environment: dev" in cfg, "dev label distinguishes series from test/stage"
+    assert "job_name: upcp-otel" in cfg and "- otel-collector:8889" in cfg, (
+        "collector self-metrics scrape"
+    )
+    assert "alerts.yml" in cfg, "rule files mount parity"
+    assert "upcp-security" not in cfg, (
+        "dev runs no security suites — pushgateway job belongs to the test stack only"
+    )
+
+
+def test_dev_ports_do_not_collide_with_test_stage() -> None:
+    """AC1: ни один дефолтный порт dev не совпадает с test/stage."""
+    dev = _port_defaults(_DEV_COMPOSE.read_text(encoding="utf-8"))
+    test = _port_defaults(_TEST_COMPOSE.read_text(encoding="utf-8"))
+    stage = _port_defaults(_STAGE_COMPOSE.read_text(encoding="utf-8"))
+    for env_name, other in (("test", test), ("stage", stage)):
+        clash = sorted(set(dev.values()) & set(other.values()))
+        assert not clash, f"dev ports clash with {env_name}: {clash}"
+    # sanity: the contour ports are actually declared by dev compose
+    for var in ("LOKI", "TEMPO", "OTEL_GRPC", "OTEL_HTTP"):
+        assert var in dev, f"UPCP_PORT_{var} missing from dev compose"
+
+
+def test_collector_environment_label_is_env_driven() -> None:
+    """AC6: общий конфиг коллектора не должен врать про окружение.
+
+    До TASK-0181 const_labels/attributes были жёстко `test` → метрики dev и
+    stage помечались чужим окружением. Коллектор раскрывает
+    ``${env:VAR:-default}``; дефолт `test` сохраняет поведение тест-стека.
+    """
+    cfg = _COLLECTOR_CFG.read_text(encoding="utf-8")
+    assert "${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}" in cfg, (
+        "environment label must be env-driven with a test default"
+    )
+    assert "      environment: test" not in cfg, "hardcoded const_labels environment"
+    assert "        value: test" not in cfg, "hardcoded deployment.environment attribute"
+
+    dev = _compose_service_block(_DEV_COMPOSE.read_text(encoding="utf-8"), "otel-collector")
+    assert "OTEL_DEPLOYMENT_ENVIRONMENT: dev" in dev, "dev collector label"
+    stage = _compose_service_block(_STAGE_COMPOSE.read_text(encoding="utf-8"), "otel-collector")
+    assert "OTEL_DEPLOYMENT_ENVIRONMENT: stage" in stage, "stage collector label"
