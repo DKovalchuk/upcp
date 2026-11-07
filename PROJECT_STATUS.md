@@ -66,6 +66,22 @@ prometheus stage `pg_up=1` (`environment=stage`). Контракт:
 владельца): пересидить dev после деплоя с новым путём. Evidence:
 `tasks/TASK-0183-deploy-data-paths.md`.
 
+**TASK-0184 DONE 2026-11-07 — dev пересижен на постоянном пути данных**:
+после TASK-0183 деплой перевёл `upcp-dev` на
+`/var/lib/upcp/data/postgres-dev` (БД пустая); выполнена чистая
+последовательность wipe → initdb → alembic 0023 → `/auth/setup`
+(`admin@upcp.dev`, пароль только в untracked `.env.dev.local`) →
+`seed_dev` → `seed_full` → `seed_mechanisms` (**negative paths 11/11**) →
+`seed_backfill.sql` (**membership 1, analytics 35, stale_claims 1**) →
+`verify_seed.py` **56/56 PASS**. Итог: **3 проекта / 11 фич / 54 задачи /
+25 audit-событий**, nginx `:3073` 200, login через nginx 200. Попутно
+актуализирован seed-тулинг под SPEC-0028: scopes у agent-ключей, MCP-проверка
+с `X-Agent-Token`, psql-переменная `seed_email`, детерминированная
+probe-задача для forbidden-edge, третий проект. Наблюдение в очередь: у
+`upcp-dev` в env остался `OTEL_EXPORTER_OTLP_ENDPOINT`, но коллектора в
+проекте нет → OTLP-ретраи в логах (нужен `OTEL_TRACES_EXPORTER=none` для
+dev-деплоя). Evidence: `tasks/TASK-0184-dev-reseed.md`.
+
 Current Task: **ПАЧКА SPEC-0028/0029 DONE 2026-11-04 — Auth rework +
 identity layering (TASK-0168…0177, 10 задач) — MR !105 merged**:
 default-deny реестр поверхностей + `web_auth`/`agent_auth` зависимости
