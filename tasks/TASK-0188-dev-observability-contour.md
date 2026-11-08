@@ -4,7 +4,7 @@
 Запрос владельца 2026-11-08, п.6: «Проверь метрики что попадают в контур
 наблюдаемости» → решение владельца: «Подключить dev к контуру».
 
-**Status:** IN PROGRESS
+**Status:** DONE 2026-11-08
 **Branch:** `feature/TASK-0186-dashboard-delivery-observability`
 **Created:** 2026-11-08
 
@@ -47,16 +47,16 @@ app/db/redis/frontend/nginx:
 
 ## Acceptance Criteria
 
-- [ ] **AC1** `docker-compose.stage.yml`: конфиг Prometheus и метка
+- [x] **AC1** `docker-compose.stage.yml`: конфиг Prometheus и метка
       окружения env-driven; дефолты остаются stage.
-- [ ] **AC2** `deploy:dev`: `--profile observability`, порты 39096/33003/
+- [x] **AC2** `deploy:dev`: `--profile observability`, порты 39096/33003/
       3103/3203/4323/4324/39097, `UPCP_PROMETHEUS_CONFIG=prometheus-dev.yml`,
       `OTEL_DEPLOYMENT_ENVIRONMENT=dev`.
-- [ ] **AC3** Контракт-тесты red → green; порты dev-деплоя уникальны.
-- [ ] **AC4** Живая проверка: Prometheus `:39096` targets `upcp-app` up;
+- [x] **AC3** Контракт-тесты red → green; порты dev-деплоя уникальны.
+- [x] **AC4** Живая проверка: Prometheus `:39096` targets `upcp-app` up;
       `upcp_http_requests_total` растёт после запроса к `:3073`;
       Grafana `:33003` отвечает; трейс доходит до Tempo.
-- [ ] **AC5** Документация и `.env.stage.example` синхронизированы.
+- [x] **AC5** Документация и `.env.stage.example` синхронизированы.
 
 ## Test design (red → green)
 
@@ -72,4 +72,20 @@ app/db/redis/frontend/nginx:
 
 ## Evidence
 
-(заполняется при закрытии)
+- `deploy:dev` pipeline 571 — **success**; в проекте `upcp-dev` подняты
+  13 контейнеров, включая prometheus/grafana/loki/tempo/otel-collector/
+  alertmanager/postgres-exporter/redis-exporter.
+- Prometheus `:39096`: targets `upcp-app`, `upcp-postgres`, `upcp-redis` —
+  **up**, `environment="dev"`; `upcp_otel`/`prometheus` — up.
+- Метрики растут: `sum(upcp_http_requests_total{environment="dev"})`
+  12 → 13 после 5 запросов к `:3073`; серии 200/401/404/422, surface
+  `web`/`public`; присутствуют `upcp_auth_attempts_total` (1),
+  `upcp_tasks_active` (10), `upcp_db_pool_connections` (3),
+  `upcp_redis_operations_total` (1).
+- Grafana `:33003` — 200, 4 provisioned dashboards, datasources
+  prometheus/loki/tempo; Alertmanager `:39097/-/ready` — 200.
+- Loki `:3103/ready` — 200, label `service_name=upcp-backend`;
+  Tempo `:3203/ready` — 200, `/api/search` отдаёт 5 трейсов
+  `service.name=upcp-backend`.
+- Контракт-тесты `test_observability_configs.py` — 28 passed.
+- MR !116 merged; CHANGELOG + docs/11 + docs/ops §8.3 обновлены.

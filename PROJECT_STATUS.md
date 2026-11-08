@@ -1,8 +1,39 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-07
+Updated: 2026-11-08
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
+
+**TASK-0186/0187/0188 DONE 2026-11-08 — обзор проекта, Delivery и
+наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
+health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
+возвращал 404, с UUID — 200; live-браузер: Health Score с реальными данными,
+`api_errors=[]`. (0187) Delivery открывается канбаном; статусы во фронте
+приведены к каноническим snake_case (`in_progress`, `ready_for_review`) —
+дефисные значения давали 422, а `in_progress`-задачи падали в Backlog; новый
+`POST /api/v1/tasks/{id}/move` проходит кратчайший путь жизненного цикла
+(`backlog → ready → claimed → in_progress`), пишет один финальный статус и
+одно событие с `path`; человеческие возвраты (Backlog, cancelled,
+переоткрытие `done`) — в `HUMAN_TRANSITIONS`, `PATCH` остаётся строгим;
+карточка задачи и панель деталей переработаны; доска и виджеты обзора
+грузят все задачи проекта (`fetchAllProjectTasks`, страницы по 100, cap
+1000) — раньше API-дефолт 20 скрывал 34 из 54 задач. Live `:3073`:
+backlog→in_progress→backlog **200**, `in-progress` → **422**, доска — 4
+колонки, List view — переключатель. (0188) `deploy:dev` включает профиль
+`observability` для `upcp-dev`: Prometheus 39096 / Grafana 33003 / Loki 3103 /
+Tempo 3203 / OTLP 4323-4324 / Alertmanager 39097,
+`prometheus-dev.yml` (`environment: dev`), метка коллектора `dev`. Live:
+13 контейнеров, targets `upcp-app/postgres/redis` **up** с `environment=dev`,
+`upcp_http_requests_total` 12→13 после запросов к `:3073`, auth/DB-pool/
+redis/tasks_active серии на месте, Grafana 200 (4 dashboards, 3 datasources),
+Loki `service_name=upcp-backend`, Tempo 5 трейсов, Alertmanager 200.
+Гейты: backend **1650 passed** (coverage gate), ruff/format/mypy (122) чисто;
+frontend **493 passed**, lint 0 errors, build OK; quality gate 571 + deploy:dev
+success. MRs: !116 (основная реализация), !117/!118 (e2e list-view helpers),
+!119 (полная загрузка задач). Evidence:
+`tasks/TASK-0186-project-overview-uuid.md`,
+`tasks/TASK-0187-delivery-kanban-lifecycle.md`,
+`tasks/TASK-0188-dev-observability-contour.md`.
 
 **TASK-0181 DONE 2026-11-07 — контур наблюдаемости для dev (по образцу
 TASK-0180/stage)**: `docker-compose.yml` (проект `upcp`) получил
