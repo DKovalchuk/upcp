@@ -13,7 +13,7 @@ vi.mock('@/hooks/use-tasks', () => ({
 }));
 
 vi.mock('@/lib/api', () => ({
-  fetchProjectTasks: vi.fn(),
+  fetchAllProjectTasks: vi.fn(),
 }));
 
 vi.mock('@/lib/toast', () => ({
