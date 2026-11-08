@@ -1,3 +1,4 @@
+import { TASK_STATUSES, statusLabel } from '@/lib/task-status';
 import type { FormField } from './EntityFormDialog';
 
 export const projectFields: FormField[] = [
@@ -72,12 +73,12 @@ export const taskFields: FormField[] = [
     name: 'status',
     label: 'Status',
     type: 'select',
-    options: [
-      { label: 'Backlog', value: 'backlog' },
-      { label: 'In Progress', value: 'in-progress' },
-      { label: 'Review', value: 'review' },
-      { label: 'Done', value: 'done' },
-    ],
+    // Values must be the backend lifecycle vocabulary — hyphenated names are
+    // rejected by the API (TASK-0187).
+    options: TASK_STATUSES.map((status) => ({
+      label: statusLabel(status),
+      value: status,
+    })),
   },
   {
     name: 'priority',

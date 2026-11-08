@@ -161,6 +161,41 @@ class TaskService:
 
         return t
 
+    def move(self, task_id: str, target_status: str) -> Task:
+        """Move a task to a board column, walking the human lifecycle path.
+
+        The final status is applied once; intermediate states are not
+        persisted. A single ``task.status_changed`` event records the move
+        together with the resolved path (TASK-0187).
+        """
+        from app.delivery.lifecycle import HUMAN_TRANSITIONS, InvalidTransition, find_path
+
+        t = self.get(task_id)
+        if target_status == t.status:
+            return t
+
+        path = find_path(t.status, target_status, HUMAN_TRANSITIONS)
+        if path is None:
+            raise InvalidTransition(t.status, target_status)
+
+        old_status = t.status
+        t.status = target_status
+        self._session.flush()
+        event_bus.publish(
+            "task.status_changed",
+            session=self._session,
+            entity_type="task",
+            entity_id=task_id,
+            actor_id="human",
+            metadata={
+                "old_status": old_status,
+                "new_status": target_status,
+                "task_title": t.title,
+                "path": path,
+            },
+        )
+        return t
+
     def delete(self, task_id: str) -> None:
         t = self.get(task_id)
         self._session.delete(t)

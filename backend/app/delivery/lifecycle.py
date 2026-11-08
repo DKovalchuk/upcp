@@ -1,4 +1,6 @@
-"""Task lifecycle state machine — TASK-0072."""
+"""Task lifecycle state machine — TASK-0072, human moves TASK-0187."""
+
+from collections import deque
 
 VALID_TRANSITIONS: dict[str, set[str]] = {
     "backlog": {"ready", "cancelled"},
@@ -12,6 +14,21 @@ VALID_TRANSITIONS: dict[str, set[str]] = {
     "done": set(),
     "cancelled": set(),
 }
+
+# Humans running the board need returns the agent workflow forbids: park an
+# active task back in Backlog, cancel work, reopen a closed task, restore a
+# cancelled one. Kept separate so ``validate_transition`` (PATCH/agent
+# contracts) stays strict — only the web ``/move`` endpoint uses this graph.
+HUMAN_TRANSITIONS: dict[str, set[str]] = {
+    status: set(nexts) for status, nexts in VALID_TRANSITIONS.items()
+}
+HUMAN_TRANSITIONS["in_progress"] |= {"backlog", "cancelled"}
+HUMAN_TRANSITIONS["blocked"] |= {"backlog", "cancelled"}
+HUMAN_TRANSITIONS["needs_clarification"] |= {"backlog", "cancelled"}
+HUMAN_TRANSITIONS["ready_for_review"] |= {"backlog", "cancelled"}
+HUMAN_TRANSITIONS["changes_requested"] |= {"backlog", "cancelled"}
+HUMAN_TRANSITIONS["done"] = {"backlog"}
+HUMAN_TRANSITIONS["cancelled"] = {"backlog"}
 
 
 class InvalidTransition(Exception):
@@ -33,3 +50,34 @@ def validate_transition(from_status: str, to_status: str) -> None:
         raise InvalidTransition(from_status, to_status)
     if to_status not in allowed:
         raise InvalidTransition(from_status, to_status)
+
+
+def find_path(
+    from_status: str,
+    to_status: str,
+    transitions: dict[str, set[str]] | None = None,
+) -> list[str] | None:
+    """Return the shortest status path (excluding ``from_status``), or None.
+
+    Breadth-first and deterministic (neighbours sorted) so the same move
+    always records the same path in the audit event.
+    """
+    graph = VALID_TRANSITIONS if transitions is None else transitions
+    if from_status not in graph or to_status not in graph:
+        return None
+    if from_status == to_status:
+        return []
+
+    queue: deque[tuple[str, list[str]]] = deque([(from_status, [])])
+    visited = {from_status}
+    while queue:
+        current, path = queue.popleft()
+        for nxt in sorted(graph[current]):
+            if nxt in visited:
+                continue
+            next_path = [*path, nxt]
+            if nxt == to_status:
+                return next_path
+            visited.add(nxt)
+            queue.append((nxt, next_path))
+    return None
