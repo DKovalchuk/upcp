@@ -65,6 +65,17 @@ export async function updateTask(id: string, data: TaskUpdate): Promise<Task> {
   });
 }
 
+/**
+ * Board/detail move: the backend walks the lifecycle path (TASK-0187), so
+ * Backlog → In Progress is a single request instead of a 422.
+ */
+export async function moveTask(id: string, status: string): Promise<Task> {
+  return apiRequest<Task>(`/api/v1/tasks/${id}/move`, {
+    method: 'POST',
+    body: JSON.stringify({ status }),
+  });
+}
+
 export async function deleteTask(id: string): Promise<void> {
   return apiRequest<void>(`/api/v1/tasks/${id}`, {
     method: 'DELETE',

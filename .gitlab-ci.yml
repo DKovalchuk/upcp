@@ -573,6 +573,18 @@ deploy:dev:
     UPCP_PORT_BACKEND: "38083"
     UPCP_PORT_POSTGRES: "35435"
     UPCP_PORT_REDIS: "36384"
+    # TASK-0188: dev runs its own observability contour. Ports are disjoint
+    # from local dev (39090/33000/3100/3200), test (39091/…) and stage
+    # (39093/…), so all four stacks can run simultaneously.
+    UPCP_PORT_PROMETHEUS: "39096"
+    UPCP_PORT_GRAFANA: "33003"
+    UPCP_PORT_LOKI: "3103"
+    UPCP_PORT_TEMPO: "3203"
+    UPCP_PORT_OTEL_GRPC: "4323"
+    UPCP_PORT_OTEL_HTTP: "4324"
+    UPCP_PORT_ALERTMANAGER: "39097"
+    UPCP_PROMETHEUS_CONFIG: prometheus-dev.yml
+    OTEL_DEPLOYMENT_ENVIRONMENT: dev
     # TASK-0183: compose binds resolve on the HOST daemon, while this job
     # clones into the runner build dir (/builds/...). A relative data path
     # therefore lives inside the checkout and the next clone deletes it —
@@ -607,7 +619,7 @@ deploy:dev:
         esac
       done
     - docker compose -f docker-compose.stage.yml build nginx
-    - docker compose -f docker-compose.stage.yml up -d --force-recreate --remove-orphans
+    - docker compose -f docker-compose.stage.yml --profile observability up -d --force-recreate --remove-orphans
     - echo "Waiting for app health check..."
     # Probe INSIDE the app container: the job runs on the gitlab-local
     # docker network (runner network_mode), so the host's 127.0.0.1:38081

@@ -13,6 +13,7 @@ from app.delivery.schemas import (
     SubtaskUpdate,
     TaskCreate,
     TaskListResponse,
+    TaskMove,
     TaskResponse,
     TaskUpdate,
 )
@@ -258,6 +259,31 @@ def update_task(
     except InvalidTransition as exc:
         # Same mapping as bulk_update_tasks: a forbidden lifecycle edge is a
         # client error (422), not an unhandled exception (500).
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return _task_resp(task)
+
+
+@router.post(
+    "/tasks/{task_id}/move",
+    response_model=TaskResponse,
+    summary="Move a task to a board column",
+    description=(
+        "Move a task to a target status by walking the shortest valid human "
+        "lifecycle path. Used by the kanban board and the task detail panel."
+    ),
+    responses={
+        404: {"description": "Task not found"},
+        422: {"description": "Unreachable target status"},
+    },
+)
+def move_task(
+    task_id: str, body: TaskMove, session: Session = Depends(get_session)
+) -> TaskResponse:  # noqa: B008
+    try:
+        task = TaskService(session).move(task_id, body.status)
+    except InvalidTransition as exc:
         from fastapi import HTTPException
 
         raise HTTPException(status_code=422, detail=str(exc)) from None

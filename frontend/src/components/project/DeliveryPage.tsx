@@ -55,7 +55,7 @@ export function DeliveryPage() {
   const [showCreateFeature, setShowCreateFeature] = useState(false);
   const [expandedFeature, setExpandedFeature] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'board'>('board');
   const [confirmDelete, setConfirmDelete] = useState<{
     id: string;
     name: string;
@@ -108,6 +108,7 @@ export function DeliveryPage() {
               className="min-h-[44px] min-w-[44px] rounded-r-none"
               onClick={() => setViewMode('list')}
               aria-label="List view"
+              aria-pressed={viewMode === 'list'}
             >
               <List className="h-4 w-4" />
             </Button>
@@ -117,6 +118,7 @@ export function DeliveryPage() {
               className="min-h-[44px] min-w-[44px] rounded-l-none"
               onClick={() => setViewMode('board')}
               aria-label="Board view"
+              aria-pressed={viewMode === 'board'}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
@@ -268,8 +270,19 @@ function FeatureSection({
     if (tasks.length === 0) return feature.status;
     const statuses = tasks.map((t) => t.status);
     if (statuses.every((s) => s === 'done')) return 'done';
-    if (statuses.some((s) => s === 'in-progress' || s === 'claimed' || s === 'blocked')) return 'in-progress';
-    if (statuses.some((s) => s === 'review' || s === 'ready_for_review' || s === 'changes_requested')) return 'review';
+    if (
+      statuses.some(
+        (s) =>
+          s === 'in_progress' ||
+          s === 'claimed' ||
+          s === 'blocked' ||
+          s === 'needs_clarification' ||
+          s === 'changes_requested',
+      )
+    ) {
+      return 'in_progress';
+    }
+    if (statuses.some((s) => s === 'ready_for_review')) return 'ready_for_review';
     return 'backlog';
   }, [tasks, feature.status]);
 

@@ -39,6 +39,12 @@ class TaskUpdate(BaseModel):
     module_id: str | None = Field(default=None, min_length=1, max_length=255)
 
 
+class TaskMove(BaseModel):
+    """Target status for a human board move (TASK-0187)."""
+
+    status: str = Field(..., min_length=1, max_length=50, pattern=r"^[a-z_]+$")
+
+
 class SubtaskCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=10000)

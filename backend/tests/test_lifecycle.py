@@ -1,7 +1,12 @@
-"""Tests for task lifecycle state machine — TASK-0072."""
+"""Tests for task lifecycle state machine — TASK-0072, TASK-0187."""
 
 import pytest
-from app.delivery.lifecycle import InvalidTransition, validate_transition
+from app.delivery.lifecycle import (
+    HUMAN_TRANSITIONS,
+    InvalidTransition,
+    find_path,
+    validate_transition,
+)
 
 
 class TestValidateTransition:
@@ -95,3 +100,69 @@ class TestValidateTransition:
     def test_to_unknown_state_invalid(self):
         with pytest.raises(InvalidTransition):
             validate_transition("ready", "unknown")
+
+
+class TestHumanReturns:
+    """TASK-0187: humans need returns the agent lifecycle forbids.
+
+    ``validate_transition`` stays strict for PATCH/agent contracts; the
+    board/detail move endpoint uses ``HUMAN_TRANSITIONS``.
+    """
+
+    @pytest.mark.parametrize(
+        "from_status",
+        [
+            "in_progress",
+            "blocked",
+            "needs_clarification",
+            "ready_for_review",
+            "changes_requested",
+            "done",
+            "cancelled",
+        ],
+    )
+    def test_return_to_backlog_is_allowed_for_humans(self, from_status):
+        assert "backlog" in HUMAN_TRANSITIONS[from_status]
+
+    @pytest.mark.parametrize(
+        "from_status",
+        ["in_progress", "blocked", "needs_clarification", "ready_for_review", "changes_requested"],
+    )
+    def test_cancel_active_work_is_allowed_for_humans(self, from_status):
+        assert "cancelled" in HUMAN_TRANSITIONS[from_status]
+
+    def test_agent_lifecycle_stays_strict(self):
+        with pytest.raises(InvalidTransition):
+            validate_transition("done", "backlog")
+        with pytest.raises(InvalidTransition):
+            validate_transition("in_progress", "backlog")
+
+
+class TestFindPath:
+    """Shortest valid path between two statuses — TASK-0187."""
+
+    def test_backlog_to_in_progress_walks_the_claim_path(self):
+        assert find_path("backlog", "in_progress", HUMAN_TRANSITIONS) == [
+            "ready",
+            "claimed",
+            "in_progress",
+        ]
+
+    def test_same_status_is_an_empty_path(self):
+        assert find_path("in_progress", "in_progress", HUMAN_TRANSITIONS) == []
+
+    def test_done_reopens_to_backlog(self):
+        assert find_path("done", "backlog", HUMAN_TRANSITIONS) == ["backlog"]
+
+    def test_review_returns_through_changes_requested(self):
+        assert find_path("ready_for_review", "in_progress", HUMAN_TRANSITIONS) == [
+            "changes_requested",
+            "in_progress",
+        ]
+
+    def test_unknown_status_has_no_path(self):
+        assert find_path("unknown", "backlog", HUMAN_TRANSITIONS) is None
+        assert find_path("backlog", "unknown", HUMAN_TRANSITIONS) is None
+
+    def test_agent_graph_cannot_reach_backlog_from_done(self):
+        assert find_path("done", "backlog") is None

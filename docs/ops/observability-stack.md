@@ -436,8 +436,9 @@ curl http://localhost:39094/-/ready                # Alertmanager
 ### 8.1 Stage environment (TASK-0180)
 
 The stage stack (`docker-compose.stage.yml`, project `upcp-stage`) carries the
-same five services under the `observability` profile — CI deploy jobs never
-activate it (`.gitlab-ci.yml` unchanged), and profiled containers survive a
+same five services under the `observability` profile. `deploy:stage` keeps the
+profile off; `deploy:dev` reuses the same compose file under the `upcp-dev`
+project **with** the profile (TASK-0188). Profiled containers survive a
 deploy-style `up -d --remove-orphans` (verified 2026-11-06):
 
 ```bash
@@ -511,6 +512,45 @@ Dev specifics:
 - volumes: `prometheus-dev-data` / `grafana-dev-data` / `loki-dev-data` /
   `tempo-dev-data` / `alertmanager-dev-data`; reset Grafana with
   `docker volume rm upcp_grafana-dev-data`.
+
+### 8.3 Deployed dev environment (TASK-0188)
+
+The CI-deployed dev stack (`upcp-dev`, nginx `:3073`) runs from
+`docker-compose.stage.yml` under its own project. Before TASK-0188 it exposed
+`/metrics` on `app:8080` but had **no Prometheus scraping it** — the contour
+was unreachable. `deploy:dev` now starts the profile with dedicated ports:
+
+```bash
+# what deploy:dev runs (project/ports come from the CI job variables)
+COMPOSE_PROJECT_NAME=upcp-dev \
+UPCP_PROMETHEUS_CONFIG=prometheus-dev.yml \
+OTEL_DEPLOYMENT_ENVIRONMENT=dev \
+UPCP_PORT_PROMETHEUS=39096 UPCP_PORT_GRAFANA=33003 \
+UPCP_PORT_LOKI=3103 UPCP_PORT_TEMPO=3203 \
+UPCP_PORT_OTEL_GRPC=4323 UPCP_PORT_OTEL_HTTP=4324 \
+UPCP_PORT_ALERTMANAGER=39097 \
+  docker compose -f docker-compose.stage.yml --profile observability up -d
+
+# verify
+curl http://localhost:39096/-/ready                 # Prometheus
+curl http://localhost:39096/api/v1/targets          # upcp-app must be "up"
+curl http://localhost:33003/api/health              # Grafana (GRAFANA_ADMIN_PASSWORD)
+curl http://localhost:3103/ready                    # Loki
+curl http://localhost:3203/ready                    # Tempo
+```
+
+Details:
+
+- scrape config: `observability/prometheus-dev.yml` (label `environment: dev`,
+  same jobs as local dev: app, collector, postgres/redis exporters);
+- collector label: `OTEL_DEPLOYMENT_ENVIRONMENT=dev`;
+- Grafana admin password comes from the masked `GRAFANA_ADMIN_PASSWORD` CI
+  variable; with it unset the compose default (`admin_stage`) applies — set
+  the variable for the dev project instead of relying on the default;
+- volumes are per-project (`upcp-dev_prometheus-stage-data`, …) — they do
+  not mix with `upcp-stage` or the local `upcp` stack;
+- the app image bakes code at build time; a metrics change reaches `:3073`
+  only after the next `build:backend` + `deploy:dev` pipeline.
 
 ## 9. Ports (observability)
 

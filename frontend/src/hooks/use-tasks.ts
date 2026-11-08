@@ -4,6 +4,7 @@ import {
   fetchTask,
   createTask,
   updateTask,
+  moveTask,
   deleteTask,
   completeTask,
   bulkUpdateTasks,
@@ -58,6 +59,20 @@ export function useUpdateTask() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', id] });
+    },
+  });
+}
+
+export function useMoveTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      moveTask(id, status),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', id] });
+      queryClient.invalidateQueries({ queryKey: ['project-tasks'] });
     },
   });
 }
