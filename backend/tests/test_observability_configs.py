@@ -344,7 +344,90 @@ def test_collector_environment_label_is_env_driven() -> None:
     dev = _compose_service_block(_DEV_COMPOSE.read_text(encoding="utf-8"), "otel-collector")
     assert "OTEL_DEPLOYMENT_ENVIRONMENT: dev" in dev, "dev collector label"
     stage = _compose_service_block(_STAGE_COMPOSE.read_text(encoding="utf-8"), "otel-collector")
-    assert "OTEL_DEPLOYMENT_ENVIRONMENT: stage" in stage, "stage collector label"
+    assert "OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-stage}" in stage, (
+        "stage collector label (env-driven, stage default)"
+    )
+
+
+# ────────────────────────────────────────────────────────────────────
+# TASK-0188 — observability contour for the deployed dev stack (upcp-dev)
+# ────────────────────────────────────────────────────────────────────
+
+_CI_FILE = _ROOT / ".gitlab-ci.yml"
+
+
+def _ci_job_block(ci_text: str, job: str) -> str:
+    """Return the YAML lines of one top-level CI job."""
+    lines = ci_text.splitlines()
+    start = next(
+        (i for i, line in enumerate(lines) if line.strip() == f"{job}:"),
+        None,
+    )
+    assert start is not None, f"CI job '{job}' not found"
+    end = len(lines)
+    for i in range(start + 1, len(lines)):
+        line = lines[i]
+        if line and not line[0].isspace() and line.rstrip().endswith(":"):
+            end = i
+            break
+    return "\n".join(lines[start:end])
+
+
+def test_stage_prometheus_config_is_parameterized() -> None:
+    """O1: the same compose file serves stage and dev — config is env-driven."""
+    block = _compose_service_block(_STAGE_COMPOSE.read_text(encoding="utf-8"), "prometheus")
+    assert "${UPCP_PROMETHEUS_CONFIG:-prometheus-stage.yml}" in block, (
+        "deploy:dev must be able to mount prometheus-dev.yml without a second compose file"
+    )
+
+
+def test_deploy_dev_enables_the_observability_profile() -> None:
+    """O3/O5: dev deploy starts the contour with its own ports and dev config."""
+    block = _ci_job_block(_CI_FILE.read_text(encoding="utf-8"), "deploy:dev")
+    assert "--profile observability" in block, (
+        "without the profile upcp-dev exposes /metrics to nobody"
+    )
+    assert "UPCP_PROMETHEUS_CONFIG: prometheus-dev.yml" in block, (
+        "dev series must be labeled environment=dev"
+    )
+    assert "OTEL_DEPLOYMENT_ENVIRONMENT: dev" in block, "collector label for dev"
+    for var, port in (
+        ("PROMETHEUS", "39096"),
+        ("GRAFANA", "33003"),
+        ("LOKI", "3103"),
+        ("TEMPO", "3203"),
+        ("OTEL_GRPC", "4323"),
+        ("OTEL_HTTP", "4324"),
+        ("ALERTMANAGER", "39097"),
+    ):
+        assert f'UPCP_PORT_{var}: "{port}"' in block, f"deploy:dev must set {var}={port}"
+
+
+def test_deployed_dev_contour_ports_are_unique() -> None:
+    """O4: the fourth contour must not collide with local/test/stage."""
+    import re
+
+    block = _ci_job_block(_CI_FILE.read_text(encoding="utf-8"), "deploy:dev")
+    deployed = dict(re.findall(r'UPCP_PORT_([A-Z_]+): "([0-9]+)"', block))
+    contour = {
+        "PROMETHEUS",
+        "GRAFANA",
+        "LOKI",
+        "TEMPO",
+        "OTEL_GRPC",
+        "OTEL_HTTP",
+        "ALERTMANAGER",
+    }
+    assert contour <= set(deployed), f"missing contour ports: {sorted(contour - set(deployed))}"
+
+    others = {
+        "local": _port_defaults(_DEV_COMPOSE.read_text(encoding="utf-8")),
+        "test": _port_defaults(_TEST_COMPOSE.read_text(encoding="utf-8")),
+        "stage": _port_defaults(_STAGE_COMPOSE.read_text(encoding="utf-8")),
+    }
+    for env_name, ports in others.items():
+        clash = sorted({deployed[v] for v in contour} & {ports[v] for v in contour if v in ports})
+        assert not clash, f"deployed dev contour clashes with {env_name}: {clash}"
 
 
 # ────────────────────────────────────────────────────────────────────

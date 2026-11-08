@@ -6,24 +6,25 @@ External ports are intentionally non-standard and configured via `.env.*` files.
 
 All external-facing ports use `UPCP_PORT_*` prefix:
 
-| Variable | Dev | Test | Stage | Default |
-|----------|-----|------|-------|---------|
-| `UPCP_PORT_FRONTEND` | 3072 | 3071 | 3070 | 3070 |
-| `UPCP_PORT_BACKEND` | 38080 | 38082 | 38081 | 38081 |
-| `UPCP_PORT_POSTGRES` | 35432 | 35434 | 35433 | 35433 |
-| `UPCP_PORT_REDIS` | 36380 | — | 36382 | 36380 |
-| `UPCP_PORT_PROMETHEUS` | 39090 | 39091 | 39093 | 39090 |
-| `UPCP_PORT_PUSHGATEWAY` | — | 39092 | — | — |
-| `UPCP_PORT_GRAFANA` | 33000 | 33001 | 33002 | 33000 |
-| `UPCP_PORT_LOKI` | 3100 | 3101 | 3102 | 3100 |
-| `UPCP_PORT_TEMPO` | 3200 | 3201 | 3202 | 3200 |
-| `UPCP_PORT_OTEL_GRPC` | 4317 | 4319 | 4321 | 4317 |
-| `UPCP_PORT_OTEL_HTTP` | 4318 | 4320 | 4322 | 4318 |
-| `UPCP_PORT_ALERTMANAGER` | 39094 | — | 39095 | 39094 |
+| Variable | Dev (local) | Test | Stage | Dev deploy (`upcp-dev`) | Default |
+|----------|-------------|------|-------|--------------------------|---------|
+| `UPCP_PORT_FRONTEND` | 3072 | 3071 | 3070 | 3073 | 3070 |
+| `UPCP_PORT_BACKEND` | 38080 | 38082 | 38081 | 38083 | 38081 |
+| `UPCP_PORT_POSTGRES` | 35432 | 35434 | 35433 | 35435 | 35433 |
+| `UPCP_PORT_REDIS` | 36380 | — | 36382 | 36384 | 36380 |
+| `UPCP_PORT_PROMETHEUS` | 39090 | 39091 | 39093 | 39096 | 39090 |
+| `UPCP_PORT_PUSHGATEWAY` | — | 39092 | — | — | — |
+| `UPCP_PORT_GRAFANA` | 33000 | 33001 | 33002 | 33003 | 33000 |
+| `UPCP_PORT_LOKI` | 3100 | 3101 | 3102 | 3103 | 3100 |
+| `UPCP_PORT_TEMPO` | 3200 | 3201 | 3202 | 3203 | 3200 |
+| `UPCP_PORT_OTEL_GRPC` | 4317 | 4319 | 4321 | 4323 | 4317 |
+| `UPCP_PORT_OTEL_HTTP` | 4318 | 4320 | 4322 | 4324 | 4318 |
+| `UPCP_PORT_ALERTMANAGER` | 39094 | — | 39095 | 39097 | 39094 |
 
-Contour values live in `.env.example` (dev, TASK-0181), `.env.stage.example`
-(stage, TASK-0180) and the test stack defaults — they are disjoint, so all
-three stacks can run simultaneously.
+Contour values live in `.env.example` (local dev, TASK-0181),
+`.env.stage.example` (stage, TASK-0180), the test stack defaults, and the
+`deploy:dev` CI variables (TASK-0188) — all four sets are disjoint, so every
+stack can run simultaneously.
 
 ## Environment Files
 
@@ -69,6 +70,26 @@ docker run --rm \
   alpine sh -c 'mkdir -p /dst && cp -a /src /dst/postgres-stage'
 # same pattern for redis-stage / *-dev
 ```
+
+## Deployed dev observability (TASK-0188)
+
+`deploy:dev` runs `docker-compose.stage.yml` under the `upcp-dev` project
+**with** `--profile observability`. The contour uses dedicated ports so it can
+run next to the local `upcp` stack and `upcp-stage`:
+
+| Service | Port |
+|---------|------|
+| Prometheus | 39096 |
+| Grafana | 33003 |
+| Loki | 3103 |
+| Tempo | 3203 |
+| OTel gRPC / HTTP | 4323 / 4324 |
+| Alertmanager | 39097 |
+
+Prometheus mounts `observability/prometheus-dev.yml` (label
+`environment: dev`) via `UPCP_PROMETHEUS_CONFIG`; the collector gets
+`OTEL_DEPLOYMENT_ENVIRONMENT=dev`. See
+`docs/ops/observability-stack.md` §8.3.
 
 ## Usage
 
