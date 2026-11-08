@@ -9,6 +9,7 @@ export function ProjectOverview({
   project,
 }: {
   project: {
+    id: string;
     name: string;
     slug: string;
     description: string | null;
@@ -17,7 +18,9 @@ export function ProjectOverview({
     updated_at: string;
   };
 }) {
-  const projectId = project.slug || '';
+  // Widgets hit /projects/{id}/... — the API resolves the primary key, not
+  // the slug, so a slug here silently 404s every overview card (TASK-0186).
+  const projectId = project.id;
 
   return (
     <div className="space-y-4">

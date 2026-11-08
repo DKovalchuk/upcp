@@ -59,6 +59,16 @@ describe('ProjectOverview', () => {
     expect(screen.getByText('test-project')).toBeInTheDocument();
   });
 
+  it('queries health and tasks by UUID, not by slug (TASK-0186)', async () => {
+    const { findByText } = renderPage();
+    await findByText('Health Score');
+
+    expect(mockHealth).toHaveBeenCalledWith('p1');
+    expect(mockTasks).toHaveBeenCalledWith('p1');
+    expect(mockAudit).toHaveBeenCalledWith('p1', undefined, expect.anything());
+    expect(mockHealth).not.toHaveBeenCalledWith('test-project');
+  });
+
   it('renders health score card', async () => {
     const { findByText } = renderPage();
     expect(await findByText('Health Score')).toBeInTheDocument();
