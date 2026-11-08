@@ -130,6 +130,14 @@ async function openDeliveryTask(
     await page.waitForLoadState('load');
     await page.waitForTimeout(1000);
 
+    // Delivery opens on the board (TASK-0187); feature accordions live in
+    // the list view.
+    const listView = page.getByRole('button', { name: 'List view' });
+    if (await listView.isVisible().catch(() => false)) {
+      await listView.click();
+      await page.waitForTimeout(300);
+    }
+
     // Rate-limited /auth/me makes AuthContext drop the session → login page
     const onLogin = await page
       .locator('input[type="password"]')
