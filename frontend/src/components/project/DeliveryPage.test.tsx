@@ -32,7 +32,7 @@ vi.mock('@/hooks/use-tasks', () => ({
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
-  fetchProjectTasks: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
+  fetchAllProjectTasks: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
 }));
 
 vi.mock('@/hooks/use-quality', () => ({

@@ -14,7 +14,7 @@ import {
 import { useDroppable } from '@dnd-kit/core';
 import { useDraggable } from '@dnd-kit/core';
 import { MoreHorizontal, User } from 'lucide-react';
-import { fetchProjectTasks } from '@/lib/api';
+import { fetchAllProjectTasks } from '@/lib/api';
 import { useMoveTask } from '@/hooks/use-tasks';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityDot } from '@/components/ui/PriorityDot';
@@ -206,7 +206,7 @@ export function BoardView({ projectId, features, search, onSelectTask }: BoardVi
 
   const { data, isLoading } = useQuery({
     queryKey: ['project-tasks', projectId],
-    queryFn: () => fetchProjectTasks(projectId),
+    queryFn: () => fetchAllProjectTasks(projectId),
     enabled: !!projectId,
   });
 

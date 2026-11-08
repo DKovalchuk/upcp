@@ -5,7 +5,7 @@ import { ProjectOverview } from '../ProjectOverview';
 
 vi.mock('@/lib/api', () => ({
   fetchProjectHealth: vi.fn(),
-  fetchProjectTasks: vi.fn(),
+  fetchAllProjectTasks: vi.fn(),
 }));
 
 vi.mock('@/lib/api/audit', () => ({
@@ -16,11 +16,11 @@ vi.mock('@/lib/format', () => ({
   formatRelativeTime: vi.fn(() => '1 hour ago'),
 }));
 
-import { fetchProjectHealth, fetchProjectTasks } from '@/lib/api';
+import { fetchProjectHealth, fetchAllProjectTasks } from '@/lib/api';
 import { fetchAuditEvents } from '@/lib/api/audit';
 
 const mockHealth = vi.mocked(fetchProjectHealth);
-const mockTasks = vi.mocked(fetchProjectTasks);
+const mockTasks = vi.mocked(fetchAllProjectTasks);
 const mockAudit = vi.mocked(fetchAuditEvents);
 
 const PROJECT = {
