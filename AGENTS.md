@@ -110,17 +110,18 @@ long history
 
 ## 4. Spec Flow
 
-Every non-trivial change starts with a spec.
+Every non-trivial change starts with a spec and an approved design.
 
 Flow:
 
 ```text
 Idea
 → Spec
-→ Optional Design
-→ Task decomposition
-→ Failing tests
-→ Implementation
+→ Design (DESIGN doc for features, `## Design` for standard tasks)
+→ Red tests (allowed before approval — they are part of the design)
+→ Design review with Dmitry
+→ APPROVED
+→ Implementation (green)
 → Verification
 → Review
 → Done
@@ -133,6 +134,49 @@ Rules:
 - Small tasks may use the task file as a mini-spec.
 - Critical changes require a full spec and Pro-level review.
 - If requirements are unclear, stop and create a clarification task.
+
+### 4.1 Design Gate
+
+No production code may be written before the design is approved by
+Dmitry. Red tests may be written before approval; production code,
+migrations, configs, and CI changes may not.
+
+| Level | When | Design artifact | Approval |
+|-------|------|-----------------|----------|
+| micro | typo, docs wording, one-line fix with an existing test, config value; < 30 min | 3-line `## Micro-design`: what / where / how to verify | one explicit "go" in chat, recorded in the task |
+| standard | behavior change, 1–3 files, one context, no public contract/schema/auth change | `## Design` in the task file | recorded in the task |
+| feature | new capability, > 3 files or > 1 context, API/schema/auth/security change, unclear requirements | `specs/SPEC-XXXX` + `design/DESIGN-XXXX-*.md` + task decomposition | recorded in the spec; tasks inherit it |
+
+If in doubt, choose the higher level.
+
+Design content is contracts and decisions, not future code: current-state
+code map (files + symbols, data flow in plain language, existing tests,
+relevant smells); target components, interfaces, data/migration, main and
+failure sequences; alternatives with decision IDs `D1..Dn`; AC ↔ test
+matrix; observability/security/config; refactoring assessment; rollout and
+rollback. Code snippets are limited to contracts (≤ 10 lines).
+
+Review protocol:
+
+1. Present a review packet: what changes; how it works now; how it will
+   work; decisions and alternatives; tests and red evidence; risks,
+   rollback, observability; refactoring; open questions; approval request.
+2. Every material remark becomes a decision or an open question; update the
+   design before approval.
+3. Approval is explicit and recorded in the `## Design gate` block:
+   `Approved: Dmitry YYYY-MM-DD — "<phrase>"`.
+   Silence, emoji, or a general "ok" without review is not approval.
+4. A material change after approval (scope, AC, public contract, schema,
+   auth/security, test strategy, dependency) reopens the gate:
+   `REOPENED` + new approval. Minor implementation details do not.
+5. Emergency hotfix only with Dmitry's explicit "hotfix, no design";
+   create the retro design and follow-up task within one working day.
+
+Planning is complete only when P1–P17 in `docs/04-spec-flow.md` are green
+and approval is recorded. Otherwise stop.
+
+Templates: `docs/templates/SPEC-template.md`,
+`docs/templates/DESIGN-template.md`, `docs/templates/TASK-template.md`.
 
 ## 5. DDD Rules
 
@@ -180,6 +224,9 @@ Red
 Rules:
 
 - Write a failing test first.
+- Red tests may be written before design approval; production code may not
+  (see section 4.1).
+- Red evidence (failing output) is part of the Design Gate.
 - Implement the minimum code to pass.
 - Refactor only after tests pass.
 - Do not add speculative abstractions.
@@ -192,6 +239,12 @@ Rules:
 A task is done only if:
 
 - acceptance criteria are satisfied;
+- design artifact exists and was approved before the first production-code
+  commit (standard/feature);
+- implementation matches the approved design; deviations are recorded as
+  as-built;
+- refactoring decision is executed or filed as a task with a trigger and
+  deadline;
 - failing test existed before implementation, where applicable;
 - tests pass;
 - lint passes;
@@ -263,6 +316,10 @@ Stop and report if:
 
 - task is ambiguous;
 - required context is missing;
+- a standard/feature task has no design artifact or no recorded approval;
+- the design has an unresolved TBD in scope, contracts, or tests;
+- implementation would diverge from the approved design;
+- a refactoring trigger is hit and no decision is recorded;
 - change touches security, auth, permissions, or secrets;
 - DB migration is required;
 - public API contract must change;
@@ -279,6 +336,7 @@ Prefer:
 
 ```text
 Summary
+Design
 Files changed
 Tests added
 Commands run
@@ -293,6 +351,9 @@ Do not output long explanations unless debugging.
 ## 12. Multi-Factor Analysis
 
 For features and other significant chunks of work, perform a multi-factor analysis of the change before considering it done.
+
+The design review in section 4.1 is the pre-implementation multi-factor
+analysis; the post-implementation analysis below remains mandatory.
 
 Rules:
 
