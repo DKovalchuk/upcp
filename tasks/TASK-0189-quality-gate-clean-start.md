@@ -1,7 +1,7 @@
 # TASK-0189 — Quality gate: чистый старт тестового стека
 
 **Spec:** mini-spec (AC ниже). Инцидент CI 2026-11-08: пайплайны 575/577.
-**Status:** IN PROGRESS
+**Status:** DONE 2026-11-08
 **Branch:** `fix/TASK-0189-quality-gate-clean-start`
 **Created:** 2026-11-08
 
@@ -22,10 +22,10 @@
 
 ## Acceptance Criteria
 
-- [ ] **AC1** в `quality:gate` teardown идёт до `up -d`.
-- [ ] **AC2** контракт-тест `test_quality_gate_ci.py` падает до фикса и
+- [x] **AC1** в `quality:gate` teardown идёт до `up -d`.
+- [x] **AC2** контракт-тест `test_quality_gate_ci.py` падает до фикса и
       проходит после.
-- [ ] **AC3** следующий develop-пайплайн проходит gate и deploy:dev.
+- [x] **AC3** следующий develop-пайплайн проходит gate и deploy:dev.
 
 ## Test design
 
@@ -36,4 +36,7 @@
 ## Evidence
 
 - `backend/tests/test_quality_gate_ci.py` — 1 passed (red до правки CI).
-- (заполняется после зелёного gate)
+- Gate **581** (develop, после `!122` + `!123`): `quality:gate=success`,
+  `deploy:dev=success`; live `:3073` health UUID 200, move 200/200,
+  contour targets up, `upcp_http_requests_total` 91, Tempo 5 трейсов,
+  Loki `service_name=upcp-backend`, Grafana/Alertmanager 200.

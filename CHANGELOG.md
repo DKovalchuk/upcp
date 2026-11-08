@@ -15,6 +15,11 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - Board and overview widgets load **all** project tasks (`fetchAllProjectTasks`, pages of 100, hard cap 1000) — the API default page of 20 hid 34 of 54 tasks on the dev project; task distribution uses canonical status keys
 - Task card redesign: two-line title, priority label, feature chip, status badge, assignee, quick "Move to" menu; task detail sheet rework: wide sticky header, canonical status picker, metadata row, icon tabs and unified empty states
 
+### CI — quality gate reliability (TASK-0189)
+- Gate tears down `upcp-test-ci-*` (`down -v --remove-orphans`) before build/up: a cancelled gate skips `after_script` and the next run reused an unhealthy redis before any suite started (pipelines 575/577)
+- Playwright timeout raised to 60s and e2e helpers click the Delivery list toggle with auto-wait instead of probing `isVisible()`, removing cold-start/timeout flakes (gates 573/575/579)
+- Contract test pins the teardown-before-up ordering
+
 ### Observability — deployed dev contour (TASK-0188)
 - `deploy:dev` now starts the `observability` profile for `upcp-dev`: Prometheus 39096, Grafana 33003, Loki 3103, Tempo 3203, OTLP 4323/4324, Alertmanager 39097 — the deployed dev stack was exposing `/metrics` to nobody
 - `docker-compose.stage.yml`: Prometheus config path is `UPCP_PROMETHEUS_CONFIG`-driven (`prometheus-stage.yml` default) and the collector label is env-driven (`stage` default, `dev` in deploy:dev), so one compose file serves both stage and dev

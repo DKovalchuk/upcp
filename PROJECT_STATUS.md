@@ -4,7 +4,7 @@ Updated: 2026-11-08
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
-**TASK-0186/0187/0188 DONE 2026-11-08 — обзор проекта, Delivery и
+**TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
 возвращал 404, с UUID — 200; live-браузер: Health Score с реальными данными,
@@ -29,11 +29,14 @@ redis/tasks_active серии на месте, Grafana 200 (4 dashboards, 3 data
 Loki `service_name=upcp-backend`, Tempo 5 трейсов, Alertmanager 200.
 Гейты: backend **1650 passed** (coverage gate), ruff/format/mypy (122) чисто;
 frontend **493 passed**, lint 0 errors, build OK; quality gate 571 + deploy:dev
-success. MRs: !116 (основная реализация), !117/!118 (e2e list-view helpers),
-!119 (полная загрузка задач). Evidence:
+success. MRs: !116 (основная реализация), !117/!118/!123 (e2e list-view
+helpers), !119 (полная загрузка задач), !121 (e2e timeout 60s), !122
+(чистый старт gate). Финальный develop-пайплайн **581**: quality:gate +
+deploy:dev — success; TASK-0189 (gate clean start) DONE. Evidence:
 `tasks/TASK-0186-project-overview-uuid.md`,
 `tasks/TASK-0187-delivery-kanban-lifecycle.md`,
-`tasks/TASK-0188-dev-observability-contour.md`.
+`tasks/TASK-0188-dev-observability-contour.md`,
+`tasks/TASK-0189-quality-gate-clean-start.md`.
 
 **TASK-0181 DONE 2026-11-07 — контур наблюдаемости для dev (по образцу
 TASK-0180/stage)**: `docker-compose.yml` (проект `upcp`) получил
