@@ -228,10 +228,16 @@ export async function gotoPage(
 
 /**
  * Open the task detail sheet on the Delivery page.
- * Feature rows are collapsed by default (universal-filtering redesign) —
- * expand the feature first, then click the task row.
+ * Delivery opens on the kanban board (TASK-0187), so switch to the list
+ * first; feature rows there are collapsed by default (universal-filtering
+ * redesign) — expand the feature, then click the task row.
  */
 export async function openTaskSheet(page: Page, taskTitle = 'Implement auth middleware') {
+  const listView = page.getByRole('button', { name: 'List view' });
+  if (await listView.isVisible().catch(() => false)) {
+    await listView.click();
+    await page.waitForTimeout(300);
+  }
   await page.getByRole('button', { name: 'Authentication' }).click();
   await page.getByText(taskTitle).click();
   await page.waitForTimeout(400);
