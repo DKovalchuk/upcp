@@ -394,6 +394,10 @@ quality:gate:
     - python -m pytest tests/quality_gate -o addopts= -o pythonpath= -q
     - docker compose --env-file .env.ci config --quiet
     # ── 2. ephemeral stack from THIS commit (images rebuilt; layer cache on the shared daemon) ──
+    # A cancelled gate skips after_script and leaves upcp-test-ci-* running;
+    # `up -d` would reuse them and fail on a stale unhealthy redis before any
+    # suite starts (pipelines 575/577). Always start from a clean project.
+    - docker compose --env-file .env.ci down -v --remove-orphans || true
     - docker compose --env-file .env.ci build app frontend nginx
     - docker compose --env-file .env.ci up -d db redis app frontend nginx
     - |
