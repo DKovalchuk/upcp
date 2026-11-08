@@ -103,8 +103,8 @@ UPCP uses finite state machines to manage the lifecycle of tasks, claims, clarif
 The kanban board and the task detail panel move cards through
 `POST /api/v1/tasks/{task_id}/move` with a target status. The endpoint walks
 the shortest valid path and persists only the final state (one
-`task.status_changed` audit event carrying `old_status`, `new_status` and
-`path`). `PATCH /tasks/{id}` keeps the strict agent graph — a direct
+`task.status_changed` event carrying `old_status`, `new_status` and `path`).
+`PATCH /tasks/{id}` keeps the strict agent graph — a direct
 `done → backlog` PATCH is still `422`.
 
 Humans need returns the agent workflow forbids; these extra edges live in

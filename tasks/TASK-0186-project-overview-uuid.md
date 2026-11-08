@@ -4,7 +4,7 @@
 «Путь `http://upcp.local:3073/api/v1/projects/upcp/health` не найден.
 Это на обзорном дашборде проекта, данные о здоровье проекта».
 
-**Status:** IN PROGRESS
+**Status:** DONE 2026-11-08
 **Branch:** `feature/TASK-0186-dashboard-delivery-observability`
 **Created:** 2026-11-08
 
@@ -39,10 +39,10 @@ GET /api/v1/projects/42c5022e-...-175d16af9544/health         -> 200
 
 ## Acceptance Criteria
 
-- [ ] `ProjectOverview` рендерит виджеты с `project.id`.
-- [ ] Тест падает до фикса (slug в URL) и проходит после.
-- [ ] `npm run test`, `npm run build` — зелёные.
-- [ ] Живая проверка на dev: виджеты обзора отдают данные (200).
+- [x] `ProjectOverview` рендерит виджеты с `project.id`.
+- [x] Тест падает до фикса (slug в URL) и проходит после.
+- [x] `npm run test` (493 passed), `npm run build` — зелёные.
+- [x] Живая проверка на dev: виджеты обзора отдают данные (200).
 
 ## Test design (red → green)
 
@@ -53,4 +53,11 @@ GET /api/v1/projects/42c5022e-...-175d16af9544/health         -> 200
 
 ## Evidence
 
-(заполняется при закрытии)
+- Live `:3073`: `GET /api/v1/projects/<uuid>/health` → **200**;
+  `GET /api/v1/projects/upcp/health` → **404** (API resolves the PK).
+- Headless browser on `/projects/<uuid>`: карточка Health Score отрисована
+  с реальными данными (`Health Score 0 Critical … 17 open issues`),
+  `api_errors=[]` — все четыре виджета больше не получают 404.
+- Frontend: `ProjectOverview` — 9 tests passed (включая регрессию
+  «queries health and tasks by UUID, not by slug»).
+- MR !116 merged into `develop` (pipeline 569 → deploy:dev).

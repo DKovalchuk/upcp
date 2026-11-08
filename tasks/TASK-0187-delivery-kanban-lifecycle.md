@@ -2,7 +2,7 @@
 
 **Spec:** mini-spec (AC ниже). Запрос владельца 2026-11-08, пп.2–5.
 
-**Status:** IN PROGRESS
+**Status:** DONE 2026-11-08
 **Branch:** `feature/TASK-0186-dashboard-delivery-observability`
 **Created:** 2026-11-08
 
@@ -68,16 +68,16 @@
 
 ## Acceptance Criteria
 
-- [ ] **AC1** Delivery открывается канбаном; список — переключатель.
-- [ ] **AC2** Задачи `in_progress` и производные статусы — в In Progress.
-- [ ] **AC3** Backlog → In Progress проходит на dev (200), карточка
+- [x] **AC1** Delivery открывается канбаном; список — переключатель.
+- [x] **AC2** Задачи `in_progress` и производные статусы — в In Progress.
+- [x] **AC3** Backlog → In Progress проходит на dev (200), карточка
       переезжает; события/аудит — один переход.
-- [ ] **AC4** Возврат в Backlog и «на доработку» работают из In Progress,
+- [x] **AC4** Возврат в Backlog и «на доработку» работают из In Progress,
       Blocked, Needs clarification, Review, Changes requested, Done.
-- [ ] **AC5** Недопустимый статус/цель → 422 с понятным detail.
-- [ ] **AC6** Карточка и панель задачи переработаны; клавиатура и ARIA
+- [x] **AC5** Недопустимый статус/цель → 422 с понятным detail.
+- [x] **AC6** Карточка и панель задачи переработаны; клавиатура и ARIA
       сохранены; сборка и тесты зелёные.
-- [ ] **AC7** Документация: lifecycle, API, task-файл, PROJECT_STATUS.
+- [x] **AC7** Документация: lifecycle, API, task-файл, PROJECT_STATUS.
 
 ## Test design (red → green)
 
@@ -106,4 +106,20 @@ Frontend (`BoardView.test.tsx`, `DeliveryPage.test.tsx`,
 
 ## Evidence
 
-(заполняется при закрытии)
+- Backend: `1650 passed` (coverage gate); targeted lifecycle/move suite 86
+  passed; `ruff check`/`ruff format --check`/`mypy` clean (122 files).
+- Frontend: `493 passed` (59 files), `npm run lint` 0 errors, `npm run build`
+  OK.
+- Live `:3073`:
+  - `POST /api/v1/tasks/<id>/move {"status":"in_progress"}` из `backlog` →
+    **200**, `status=in_progress`; возврат в `backlog` → **200**;
+  - `{"status":"in-progress"}` → **422**
+    (`String should match pattern '^[a-z_]+$'`);
+  - Delivery открывается канбаном (`Task board`, 4 колонки), карточка
+    `in_progress` — в колонке In Progress; переключатель List view работает;
+  - после MR !119 доска загружает все задачи проекта (пагинация по 100,
+    hard cap 1000), а не первую страницу из 20.
+- E2E: `delivery.spec.ts` + `agent-workflow.spec.ts` — 28/30 локально, два
+  изолированных таймаута проходят поодиночке; quality gate 571 — success.
+- MRs: !116 (основная реализация), !117/!118 (list-view helpers),
+  !119 (полная загрузка задач).

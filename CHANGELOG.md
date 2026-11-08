@@ -7,6 +7,19 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Fixed — project overview & delivery board (TASK-0186, TASK-0187)
+- Project overview widgets (health, task distribution, velocity, recent activity) query by project UUID instead of slug — `/api/v1/projects/upcp/health` returned 404 while the UUID endpoint worked
+- Delivery opens on the kanban board by default; the list view is a toggle
+- Board, task detail panel and forms use the canonical snake_case lifecycle statuses (`in_progress`, `ready_for_review`); hyphenated values (`in-progress`, `review`) were rejected by the API with 422 and `in_progress` cards fell into the Backlog column
+- `POST /api/v1/tasks/{task_id}/move` resolves the shortest lifecycle path (e.g. `backlog → ready → claimed → in_progress`), persists one final status and publishes one `task.status_changed` event with the path; human returns to Backlog / cancellation / reopen live in `HUMAN_TRANSITIONS`, while `PATCH /tasks/{id}` keeps the strict agent graph (422)
+- Board and overview widgets load **all** project tasks (`fetchAllProjectTasks`, pages of 100, hard cap 1000) — the API default page of 20 hid 34 of 54 tasks on the dev project; task distribution uses canonical status keys
+- Task card redesign: two-line title, priority label, feature chip, status badge, assignee, quick "Move to" menu; task detail sheet rework: wide sticky header, canonical status picker, metadata row, icon tabs and unified empty states
+
+### Observability — deployed dev contour (TASK-0188)
+- `deploy:dev` now starts the `observability` profile for `upcp-dev`: Prometheus 39096, Grafana 33003, Loki 3103, Tempo 3203, OTLP 4323/4324, Alertmanager 39097 — the deployed dev stack was exposing `/metrics` to nobody
+- `docker-compose.stage.yml`: Prometheus config path is `UPCP_PROMETHEUS_CONFIG`-driven (`prometheus-stage.yml` default) and the collector label is env-driven (`stage` default, `dev` in deploy:dev), so one compose file serves both stage and dev
+- Contract tests for the contour wiring + docs (`docs/11`, `docs/ops/observability-stack.md` §8.3)
+
 ### Security — AuthN/AuthZ rework (SPEC-0028, TASK-0168–0173)
 - FastAPI-native authentication: `web_auth`/`agent_auth` router dependencies replace the path-string `AuthMiddleware` (deleted) and `PUBLIC_PATHS`; default-deny via the surface registry + AC1 route-enumeration contract (every route answers 401 without credentials)
 - Split surfaces: web API (JWT) vs agent API (agent key, incl. `/mcp`); MCP `tools/call` principal binding — `agent_id`/`answered_by`/`created_by_id` must equal the authenticated principal (`-32001`), spoofing matrix + class guard for future tools
