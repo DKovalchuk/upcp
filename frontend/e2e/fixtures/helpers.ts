@@ -233,11 +233,11 @@ export async function gotoPage(
  * redesign) — expand the feature, then click the task row.
  */
 export async function openTaskSheet(page: Page, taskTitle = 'Implement auth middleware') {
-  const listView = page.getByRole('button', { name: 'List view' });
-  if (await listView.isVisible().catch(() => false)) {
-    await listView.click();
-    await page.waitForTimeout(300);
-  }
+  // Auto-wait for the header toggle: under load the board can render later
+  // than the fixed settle delay, and an isVisible() check would skip the
+  // switch and then fail on the missing feature row.
+  await page.getByRole('button', { name: 'List view' }).click();
+  await page.waitForTimeout(300);
   await page.getByRole('button', { name: 'Authentication' }).click();
   await page.getByText(taskTitle).click();
   await page.waitForTimeout(400);
