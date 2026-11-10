@@ -13,9 +13,14 @@ the first failed stage.
 | Tier | Trigger | Content |
 |------|---------|---------|
 | MR | `merge_request_event` | Unchanged: lint / typecheck / unit (pytest, vitest) / migrations / SAST (bandit, pip-audit, npm audit, trivy). No heavy stacks — `quality:gate` does **not** run on MRs (its rules are `develop` + `schedule` only). |
+| Batch MR | `merge_request_event` from `batch/*` | Same MR tier; `quality:gate` does **not** run. The heavy gate runs once on `develop` after the batch merges — see `ops/merge-batches.md`. |
 | develop | push to `develop` | `quality:gate`, `QUALITY_PROFILE=quick`: e2e (root + frontend), chaos quick, security baseline, perf smoke — ephemeral stack. Sits before `build`, so once Phase B makes it a hard gate it blocks deploys. |
 | Nightly | pipeline schedule on `develop` (~03:00) | `quality:gate`, `QUALITY_PROFILE=full`: chaos full, security full (ZAP + Kali), perf load, e2e. |
 | On demand | — | No dedicated manual job today: run the schedule from the GitLab UI, or run the suites locally (§6). |
+
+> **Batch merges:** 2–5 approved MRs from one spec/area (≤ 48h) merge to
+> `develop` once, so one heavy pipeline serves the whole batch. Full
+> process: `ops/merge-batches.md`.
 
 Job shape: `stage: quality`, image `python:3.12-slim` (docker CLI +
 compose plugin installed in `before_script`), `needs: backend:test,
