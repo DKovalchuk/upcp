@@ -13,6 +13,14 @@ reopen gate. Правила: `AGENTS.md` §4.1, `docs/04-spec-flow.md`, шабл
 TASK-0192 (bootstrap sync). TASK-0190/0191 DONE 2026-11-08; evidence —
 V1–V5 в `tasks/TASK-0190-design-gate-rules.md`.
 
+**Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут
+логическими батчами 2–5 одной спеки/области (≤ 48 ч) через
+`batch/<area>-<slug>` и один batch MR; member MR retarget; тяжёлый
+`quality:gate` + `deploy:dev` — один раз на `develop` после батча. CI не
+менялся. Правила: `AGENTS.md` §4.2, `docs/10-git-conventions.md`,
+`docs/ops/merge-batches.md`; шаблон `docs/templates/BATCH-template.md`.
+TASK-0193/0194 DONE 2026-11-08; TASK-0195 (retrospective) — backlog.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

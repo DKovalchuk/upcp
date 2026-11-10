@@ -122,7 +122,8 @@ revert, локальный gate для рискованных. **L3 (low)** — 
 - V2: `docs/ops/merge-batches.md`, `docs/templates/BATCH-template.md`,
   `docs/10`, `docs/ops/ci-quality-gates.md` — все существуют.
 - V3: `git diff --stat` — только docs; 7 изменённых файлов, +97/−7; новых
-  файлов 6.
+  файлов 7 (SPEC-0031, DESIGN-0031, TASK-0193/0194/0195, merge-batches,
+  BATCH-template).
 - V4: `AGENTS.md` 397 (≤400), `docs/10` 102 (≤120),
   `merge-batches.md` 180 (≤200), `BATCH-template.md` 60 (≤100).
 - V5: dry-run `/tmp/upcp-batch-walkthrough.md` заполнен по шаблону для двух
