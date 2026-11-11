@@ -94,6 +94,17 @@ def test_sync_check_jobs_use_full_history_and_correct_trigger() -> None:
         assert "scripts/ci/track-sync.sh" in "\n".join(str(line) for line in job["script"])
 
 
+def test_sync_jobs_trust_the_runner_checkout() -> None:
+    """The job container runs as another UID than the checkout owner.
+
+    Git then refuses every command with "dubious ownership" (exit 128), so the
+    gate fails before measuring anything.
+    """
+    for name in ("sync:check", "sync:check:track", "promote:slice"):
+        before = "\n".join(str(line) for line in _CI[name].get("before_script", []))
+        assert 'safe.directory "$CI_PROJECT_DIR"' in before, f"{name}: missing safe.directory"
+
+
 def test_no_new_scheduled_jobs() -> None:
     scheduled = {
         name
