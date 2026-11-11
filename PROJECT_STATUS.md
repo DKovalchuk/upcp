@@ -71,8 +71,10 @@ orphan-строк на dev) и `agent_inbox_event.task_id → task` (`SET NULL`)
 БД: upgrade head + `0023→0021→head` + `0019→0018→head` — checker OK.
 dev: notifications 39→39, FK `NOT VALID`, inbox-FK validated, head 0024.
 Stage (0 орфанов) валидируется при следующем `deploy:stage`. Долг —
-TASK-0206 (очистка 39 уведомлений и `VALIDATE`). Evidence:
-`tasks/TASK-0203-schema-integrity-migrations.md`.
+TASK-0206 (очистка 39 уведомлений и `VALIDATE`). Delivery: MR **!139
+merged** (`86f0432`); CI #627 `backend:migrations` — upgrade, обе
+downgrade-цепочки и checker success. TASK-0203 **DONE 2026-11-11**.
+Evidence: `tasks/TASK-0203-schema-integrity-migrations.md`.
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
