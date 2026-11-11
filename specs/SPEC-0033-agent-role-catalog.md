@@ -5,7 +5,7 @@
 **Owner:** Dmitry
 **Source:** видение `docs/14-dev-infra-vision.md` (approved 2026-11-10), сценарии S1–S3
 **Vision:** docs/14-dev-infra-vision.md
-**Design:** design/DESIGN-0033-agent-role-catalog.md (будет создан после ревью спеки)
+**Design:** design/DESIGN-0033-agent-role-catalog.md (review)
 **Tasks:** TASK-0198 (роли: файлы .qwen/agents + контракты выхода), TASK-0199 (pilot-прогоны ролей на реальных задачах + корректировка)
 
 > Agent reading guide: стабильные ID — кросс-ссылки `§4 / R3 / AC2 / TS2`
