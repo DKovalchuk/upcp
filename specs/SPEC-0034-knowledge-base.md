@@ -5,7 +5,7 @@
 **Owner:** Dmitry
 **Source:** видение `docs/14-dev-infra-vision.md` (approved 2026-11-10), сценарии S2/S4
 **Vision:** `docs/14-dev-infra-vision.md`
-**Design:** `design/DESIGN-0034-knowledge-base.md` (будет создан)
+**Design:** `design/DESIGN-0034-knowledge-base.md` (review)
 **Tasks:** TASK-0200 (слой 1: docs-as-code + генерация контрактов из кода + Context7), TASK-0201 (golden-запросы и eval-гейт ретрива)
 
 > Agent reading guide: стабильные ID — ссылки вида §4 / R3 / AC2 / TS2.
