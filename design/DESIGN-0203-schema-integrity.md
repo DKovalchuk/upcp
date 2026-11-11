@@ -3,9 +3,9 @@
 **Spec:** — (findings audit; parent `specs/SPEC-0032` not applicable)
 **Task:** `tasks/TASK-0203-schema-integrity-migrations.md`
 **Level:** feature
-**Status:** review
+**Status:** approved
 **Owner:** Dmitry
-**Approved:** —
+**Approved:** Dmitry 2026-11-11 — "Поехали."
 
 > Contracts and decisions only. Code snippets are limited to contracts and
 > ≤ 10 lines.
@@ -230,4 +230,4 @@ migration is safe either way.
 | Date | Event | Who | Phrase |
 |------|-------|-----|--------|
 | 2026-11-11 | Review packet prepared | agent | — |
-| | APPROVED | Dmitry | |
+| 2026-11-11 | APPROVED | Dmitry | "Поехали." |

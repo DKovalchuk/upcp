@@ -1,8 +1,8 @@
 # TASK-0203 — Целостность схемы: дубли FK и обратимость миграций
 
 **Spec:** — (находки аудита)
-**Design:** `design/DESIGN-0203-schema-integrity.md` (review)
-**Status:** design
+**Design:** `design/DESIGN-0203-schema-integrity.md` (approved)
+**Status:** in_progress
 **Level:** feature
 **Source:** pilot database-architect 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11
@@ -68,7 +68,7 @@
 - Level: feature
 - Design: `design/DESIGN-0203-schema-integrity.md`
 - Open questions: 1 — orphan-политика в TASK-0206, не блокирует
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-11 — "Поехали." (DESIGN-0203)
 
 ## Task decomposition
 
