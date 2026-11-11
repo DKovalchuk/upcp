@@ -113,24 +113,26 @@ def test_frontmatter_contract() -> None:
     assert not problems, problems
 
 
+def _git_check_ignore(relative: str) -> int:
+    """The CI container UID differs from the checkout owner (dubious ownership)."""
+    result = subprocess.run(
+        ["git", "-c", "safe.directory=*", "check-ignore", "-q", relative],
+        cwd=_ROOT,
+        check=False,
+        timeout=10,
+    )
+    return result.returncode
+
+
 def test_role_files_are_not_git_ignored() -> None:
     """`.qwen/` is ignored wholesale; role files need an explicit exception."""
     for path in _roles().values():
         if not path.is_file():
             continue
         relative = path.relative_to(_ROOT).as_posix()
-        result = subprocess.run(
-            ["git", "check-ignore", "-q", relative],
-            cwd=_ROOT,
-            check=False,
-            timeout=10,
-        )
-        assert result.returncode in (0, 1), (
-            f"{relative}: git check-ignore failed with rc={result.returncode}"
-        )
-        assert result.returncode == 1, (
-            f"{relative}: expected 'not ignored' (rc=1), got rc={result.returncode}"
-        )
+        returncode = _git_check_ignore(relative)
+        assert returncode in (0, 1), f"{relative}: git check-ignore failed with rc={returncode}"
+        assert returncode == 1, f"{relative}: expected 'not ignored' (rc=1), got rc={returncode}"
 
 
 def test_catalog_contains_exactly_the_nine_roles() -> None:
@@ -143,12 +145,8 @@ def test_catalog_contains_exactly_the_nine_roles() -> None:
 
 def test_settings_are_still_ignored() -> None:
     """Role files must be committable without committing local secrets."""
-    result = subprocess.run(
-        ["git", "check-ignore", "-q", ".qwen/settings.json"],
-        cwd=_ROOT,
-        check=False,
-    )
-    assert result.returncode == 0, ".qwen/settings.json must stay git-ignored"
+    returncode = _git_check_ignore(".qwen/settings.json")
+    assert returncode == 0, f".qwen/settings.json must stay ignored (rc={returncode})"
 
 
 def test_read_only_roles_are_locked_twice() -> None:
