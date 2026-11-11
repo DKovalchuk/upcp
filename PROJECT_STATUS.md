@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-08
+Updated: 2026-11-11
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
@@ -20,6 +20,27 @@ V1–V5 в `tasks/TASK-0190-design-gate-rules.md`.
 менялся. Правила: `AGENTS.md` §4.2, `docs/10-git-conventions.md`,
 `docs/ops/merge-batches.md`; шаблон `docs/templates/BATCH-template.md`.
 TASK-0193/0194 DONE 2026-11-08; TASK-0195 (retrospective) — backlog.
+
+**Dev infra — SPEC-0032 branch graph (2026-11-11)**: добавлены
+`track/<epic>` и `spike/<topic>`. `track/*` push получает свой пайплайн
+(lint/typecheck/test/migrations + advisory `sync:check:track`), slice-MR
+блокируется `sync:check` (дрейф > 48 ч) и требует ручного
+непрерываемого `promote:slice`; джоб только гейт, мержит владелец. Шаг
+`promote` между quality и build; mainstream и `quality:gate` не менялись.
+`spike/*` — только lint+typecheck, time-box обязателен в задаче.
+DESIGN-0032 approved 2026-11-11. Live evidence: `track/pilot-ci` push #605
+(`sync: ok age=0h behind=0`) + MR !130 pipeline #606 (`promote:slice`
+manual → played job 4879 → pipeline success); `track/pilot-stale` #607/#608
+(`sync: required age=75h behind=23`, promote skipped, MR failed);
+`spike/pilot-demo` #600 (только lint+typecheck); develop #596 success без
+новых джобов; CI Lint `valid: true`; контракт-тесты **9 passed** (red 8),
+self-test **3/3**. Пилот выявил дефект раннера (`dubious ownership`, exit
+128) → фикс `safe.directory` + регрессионный тест, MR !132. Delivery:
+!125/!126/!127 (process docs, vision, SPEC-0032/33/34, DESIGN-0032),
+!128/!132 (CI), !129 (docs) — merged. TASK-0196/0197 DONE 2026-11-11;
+evidence — `tasks/TASK-0196-track-spike-ci-gates.md`,
+`tasks/TASK-0197-branch-graph-docs.md`. Дальше: DESIGN-0033/0034 +
+TASK-0198..0201; backlog — TASK-0192, TASK-0195.
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают

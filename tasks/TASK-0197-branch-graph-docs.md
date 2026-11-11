@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0032-branch-graph.md`
 **Design:** `design/DESIGN-0032-branch-graph.md`
-**Status:** in_progress
+**Status:** DONE 2026-11-11
 **Level:** standard
 **Depends on:** TASK-0196
 **Created:** 2026-11-11
@@ -70,7 +70,39 @@ Red evidence: n/a — docs-only, P12 exception; проверка V4/V5.
 
 ## DoD
 
-- [ ] AC1–AC4 с evidence.
-- [ ] Design approved (наследование от TASK-0196/SPEC-0032).
-- [ ] PROJECT_STATUS и задача синхронизированы.
-- [ ] Multi-factor analysis.
+- [x] AC1–AC4 с evidence.
+- [x] Design approved (наследование от TASK-0196/SPEC-0032).
+- [x] PROJECT_STATUS и задача синхронизированы.
+- [x] Multi-factor analysis.
+
+## Evidence
+
+- **AC1/AC2** — `docs/ops/branch-tracks.md`: каденс 1–2 дня, slice-MR,
+  `sync:check`/`promote:slice`, простой > 1 недели, time-box спайка как
+  **обязательное поле задачи без дефолта**; `docs/10-git-conventions.md`
+  (116 строк) — имена веток и указатель.
+- **AC3** — простой трека: полный sync + зелёный lint/test, решение об
+  abandon — владелец (без автоматизации), ревью треков 1–2 недели.
+- **AC4** — INDEX (`ops/branch-tracks.md`, описание docs/10),
+  `merge-batches` (slice-MR — обычный member), CHANGELOG,
+  PROJECT_STATUS; diff — docs-only.
+- **V4** — `grep -nE "track/<|spike/<|time-box|slice-MR|promote:slice"`:
+  совпадения в docs/10, branch-tracks, INDEX.
+- **V5** — `spike/pilot-demo` (пайплайн #600: только lint+typecheck),
+  отчёт здесь, ветка удалена, полного merge не было.
+- **MR** — !129 merged.
+- **Refactor** — docs/10 пересёк триггер 120 строк при первой редакции,
+  детали вынесены в `docs/ops/branch-tracks.md`; итог — 116 строк.
+
+## Multi-factor analysis (2026-11-11)
+
+| Аспект | Результат |
+|--------|-----------|
+| Требования | AC4/AC5 SPEC-0032 покрыты; процесс однозначен для агента |
+| Архитектура | Один дом процесса — `docs/ops/branch-tracks.md`; docs/10 — указатель, дублирования нет |
+| Производительность | н/п (документация) |
+| Безопасность | н/п; секретов нет |
+| Надёжность/наблюдаемость | имена джобов и артефакт `track-sync.txt` описаны как точка мониторинга |
+| Тесты | V4 grep + V5 живой spike-пайплайн |
+| Документация | INDEX, PROJECT_STATUS, CHANGELOG синхронизированы |
+| Долг | нет |

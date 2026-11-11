@@ -12,6 +12,7 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - New `promote` stage: `promote:slice` is manual, non-interruptible and blocking; it is a gate only and never merges by itself
 - `sync:check` blocks a slice MR when the oldest unsynchronised `develop` commit is older than 48 h; sync jobs use `GIT_DEPTH: 0` (full history) while the global depth stays 1
 - `spike/<topic>` pushes run lint+typecheck only; time-box is a mandatory task field (no default), output is knowledge, branch is deleted
+- Sync/promote jobs register `$CI_PROJECT_DIR` in git `safe.directory` (the job container UID differs from the checkout owner); the live pilot blocked a 75 h-stale track with `sync: required age=75h behind=23`
 - Process detail in `docs/ops/branch-tracks.md`; `docs/10-git-conventions.md` keeps the pointer; mainstream flow unchanged
 
 ### Process — Batch merges (SPEC-0031, TASK-0193/0194)
