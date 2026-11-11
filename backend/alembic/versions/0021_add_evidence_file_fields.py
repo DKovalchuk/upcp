@@ -22,7 +22,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_column("evidence", "content_type")
-    op.drop_column("evidence", "file_size")
-    op.drop_column("evidence", "file_name")
-    op.drop_column("evidence", "file_path")
+    # A later revision (0023) may already have removed some of these columns;
+    # drop only what still exists so the chain stays reversible.
+    existing = {column["name"] for column in sa.inspect(op.get_bind()).get_columns("evidence")}
+    for name in ("content_type", "file_size", "file_name", "file_path"):
+        if name in existing:
+            op.drop_column("evidence", name)
