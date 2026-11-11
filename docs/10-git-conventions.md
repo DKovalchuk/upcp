@@ -34,6 +34,8 @@ fix/UPC-<task_number>-short-slug
 docs/UPC-<task_number>-short-slug
 chore/UPC-<task_number>-short-slug
 batch/<area>-short-slug
+track/<epic-slug>
+spike/<topic-slug>
 ```
 
 Examples:
@@ -43,6 +45,8 @@ task/UPC-1-scaffold-health
 feature/UPC-F1-bootstrap
 fix/UPC-12-health-timeout
 batch/design-gate-docs
+track/agent-memory
+spike/context7-evaluation
 ```
 
 ## Batch merges
@@ -76,6 +80,16 @@ Rules:
   dissolve the batch;
 - do not batch hotfixes, security incidents, rollbacks, or unrelated work;
 - record the batch in `docs/ops/merge-batches.md` after merge.
+
+## Track and spike branches
+
+Long work must not hide in a feature branch for weeks: `track/<epic-slug>`
+lives for weeks and returns via small slice MRs; `spike/<topic-slug>` is a
+throwaway branch outside promotion. `track/*` syncs `develop → track` every
+1–2 days, gets a blocking `sync:check` and a manual `promote:slice` before
+the owner merges; `spike/*` needs a time-box in the task, is
+knowledge-first and is deleted afterwards. Full process:
+`docs/ops/branch-tracks.md` (SPEC-0032).
 
 ## Commit format
 

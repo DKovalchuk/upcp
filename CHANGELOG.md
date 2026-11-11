@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Process — Track and spike branches (SPEC-0032, TASK-0196/0197)
+- `track/<epic>` gets its own CI pipeline (`backend:lint`, `backend:typecheck`, `backend:test`, `backend:migrations`, frontend on `frontend/**` changes) and an advisory `sync:check:track`
+- New `promote` stage: `promote:slice` is manual, non-interruptible and blocking; it is a gate only and never merges by itself
+- `sync:check` blocks a slice MR when the oldest unsynchronised `develop` commit is older than 48 h; sync jobs use `GIT_DEPTH: 0` (full history) while the global depth stays 1
+- `spike/<topic>` pushes run lint+typecheck only; time-box is a mandatory task field (no default), output is knowledge, branch is deleted
+- Process detail in `docs/ops/branch-tracks.md`; `docs/10-git-conventions.md` keeps the pointer; mainstream flow unchanged
+
 ### Process — Batch merges (SPEC-0031, TASK-0193/0194)
 - Merge to `develop` in logical batches of 2–5 approved MRs from one spec/feature area (≤ 48h) via `batch/<area>-<slug>` and one batch MR — one heavy develop pipeline and one `deploy:dev` per batch
 - Member MRs retarget to the batch, merge in dependency order; batch is frozen before the integrated MR-tier pipeline; heavy `quality:gate` stays develop-only (no CI changes)
