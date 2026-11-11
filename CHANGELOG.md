@@ -7,6 +7,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Data — Schema integrity (TASK-0203)
+- 0024 collapses the 26 duplicate FK pairs created by 0019 (it dropped the wrong constraint name) into one canonical `fk_…` with the intended ON DELETE
+- Adds `notification.user_id → user_account` (CASCADE, `NOT VALID` while 39 dev orphans remain) and `agent_inbox_event.task_id → task` (SET NULL) + index; `user_id` narrowed to `varchar(36)`
+- Downgrades repaired: 0008 drops indexes with `if_exists`, 0019 no longer recreates duplicates, 0023 only narrows `file_path`, 0021 drops only existing columns
+- `backend:migrations` now checks integrity after upgrade and after both downgrade chains (`0023→0021`, `0019→0018`)
+
 ### Agents — Role catalog (SPEC-0033, TASK-0198)
 - Nine project roles in `.qwen/agents/`: planner, backend-developer, frontend-developer, database-architect, qa-engineer, aspect-reviewer, cybersecurity-engineer, doc-researcher, documenter
 - Read-only roles locked by allowlist and `approvalMode: plan`; developers get no `agent`/`cron_*`/`send_message`; `model` stays inherited (routing by the leader)

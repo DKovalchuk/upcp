@@ -61,6 +61,19 @@ downgrade), frontend — a11y Delivery (**TASK-0204**). Fan-out:
 **TASK-0205**. Негатив allowlist подтверждён. Дальше: DESIGN-0034 +
 TASK-0200/0201; backlog — TASK-0192/0195/0202..0205.
 
+**Data — schema integrity (TASK-0203, 2026-11-11)**: миграция **0024**
+устранила 26 дублей FK (0019 дропал не то имя), добавила
+`notification.user_id → user_account` (`CASCADE`, `NOT VALID` из-за 39
+orphan-строк на dev) и `agent_inbox_event.task_id → task` (`SET NULL`) +
+индекс; `user_id` сужен до `varchar(36)`. Починены downgrade 0008/0019/
+0021/0023; `backend:migrations` проверяет целостность и обе цепочки
+отката. Red: checker на dev — **28 проблем**; после — 0 дублей. Пустая
+БД: upgrade head + `0023→0021→head` + `0019→0018→head` — checker OK.
+dev: notifications 39→39, FK `NOT VALID`, inbox-FK validated, head 0024.
+Stage (0 орфанов) валидируется при следующем `deploy:stage`. Долг —
+TASK-0206 (очистка 39 уведомлений и `VALIDATE`). Evidence:
+`tasks/TASK-0203-schema-integrity-migrations.md`.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
