@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0033-agent-role-catalog.md`
 **Design:** `design/DESIGN-0033-agent-role-catalog.md`
-**Status:** in_progress
+**Status:** DONE 2026-11-11
 **Level:** feature
 **Created:** 2026-11-11
 
@@ -70,7 +70,44 @@ Red: контракт-тест пишется первым — падает на
 
 ## DoD
 
-- [ ] AC1–AC4 с evidence.
-- [ ] Design approved до создания ролей.
-- [ ] Пилоты — TASK-0199.
-- [ ] PROJECT_STATUS и CHANGELOG.
+- [x] AC1–AC4 с evidence.
+- [x] Design approved до создания ролей.
+- [x] Пилоты — TASK-0199 (отдельная задача).
+- [x] PROJECT_STATUS и CHANGELOG (evidence-MR).
+
+## Evidence
+
+- **AC1** — 9 файлов в `.qwen/agents/`; контракт-тест
+  `backend/tests/test_agent_role_catalog.py` **10 passed**; red на чистом
+  HEAD — **2 failed** (нет файлов и frontmatter). Live-проверка загрузки:
+  делегирование в `planner` вернуло ровно поля контракта
+  (`scope/files/current_state/plan/decisions/ac_test_matrix/evidence/risks/open_questions`,
+  `evidence=role-loaded`).
+- **AC2** — у каждой роли секция `## Контракт выхода` (у
+  `aspect-reviewer` — `## Формат ответа`), общие поля
+  `scope/files/evidence/risks` присутствуют; тест
+  `test_output_contract_sections`.
+- **AC3** — `aspect-reviewer` сохранил имя, `approvalMode: plan`,
+  маркеры `Аспект / Серьёзность / Файл:строка / чисто`; тест
+  `test_aspect_reviewer_fanout_compatibility`.
+- **AC4** — diff: 9 ролей, контракт-тест, `.gitignore`, файл задачи; роли
+  **52–63 строки** (лимит 120); read-only роли без `edit/write_file` и с
+  `approvalMode: plan` (тест `test_read_only_roles_are_locked_twice`).
+- **Gitignore** — `.qwen/*` + `!.qwen/agents/`: `git check-ignore` не
+  игнорирует роли и по-прежнему игнорирует `.qwen/settings.json`
+  (в нём локальный токен) — тесты `test_role_files_are_not_git_ignored`,
+  `test_settings_are_still_ignored`.
+- **MR** — !135.
+
+## Multi-factor analysis (2026-11-11)
+
+| Аспект | Результат |
+|--------|-----------|
+| Требования | R1–R3, R6, R8 SPEC-0033 покрыты файлами и тестами |
+| Архитектура | Роли — самодостаточные файлы; лидер — главная сессия; без include |
+| Токен-экономия | 52–63 строки на роль, стабильный префикс, динамика в конце; читаются только нужные диапазоны; контракт обязывает краткий ответ |
+| Безопасность | read-only = allowlist + plan mode; settings с токеном не версионируется |
+| Надёжность | контракт-тест ловит дрейф фронтматтера/инструментов; live smoke планировщика |
+| Тесты | 9 контрактных тестов; негатив read-only статикой; пилоты — TASK-0199 |
+| Документация | файл задачи; PROJECT_STATUS/CHANGELOG — evidence-MR |
+| Долг | пилоты девяти ролей ещё не проведены (TASK-0199) |

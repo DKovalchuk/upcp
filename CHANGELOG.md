@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Agents — Role catalog (SPEC-0033, TASK-0198)
+- Nine project roles in `.qwen/agents/`: planner, backend-developer, frontend-developer, database-architect, qa-engineer, aspect-reviewer, cybersecurity-engineer, doc-researcher, documenter
+- Read-only roles locked by allowlist and `approvalMode: plan`; developers get no `agent`/`cron_*`/`send_message`; `model` stays inherited (routing by the leader)
+- Each role ends with a checkable output contract (`scope`, `files`, `evidence`, `risks`, …); `aspect-reviewer` keeps its fan-out row contract
+- `.qwen/agents/` is versioned (`.qwen/*` + `!.qwen/agents/`); `.qwen/settings.json` stays ignored — no local token in git
+- Contract test `backend/tests/test_agent_role_catalog.py`: 10 checks, red on a clean HEAD → green
+
 ### Process — Track and spike branches (SPEC-0032, TASK-0196/0197)
 - `track/<epic>` gets its own CI pipeline (`backend:lint`, `backend:typecheck`, `backend:test`, `backend:migrations`, frontend on `frontend/**` changes) and an advisory `sync:check:track`
 - New `promote` stage: `promote:slice` is manual, non-interruptible and blocking; it is a gate only and never merges by itself

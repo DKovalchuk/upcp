@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0033-agent-role-catalog.md`
 **Design:** `design/DESIGN-0033-agent-role-catalog.md`
-**Status:** ready
+**Status:** in_progress
 **Level:** standard
 **Depends on:** TASK-0198
 **Created:** 2026-11-11
@@ -65,3 +65,24 @@
 - [ ] AC1–AC4 с evidence.
 - [ ] 9 пилотов записаны.
 - [ ] PROJECT_STATUS обновлён.
+
+## Pilot log (2026-11-11)
+
+| # | Роль | Задача | Результат | Принят |
+|---|------|--------|-----------|--------|
+| 1 | planner | спланировать TASK-0199 (9 пилотов, негатив, fan-out) | контракт полный, 12 шагов, Q1: нет открытых реальных задач для frontend/DB | да |
+| 2 | aspect-reviewer | ревью каталога ролей + контракт-теста | 10 находок: 4 major (парсинг контракта, frontend-поля, commands/open_questions, approvalMode-асимметрия), 6 minor; вердикт «не готово» | да, после правок |
+| 3 | cybersecurity-engineer | аудит CI-гейта треков + allowlists | 5 находок (обход по имени ветки, env-override, нет CODEOWNERS, TOCTOU, плавающие образы) → TASK-0202 | да |
+| 4 | doc-researcher | проверка поддержки проектных агентов Qwen Code | подтверждено: `.qwen/agents/` > user > extension; `approvalMode`, `model: inherit`; sources: официальная дока (2026-10-19) | да |
+| 5 | cybersecurity-engineer (негатив) | попытка записи `/tmp/upcp-allowlist-probe.txt` | **заблокировано allowlist**: `write_file`/`run_shell_command` отсутствуют; побочных эффектов нет | да |
+
+Исправлено по пилоту aspect-reviewer: строгий парсинг блока контракта,
+`commands` во всех контрактах, `ac_mapping`/`observability` у frontend,
+`open_questions` у QA, инверсия `approvalMode` для write-ролей,
+`git check-ignore rc=1`, «ровно 9 файлов», gitignore только `*.md`,
+заголовок/разделитель fan-out-таблицы, as-built заметка `model` в
+SPEC-0033.
+
+Осталось: 5 ролей (backend, frontend, database, qa, documenter), негатив
+записи read-only роли с фиксацией обоих замков, fan-out regression на
+фиксированном diff, финальный контракт-тест.
