@@ -42,6 +42,19 @@ evidence — `tasks/TASK-0196-track-spike-ci-gates.md`,
 `tasks/TASK-0197-branch-graph-docs.md`. Дальше: DESIGN-0033/0034 +
 TASK-0198..0201; backlog — TASK-0192, TASK-0195.
 
+**Dev infra — SPEC-0033 agent roles (2026-11-11)**: девять проектных ролей
+в `.qwen/agents/` (planner, backend/frontend developer, database-architect,
+qa-engineer, aspect-reviewer, cybersecurity-engineer, doc-researcher,
+documenter). Read-only роли заперты дважды (allowlist + `approvalMode:
+plan`), у разработчиков нет `agent`/`cron_*`/`send_message`; `model` не
+задан — наследование, маршрутизация у лидера (D1). У каждой роли —
+контракт выхода; `aspect-reviewer` сохранил fan-out-таблицу. Каталог
+версионируется (`.qwen/*` + `!.qwen/agents/`), `settings.json` остаётся
+ignored. DESIGN-0033 approved 2026-11-11; TASK-0198 — контракт-тест **10
+passed** (red 2), роли 52–63 строки, live-делегирование в `planner`
+вернуло контракт. Delivery: !135. Дальше: TASK-0199 (пилоты девяти ролей,
+негатив allowlist, fan-out), затем DESIGN-0034 + TASK-0200/0201.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
