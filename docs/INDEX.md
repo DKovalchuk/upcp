@@ -8,7 +8,7 @@ Read only what is needed for the current task.
 | `01-principles.md` | Engineering principles | Making trade-offs |
 | `02-architecture.md` | System architecture | Creating modules or services |
 | `03-domain-model.md` | Entities and relationships | Changing data model |
-| `04-spec-flow.md` | Spec workflow | Creating specs/tasks |
+| `04-spec-flow.md` | Spec Flow + Design Gate: lifecycle, levels, P1–P17, approval | Creating specs/tasks or starting implementation |
 | `05-ddd.md` | Domain boundaries | Adding contexts/modules |
 | `06-tdd.md` | Testing workflow | Writing code |
 | `07-token-economy.md` | Token-saving rules | Prompting agents |
@@ -20,6 +20,15 @@ Read only what is needed for the current task.
 | `12-bootstrap-plan.md` | Milestones and first tasks | Planning implementation |
 | `13-model-routing.md` | Light vs Pro model usage | Choosing model |
 | `decisions.md` | Append-only decisions | Recording assumptions |
+
+## Templates and design
+
+| Doc | Purpose | Read when |
+|---|---|---|
+| `templates/SPEC-template.md` | Feature spec | Creating a spec |
+| `templates/DESIGN-template.md` | Feature design: current state, target, decisions, tests | Designing a feature |
+| `templates/TASK-template.md` | Task with design/micro-design and design gate | Creating a task |
+| `design/DESIGN-XXXX-*.md` | Feature design docs (current: `DESIGN-0030-design-gate.md`) | Reviewing or implementing a feature |
 
 ## UPCP v2 Planning (2026-07-27)
 

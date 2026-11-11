@@ -4,6 +4,15 @@ Updated: 2026-11-08
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Process — Design Gate (SPEC-0030, 2026-11-08)**: standard/feature работы
+проходят обязательный design review и approval Дмитрия до production-кода;
+три уровня (micro / standard / feature), P1–P17 как критерий завершения
+планирования, red-тесты разрешены до approval, материальные изменения
+reopen gate. Правила: `AGENTS.md` §4.1, `docs/04-spec-flow.md`, шаблоны
+`docs/templates/`; дизайн: `design/DESIGN-0030-design-gate.md`. Долг:
+TASK-0192 (bootstrap sync). TASK-0190/0191 DONE 2026-11-08; evidence —
+V1–V5 в `tasks/TASK-0190-design-gate-rules.md`.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

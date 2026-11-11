@@ -7,6 +7,14 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Process — Design Gate (SPEC-0030, TASK-0190/0191)
+- Mandatory Design Gate for standard/feature work: design → review → explicit Dmitry approval → production code; red tests may be written before approval
+- Three levels (micro/standard/feature); feature designs live in `design/DESIGN-XXXX-*.md`, standard tasks use `## Design`, micro uses `## Micro-design`
+- P1–P17 define planning complete with evidence; review packet, recorded approval phrase, reopening on material changes, emergency hotfix path
+- Refactoring triggers with three decisions: refactor now, separate task first, or accepted debt with trigger and deadline
+- Templates for SPEC/DESIGN/TASK; `AGENTS.md` §4.1; `docs/04-spec-flow.md`; `prompts/01` preflight stops without approval
+- Bootstrap scaffold sync filed as TASK-0192 (visible debt)
+
 ### Fixed — project overview & delivery board (TASK-0186, TASK-0187)
 - Project overview widgets (health, task distribution, velocity, recent activity) query by project UUID instead of slug — `/api/v1/projects/upcp/health` returned 404 while the UUID endpoint worked
 - Delivery opens on the kanban board by default; the list view is a toggle

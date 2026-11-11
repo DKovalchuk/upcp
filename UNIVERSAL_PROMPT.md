@@ -68,8 +68,12 @@ health | shared | projects | structure | delivery | quality | gitread | reportin
 ## Spec Flow
 
 ```
-Idea → Spec → Task decomposition → Failing tests → Implementation → Verification → Review → Done
+Idea → Spec → Design → APPROVED → Failing tests → Implementation → Verification → Review → Done
 ```
+
+Design Gate: для standard/feature работ production-код запрещён до явного
+approval Дмитрия; red-тесты писать можно. Полные правила — `AGENTS.md` §4.1
+и `docs/04-spec-flow.md`.
 
 ## Команды верификации
 

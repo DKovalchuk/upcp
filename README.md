@@ -132,8 +132,9 @@ This repository is also a case study in operating AI coding agents:
 - [`AGENTS.md`](AGENTS.md) — operating manual for agents: reading order,
   token-economy rules, DDD boundaries, mandatory TDD, stop conditions,
   Definition of Done, multi-factor review.
-- **Spec Flow → TDD** — every non-trivial change goes spec → task → failing
-  test → implementation; specs live in [`specs/`](specs/), tasks (with AC and
+- **Spec Flow → Design Gate → TDD** — every non-trivial change goes spec →
+  design → explicit approval → failing test → implementation; specs live in
+  [`specs/`](specs/), designs in [`design/`](design/), tasks (with AC and
   evidence) in [`tasks/`](tasks/).
 - **Model routing** — cheapest-sufficient model for routine work, escalation
   rules for architecture/security work.
