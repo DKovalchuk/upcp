@@ -2,7 +2,7 @@
 
 **Spec:** — (находки аудита)
 **Design:** `design/DESIGN-0203-schema-integrity.md` (approved)
-**Status:** in_progress
+**Status:** DONE 2026-11-11
 **Level:** feature
 **Source:** pilot database-architect 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11
@@ -79,9 +79,9 @@
 
 ## DoD
 
-- [x] AC1–AC5 с evidence (кроме финального CI-прогона — MR pipeline).
+- [x] AC1–AC5 с evidence.
 - [x] Design approved до миграции.
-- [ ] PROJECT_STATUS/CHANGELOG.
+- [x] PROJECT_STATUS/CHANGELOG.
 
 ## Evidence
 
@@ -95,8 +95,11 @@
 - **AC3 (FK)** — dev после 0024: 28 канонических `fk_*`
   (26 нормализованных + notification + inbox), `agent_inbox_event.task_id`
   FK `convalidated = true`, `ix_agent_inbox_event_task_id` создан.
-- **AC4 (CI)** — `backend:migrations` получил checker + обе downgrade-
-  цепочки; CI Lint: `valid: true`, errors [].
+- **AC4 (CI)** — пайплайн MR **#627**, job `backend:migrations` success:
+  `upgrade head` → checker OK; `downgrade 0024→0021`; `upgrade head`;
+  `downgrade 0024→0018` (включая 0019); `upgrade head` → checker OK.
+  CI Lint: `valid: true`, errors [].
+- **Delivery** — MR **!139 merged** (`86f0432`); TASK-0203 DONE.
 - **AC5 (данные)** — dev: notifications было 39 → стало 39, orphans 39,
   FK `fk_notification_user_id_user_account` `convalidated = false`
   (`NOT VALID`), миграция напечатала причину; stage (0 орфанов) не
