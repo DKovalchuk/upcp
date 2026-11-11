@@ -28,6 +28,7 @@ tools:
 - Только параметризованный SQL; никакой конкатенации строк.
 - Не делай cross-context JOIN без явного разрешения.
 - Не оставляй nullable-поля без смысла и индексы «на всякий случай».
+- Не читай и не цитируй `.qwen/settings.json`, `.env*`, ключи.
 
 ## Процесс
 
@@ -45,7 +46,8 @@ tools:
 - `scope` — что меняется и что нет.
 - `files` — миграции, модели, репозитории.
 - `schema` — текущая → целевая, инварианты.
-- `migration` — forward и rollback, backfill.
+- `migration` — forward и backfill.
+- `rollback` — откат и явная оценка потери данных.
 - `integrity` — FK/уникальность/каскады и риски.
 - `performance` — индексы, планы, N+1.
 - `commands` — прогоны upgrade/downgrade/тестов.
