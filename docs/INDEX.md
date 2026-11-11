@@ -18,7 +18,7 @@ Read only what is needed for the current task.
 | `11-docker-and-ports.md` | Docker ports and environments | Running locally |
 | `ENVIRONMENTS.md` | Login/passwords for stage/dev/test | Setting up or logging into environments |
 | `12-bootstrap-plan.md` | Milestones and first tasks | Planning implementation |
-| `13-model-routing.md` | Light vs Pro model usage | Choosing model |
+| `13-model-routing.md` | Routine vs Pro models, escalation, agent roles (inherit + leader-applied routing) | Choosing a model or delegating to a role |
 | `14-dev-infra-vision.md` | Dev infrastructure vision: AI agent teams, KB, branch tracks | Working on dev-infra or AI tooling |
 | `decisions.md` | Append-only decisions | Recording assumptions |
 
