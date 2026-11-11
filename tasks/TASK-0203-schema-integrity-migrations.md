@@ -79,6 +79,40 @@
 
 ## DoD
 
-- [ ] AC1–AC5 с evidence.
-- [ ] Design approved до миграции.
+- [x] AC1–AC5 с evidence (кроме финального CI-прогона — MR pipeline).
+- [x] Design approved до миграции.
 - [ ] PROJECT_STATUS/CHANGELOG.
+
+## Evidence
+
+- **Red** — `check_schema_integrity.py` на dev до миграции: **28 проблем**
+  (26 `duplicate_fk` + 2 `missing_fk`), rc=1.
+- **AC1 (пустая БД)** — `upcp_migtest`: `alembic upgrade head` → 0024 →
+  checker `schema integrity: OK (0 warning(s))`, rc=0.
+- **AC2 (downgrade)** — там же: `downgrade 0021 → upgrade head` OK;
+  `downgrade 0018 → upgrade head` OK; финальный checker OK. В логах
+  прошли downgrade 0024→0019 и повторный upgrade.
+- **AC3 (FK)** — dev после 0024: 28 канонических `fk_*`
+  (26 нормализованных + notification + inbox), `agent_inbox_event.task_id`
+  FK `convalidated = true`, `ix_agent_inbox_event_task_id` создан.
+- **AC4 (CI)** — `backend:migrations` получил checker + обе downgrade-
+  цепочки; CI Lint: `valid: true`, errors [].
+- **AC5 (данные)** — dev: notifications было 39 → стало 39, orphans 39,
+  FK `fk_notification_user_id_user_account` `convalidated = false`
+  (`NOT VALID`), миграция напечатала причину; stage (0 орфанов) не
+  трогали — валидируется при следующем deploy:stage.
+- **Дубли** — до 26 пар, после 0 (проверка checker и `pg_constraint`).
+- **Версия** — dev `alembic_version = 0024`.
+
+## Multi-factor analysis (2026-11-11)
+
+| Аспект | Результат |
+|--------|-----------|
+| Требования | AC1–AC5 покрыты; D1–D8 соблюдены |
+| Архитектура | одна новая ревизия + фиксы downgrade; история upgrade не переписана |
+| Производительность | 26 таблиц: drop/add FK под коротким ACCESS EXCLUSIVE; на dev секунды |
+| Безопасность | данные не удаляются; Notification FK NOT VALID не блокирует новые плохие строки |
+| Надёжность/наблюдаемость | миграция логирует решение по орфанам; checker — единый CI-сигнал |
+| Тесты | CI: upgrade + обе цепочки downgrade + integrity; локально пустая БД и dev |
+| Документация | DESIGN-0203, TASK-0203/0206; PROJECT_STATUS/CHANGELOG — evidence-MR |
+| Долг | 39 orphan-уведомлений и VALIDATE — TASK-0206 |

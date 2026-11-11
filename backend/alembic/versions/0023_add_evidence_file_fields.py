@@ -33,6 +33,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_column("evidence", "file_size")
-    op.drop_column("evidence", "file_name")
-    op.drop_column("evidence", "file_path")
+    # These columns belong to 0021: rollback only undoes the widening so that
+    # 0021.downgrade can drop them itself. Dropping them here destroyed file
+    # metadata and made 0021.downgrade fail.
+    op.alter_column("evidence", "file_path", type_=sa.String(512), existing_type=sa.String(1024))

@@ -210,6 +210,13 @@ backend:migrations:
     # deployed container (incident 2026-10-17: 0019/0023).
     - alembic upgrade head
     - alembic current
+    # TASK-0203: no duplicate FKs, no missing FKs, and the chain is reversible.
+    - python scripts/check_schema_integrity.py
+    - alembic downgrade 0021
+    - alembic upgrade head
+    - alembic downgrade 0018
+    - alembic upgrade head
+    - python scripts/check_schema_integrity.py
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH =~ /^track\//

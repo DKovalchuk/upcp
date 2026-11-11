@@ -213,6 +213,11 @@ Not applicable — schema migration and CI checks.
    do not return), redeploy previous image. Data unaffected.
 5. TASK-0206 cleans dev orphans and validates the FK.
 
+As built 2026-11-11: dev upgraded manually (head 0024, duplicates 0, 39
+notifications preserved, notification FK `NOT VALID`, inbox FK validated);
+the empty-DB chains passed locally; stage will apply 0024 on the next
+`deploy:stage` and validate the notification FK (0 orphans).
+
 ## 7. Task decomposition
 
 | Task | Scope | Depends on |
