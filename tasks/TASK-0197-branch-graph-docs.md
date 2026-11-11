@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0032-branch-graph.md`
 **Design:** `design/DESIGN-0032-branch-graph.md`
-**Status:** design
+**Status:** ready
 **Level:** standard
 **Depends on:** TASK-0196
 **Created:** 2026-11-11
@@ -66,7 +66,7 @@ Red evidence: n/a — docs-only, P12 exception; проверка V4/V5.
 - Design: `design/DESIGN-0032-branch-graph.md` §2, §3
 - Red evidence: n/a — docs-only (V4/V5)
 - Open questions: 0
-- Approved: — (наследуется от DESIGN-0032)
+- Approved: Dmitry 2026-11-11 — "Хорошо, утверждаю!" (DESIGN-0032, наследуется)
 
 ## DoD
 

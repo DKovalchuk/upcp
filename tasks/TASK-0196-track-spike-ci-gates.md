@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0032-branch-graph.md`
 **Design:** `design/DESIGN-0032-branch-graph.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature
 **Created:** 2026-11-11
 
@@ -73,7 +73,7 @@ YAML — red до правки.
 - Design: `design/DESIGN-0032-branch-graph.md`
 - Red evidence: n/a до approval; после — self-test + YAML-контракт-тест
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-11 — "Хорошо, утверждаю!" (DESIGN-0032)
 
 ## DoD
 
