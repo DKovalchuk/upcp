@@ -152,6 +152,10 @@ None.
 - Observability: job names `sync:check`, `sync:check:track`,
   `promote:slice` are the single monitoring point; logs carry age/behind
   numbers; artifact `track-sync.txt` for post-mortems.
+- Runner note (as built 2026-11-11): sync/promote jobs register
+  `$CI_PROJECT_DIR` in git `safe.directory` — the job container UID differs
+  from the checkout owner, and Git otherwise fails with exit 128 before any
+  measurement.
 
 ## 3. Decisions
 

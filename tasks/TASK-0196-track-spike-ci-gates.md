@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0032-branch-graph.md`
 **Design:** `design/DESIGN-0032-branch-graph.md`
-**Status:** in_progress
+**Status:** DONE 2026-11-11
 **Level:** feature
 **Created:** 2026-11-11
 
@@ -24,7 +24,7 @@
 | Файл | Изменение |
 |------|-----------|
 | `.gitlab-ci.yml` | `workflow:rules` + `promote` stage; `sync:check`, `sync:check:track`, `promote:slice`; правила на lint/test jobs |
-| `scripts/ci/track-sync.sh` | алгоритм свежести (merge-base age + behind), `--self-test` на синтетических репозиториях |
+| `scripts/ci/track-sync.sh` | алгоритм свежести (дрейф от старейшего несинхронизированного коммита + behind), `--self-test` на синтетических репозиториях |
 | `backend/tests/test_ci_track_config.py` (или `tests/infrastructure/`) | контракт-проверка YAML: stage/job names, `when: manual`, `interruptible: false`, `needs` без frontend, отсутствие новых `schedule` |
 
 ## Acceptance Criteria
@@ -34,8 +34,8 @@
 - **AC2.** Push в `track/*` запускает lint+typecheck+test; `promote:slice`
   требует ручного запуска (SPEC AC2).
 - **AC3.** Рассинхронизированный track: `sync:check` красный, `promote`
-  заблокирован; `BEHIND=0` при merge-base старше 48 ч — тоже красный
-  (SPEC AC3, негатив + граница).
+  заблокирован; дрейф > 48 ч (граница 48/48.1) — красный, дрейф в пределах
+  grace — `pending`, но проходимый (SPEC AC3, негатив + граница).
 - **AC4.** `spike/*` получает lint+typecheck и не получает promote/sync
   (DESIGN D1).
 - **AC5.** Mainstream: develop-пайплайн после merge не содержит новых джобов
@@ -77,8 +77,55 @@ YAML — red до правки.
 
 ## DoD
 
-- [ ] AC1–AC6 с evidence.
-- [ ] Design approved до production-изменений CI.
-- [ ] Develop-пайплайн после merge зелёный, новых джобов нет.
-- [ ] `PROJECT_STATUS.md`, CHANGELOG, `docs/10-git-conventions.md` (TASK-0197).
-- [ ] Multi-factor analysis.
+- [x] AC1–AC6 с evidence.
+- [x] Design approved до production-изменений CI.
+- [x] Develop-пайплайн после merge зелёный, новых джобов нет.
+- [x] `PROJECT_STATUS.md`, CHANGELOG, `docs/10-git-conventions.md` (TASK-0197).
+- [x] Multi-factor analysis.
+
+## Evidence
+
+- **AC1** — GitLab CI Lint API: `valid: true`, `errors: []`,
+  `warnings: []` (до и после фикса `safe.directory`).
+- **AC2** — pilot `track/pilot-ci`: push #605 success (`backend:lint`,
+  `backend:typecheck`, `backend:test`, `backend:migrations`,
+  `sync:check:track` → `sync: ok age=0h behind=0`); slice MR **!130**
+  pipeline #606: `sync:check` success, `promote:slice` **manual**; после
+  ручного запуска (job 4879) — `promotion gate passed — the owner may merge
+  this slice MR`, pipeline success. MR закрыт без мержа (пилот).
+- **AC3 (негатив + граница)** — `track/pilot-stale` (develop от
+  2026-11-08 + новый CI): push #607 `sync:check:track` failed
+  `sync: required age=75h behind=23` (pipeline success — `allow_failure`);
+  MR **!131** pipeline #608: `sync:check` failed с тем же сообщением,
+  `promote:slice` skipped, pipeline failed. MR закрыт без мержа.
+  Локальный self-test: fresh/grace/stale — **3/3**.
+- **AC4** — `spike/pilot-demo` push #600: только `backend:lint` и
+  `backend:typecheck` (нет test/migrations/sync/promote).
+- **AC5** — develop после мержей: pipeline **#596 success**,
+  `quality:gate` success, в составе нет `sync:*`/`promote:*` джобов.
+- **AC6** — контракт-тест `test_no_new_scheduled_jobs` (единственный
+  scheduled джоб — `quality:gate`); в diff только `needs`/`when: manual`/
+  workflow rules, без Premium-ключей.
+- **Тесты** — `backend/tests/test_ci_track_config.py`: red **8 failed** →
+  green **9 passed**; `scripts/ci/track-sync.sh --self-test` 3/3.
+- **Найденный в пилоте дефект** — контейнер-раннер работает под другим
+  UID: `git fetch` падал с `detected dubious ownership` (exit 128) до
+  проверки. Фикс — `git config --global --add safe.directory
+  "$CI_PROJECT_DIR"` в трёх джобах + регрессионный тест (red 1 failed →
+  green); MR **!132 merged**.
+- **MRs** — !128 (основная реализация), !132 (safe.directory) merged.
+- **Пилотные ветки** — `track/pilot-ci`, `track/pilot-stale`,
+  `spike/pilot-demo` удалены после снятия evidence.
+
+## Multi-factor analysis (2026-11-11)
+
+| Аспект | Результат |
+|--------|-----------|
+| Требования | AC1–AC6 покрыты живыми пайплайнами и негативом; SPEC-0032 R4–R10 выполнены |
+| Архитектура | CI-only; логика в одном `track-sync.sh`; stage `promote` не влияет на develop/main |
+| Производительность | sync-джобы — лёгкий python-slim без БД; тяжёлый gate остаётся develop-only |
+| Безопасность | нет токенов и auto-merge; promote — человеческое действие; секретов нет |
+| Надёжность/наблюдаемость | `sync:check`/`sync:check:track`/`promote:slice` + артефакт `track-sync.txt`; сообщения содержат age/behind |
+| Тесты | контракт YAML + self-test на синтетических репозиториях; живой негатив age=75h |
+| Документация | `docs/ops/branch-tracks.md`, docs/10, INDEX, CHANGELOG, PROJECT_STATUS |
+| Долг | `.gitlab-ci.yml` 915 строк (триггер 900): вынести `include:` до следующего CI-роста; дедлайн — следующая задача, добавляющая > 50 строк CI |
