@@ -1,0 +1,173 @@
+"""Agent role catalog contract — TASK-0198 (SPEC-0033, DESIGN-0033).
+
+Roles are executable configuration: a broken frontmatter, a write tool in a
+read-only role, or a role file silently ignored by git would only surface at
+delegation time. These checks pin the catalog.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import yaml
+
+_ROOT = Path(__file__).resolve().parents[2]
+_AGENTS = _ROOT / ".qwen" / "agents"
+
+_READ_ONLY_ROLES = {
+    "planner",
+    "aspect-reviewer",
+    "cybersecurity-engineer",
+    "doc-researcher",
+}
+_WRITE_ROLES = {
+    "backend-developer",
+    "frontend-developer",
+    "database-architect",
+    "qa-engineer",
+    "documenter",
+}
+_READ_TOOLS = {
+    "read_file",
+    "grep_search",
+    "glob",
+    "list_directory",
+    "web_fetch",
+    "todo_write",
+}
+_WRITE_TOOLS = {"edit", "write_file", "run_shell_command", "lsp"}
+_FORBIDDEN_TOOLS = {"agent", "send_message", "cron_create", "cron_list", "cron_delete"}
+_ALLOWED_TOOLS = _READ_TOOLS | _WRITE_TOOLS
+_COMMON_CONTRACT_FIELDS = ("scope", "files", "evidence", "risks")
+
+
+def _split(path: Path) -> tuple[dict, str]:
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"{path.name}: missing frontmatter"
+    _, raw, body = text.split("---", 2)
+    data = yaml.safe_load(raw)
+    assert isinstance(data, dict), f"{path.name}: frontmatter is not a mapping"
+    return data, body
+
+
+def _roles() -> dict[str, Path]:
+    return {name: _AGENTS / f"{name}.md" for name in _READ_ONLY_ROLES | _WRITE_ROLES}
+
+
+def test_all_nine_roles_exist() -> None:
+    missing = [path.name for path in _roles().values() if not path.is_file()]
+    assert not missing, f"missing role files: {missing}"
+
+
+def test_frontmatter_contract() -> None:
+    problems: list[str] = []
+    for name, path in _roles().items():
+        if not path.is_file():
+            problems.append(f"{name}: file missing")
+            continue
+        data, _ = _split(path)
+        if data.get("name") != name:
+            problems.append(f"{name}: name={data.get('name')!r} != file name")
+        description = str(data.get("description", "")).strip()
+        if len(description) < 40:
+            problems.append(f"{name}: description too short ({len(description)})")
+        tools = data.get("tools")
+        if not isinstance(tools, list) or not tools:
+            problems.append(f"{name}: tools must be a non-empty list")
+        else:
+            unknown = set(tools) - _ALLOWED_TOOLS
+            forbidden = set(tools) & _FORBIDDEN_TOOLS
+            pascal = {tool for tool in tools if tool[:1].isupper()}
+            if unknown:
+                problems.append(f"{name}: unknown tools {sorted(unknown)}")
+            if forbidden:
+                problems.append(f"{name}: orchestration tools {sorted(forbidden)}")
+            if pascal:
+                problems.append(f"{name}: PascalCase tools {sorted(pascal)}")
+        if "model" in data:
+            problems.append(f"{name}: model must stay unset (inherit, D1)")
+    assert not problems, problems
+
+
+def test_role_files_are_not_git_ignored() -> None:
+    """`.qwen/` is ignored wholesale; role files need an explicit exception."""
+    for path in _roles().values():
+        if not path.is_file():
+            continue
+        relative = path.relative_to(_ROOT).as_posix()
+        result = subprocess.run(
+            ["git", "check-ignore", "-q", relative],
+            cwd=_ROOT,
+            check=False,
+        )
+        assert result.returncode != 0, f"{relative} is ignored by git"
+
+
+def test_settings_are_still_ignored() -> None:
+    """Role files must be committable without committing local secrets."""
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", ".qwen/settings.json"],
+        cwd=_ROOT,
+        check=False,
+    )
+    assert result.returncode == 0, ".qwen/settings.json must stay git-ignored"
+
+
+def test_read_only_roles_are_locked_twice() -> None:
+    for name in _READ_ONLY_ROLES:
+        path = _AGENTS / f"{name}.md"
+        if not path.is_file():
+            continue
+        data, _ = _split(path)
+        tools = set(data.get("tools", []))
+        assert not tools & _WRITE_TOOLS, f"{name}: write tools {sorted(tools & _WRITE_TOOLS)}"
+        assert data.get("approvalMode") == "plan", f"{name}: approvalMode must be plan"
+
+
+def test_write_roles_can_edit_and_write() -> None:
+    for name in _WRITE_ROLES:
+        path = _AGENTS / f"{name}.md"
+        if not path.is_file():
+            continue
+        data, _ = _split(path)
+        tools = set(data.get("tools", []))
+        assert {"edit", "write_file"} <= tools, f"{name}: needs edit + write_file"
+
+
+def test_output_contract_sections() -> None:
+    problems: list[str] = []
+    for name, path in _roles().items():
+        if not path.is_file():
+            continue
+        _, body = _split(path)
+        for section in ("## Миссия", "## Границы", "## Процесс"):
+            if section not in body:
+                problems.append(f"{name}: missing {section}")
+        contract = "## Контракт выхода" in body or "## Формат ответа" in body
+        if not contract:
+            problems.append(f"{name}: missing output contract section")
+        if name != "aspect-reviewer":
+            missing = [field for field in _COMMON_CONTRACT_FIELDS if field not in body]
+            if missing:
+                problems.append(f"{name}: contract fields missing {missing}")
+    assert not problems, problems
+
+
+def test_aspect_reviewer_fanout_compatibility() -> None:
+    path = _AGENTS / "aspect-reviewer.md"
+    if not path.is_file():
+        return
+    data, body = _split(path)
+    assert data["name"] == "aspect-reviewer"
+    assert data.get("approvalMode") == "plan"
+    for marker in ("Аспект", "Серьёзность", "Файл:строка", "чисто"):
+        assert marker in body, f"fan-out contract marker missing: {marker}"
+
+
+def test_roles_stay_small() -> None:
+    for name, path in _roles().items():
+        if not path.is_file():
+            continue
+        lines = len(path.read_text(encoding="utf-8").splitlines())
+        assert lines <= 120, f"{name}: {lines} lines > 120"
