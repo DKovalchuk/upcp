@@ -5,7 +5,7 @@
 **Owner:** Dmitry
 **Source:** видение `docs/14-dev-infra-vision.md` (approved 2026-11-10), сценарии S1/S2
 **Vision:** docs/14-dev-infra-vision.md
-**Design:** design/DESIGN-0032-branch-graph.md (TBD — после утверждения этой спеки)
+**Design:** design/DESIGN-0032-branch-graph.md (review)
 **Tasks:** TASK-0196 (CI: workflow:rules + стадия promote + sync-check), TASK-0197 (правила и документация ветвления)
 
 ## 1. Problem
