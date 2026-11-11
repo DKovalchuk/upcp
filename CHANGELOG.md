@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Process — Batch merges (SPEC-0031, TASK-0193/0194)
+- Merge to `develop` in logical batches of 2–5 approved MRs from one spec/feature area (≤ 48h) via `batch/<area>-<slug>` and one batch MR — one heavy develop pipeline and one `deploy:dev` per batch
+- Member MRs retarget to the batch, merge in dependency order; batch is frozen before the integrated MR-tier pipeline; heavy `quality:gate` stays develop-only (no CI changes)
+- Failure handling: bisect by member, single revert of the batch merge commit or fix-forward; journal in `docs/ops/merge-batches.md`
+- Exclusions: hotfixes, security incidents, rollbacks, unrelated changes; single MRs go directly
+- `BATCH-template.md` for batch MR descriptions; TASK-0195 retrospective after 2 batches / 2 weeks
+
 ### Process — Design Gate (SPEC-0030, TASK-0190/0191)
 - Mandatory Design Gate for standard/feature work: design → review → explicit Dmitry approval → production code; red tests may be written before approval
 - Three levels (micro/standard/feature); feature designs live in `design/DESIGN-XXXX-*.md`, standard tasks use `## Design`, micro uses `## Micro-design`

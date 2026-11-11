@@ -1,4 +1,4 @@
-# TASK-0192 — Синхронизировать bootstrap-генератор с Design Gate
+# TASK-0192 — Синхронизировать bootstrap-генератор с Design Gate и Batch merges
 
 **Spec:** `specs/SPEC-0030-design-gate.md` (AC9)
 **Design:** `design/DESIGN-0030-design-gate.md` §5
@@ -11,7 +11,7 @@
 
 Устранить расхождение между живыми правилами и встроенными копиями в
 `bootstrap_upcp.py`: новые проекты должны получать Design Gate, P1–P17,
-шаблоны и preflight.
+batch-правила, шаблоны (SPEC/DESIGN/TASK/BATCH) и preflight.
 
 ## Non-goals
 
@@ -22,9 +22,10 @@
 
 Варианты (выбрать при старте задачи, зафиксировать в `## Design`):
 
-1. **Точечная синхронизация** — обновить `FILES["AGENTS.md"]` §4.1,
-   `FILES["docs/04-spec-flow.md"]`, `FILES["prompts/01..."]`, добавить
-   `FILES["docs/templates/*"]` и `FILES["design/README.md"]`.
+1. **Точечная синхронизация** — обновить `FILES["AGENTS.md"]` §4.1/§4.2,
+   `FILES["docs/04-spec-flow.md"]`, `FILES["docs/10-git-conventions.md"]`,
+   `FILES["prompts/01..."]`, добавить `FILES["docs/templates/*"]`,
+   `FILES["docs/ops/merge-batches.md"]` и `FILES["design/README.md"]`.
 2. **Retire bootstrap** — если генератор больше не используется, пометить
    deprecated и удалить в отдельной задаче.
 
@@ -35,7 +36,8 @@
 
 - **AC1.** Выбранный вариант зафиксирован в задаче с rationale.
 - **AC2.** Для варианта 1: `bootstrap_upcp.FILES` содержит актуальные
-  §4.1/P1–P17/preflight/шаблоны; smoke-тест генерации проходит.
+  §4.1/§4.2, P1–P17, batch-процесс, preflight и шаблоны; smoke-тест
+  генерации проходит.
 - **AC3.** Для варианта 2: deprecation-заметка в README и follow-up на
   удаление; расхождение больше не вводит в заблуждение.
 - **AC4.** `docs/INDEX.md` и `PROJECT_STATUS.md` отражают решение.
@@ -44,7 +46,7 @@
 
 - `python -c "import bootstrap_upcp; print(sorted(k for k in bootstrap_upcp.FILES if 'templates' in k))"`
 - smoke: сгенерировать scaffold во временный каталог и проверить наличие
-  Design Gate (`rg`).
+  Design Gate и Batch merges (`grep`).
 - `pytest backend/tests/test_bootstrap_scaffold.py`
 
 ## Refactor check

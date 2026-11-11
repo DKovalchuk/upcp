@@ -28,6 +28,7 @@ Read only what is needed for the current task.
 | `templates/SPEC-template.md` | Feature spec | Creating a spec |
 | `templates/DESIGN-template.md` | Feature design: current state, target, decisions, tests | Designing a feature |
 | `templates/TASK-template.md` | Task with design/micro-design and design gate | Creating a task |
+| `templates/BATCH-template.md` | Batch MR description: members, order, risks, rollback | Opening a batch MR |
 | `design/DESIGN-XXXX-*.md` | Feature design docs (current: `DESIGN-0030-design-gate.md`) | Reviewing or implementing a feature |
 
 ## UPCP v2 Planning (2026-07-27)
@@ -106,6 +107,7 @@ Read only what is needed for the current task.
 | `ops/docker-compose.md` | Docker configuration |
 | `ops/environments.md` | Environment model: dev/test/stage/prod, ports, who deploys what |
 | `ops/ci-quality-gates.md` | CI quality gate: tiers, failure policy, reports, local runs |
+| `ops/merge-batches.md` | Batch merge process, limits, failure handling, journal |
 | `ops/ci-retention.md` | Registry/image retention rules + cleanup jobs |
 | `ops/observability-stack.md` | Observability setup |
 | `ops/grafana-dashboards.md` | Dashboard specifications |

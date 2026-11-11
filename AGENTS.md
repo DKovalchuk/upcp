@@ -178,6 +178,38 @@ and approval is recorded. Otherwise stop.
 Templates: `docs/templates/SPEC-template.md`,
 `docs/templates/DESIGN-template.md`, `docs/templates/TASK-template.md`.
 
+### 4.2 Batch merges
+
+Merge to `develop` in logical batches of 2–5 approved MRs from one
+spec/feature area (or a dependent task chain), not one MR at a time: one
+heavy develop pipeline per batch instead of per MR.
+
+Flow:
+
+```text
+develop → batch/<area>-<slug> → draft batch MR → develop
+→ member MRs retargeted, merged in dependency order → freeze
+→ green MR-tier pipeline → merge batch MR → develop
+(one quality:gate + build + deploy:dev) → verify + journal
+```
+
+Rules:
+
+- each member MR is independently approved (section 4.1) and green before
+  it enters the batch;
+- one-sentence rationale why the MRs belong together; batch lifetime ≤ 48h;
+- the batch MR lists members, merge order, risks and rollback
+  (`docs/templates/BATCH-template.md`);
+- substantive fixes go to the member branch, not the batch branch;
+- merge only when the integrated MR pipeline is green; never merge a batch
+  with an open member or an unresolved conflict;
+- if the develop gate fails, bisect by member, revert the batch merge
+  commit or fix forward; record it in `docs/ops/merge-batches.md`;
+- do not batch hotfixes, security incidents, rollbacks, or unrelated
+  changes; a single ready MR can go directly — batching is an optimization.
+
+Details: `docs/ops/merge-batches.md`, `docs/10-git-conventions.md`.
+
 ## 5. DDD Rules
 
 UPCP is a modular monolith organized by bounded contexts.
