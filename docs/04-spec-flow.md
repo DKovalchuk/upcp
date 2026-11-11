@@ -44,7 +44,9 @@ If in doubt, choose the higher level.
 ## Artifacts
 
 ```text
-specs/SPEC-XXXX-short-name.md       # problem, goals, non-goals, requirements, AC
+specs/SPEC-XXXX-short-name.md       # problem, goals, non-goals, methods, design,
+                                    # requirements, AC, testing/verification,
+                                    # practices, token economy, risks, DoD
 design/DESIGN-XXXX-short-name.md    # feature: current state, target, decisions, tests
 tasks/TASK-XXXX-short-name.md       # task: design delta, AC, evidence
 docs/templates/                     # SPEC / DESIGN / TASK templates
