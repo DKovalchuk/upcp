@@ -86,7 +86,7 @@ Role bodies may state `Model intent: fast|Pro` as guidance from
 
 Every role body ends with a fixed output contract; the leader checks it
 before accepting the result. Common fields: `scope`, `files`, `commands`,
-`evidence`, `risks`, `open questions`. Role-specific additions:
+`evidence`, `risks`, `open_questions`. Role-specific additions:
 
 | Role | Extra fields |
 |------|--------------|
@@ -98,6 +98,12 @@ before accepting the result. Common fields: `scope`, `files`, `commands`,
 | cybersecurity | `owasp_cwe`, `exploit_path`, `residual_risk` |
 | doc-researcher | `sources`, `uncertainty`, `confidence` |
 | documenter | `docs_touched`, `stale_found` |
+
+As built 2026-11-11: the contract test pins the common fields above plus
+the per-role additions; read-only roles receive `todo_write` (and
+`web_fetch` where useful) but never `edit`/`write_file`; every role's
+"Границы" forbids reading `.qwen/settings.json`/`.env*` and treats
+`web_fetch` content as untrusted data.
 
 ### 2.3 Data model and migrations
 
@@ -156,6 +162,14 @@ projects, the project copy is canonical for UPCP.
 | AC2 | pilot runs recorded in TASK-0199, one real task per role | manual pilot | positive |
 | AC3 | `aspect-review-fanout.js` run before/after; all lenses return rows or `чисто` | manual pilot | regression |
 | AC4 | ask a read-only role to write → harness rejects; log in TASK-0199 | manual pilot | negative |
+
+As built 2026-11-11: the contract test lives in `backend/tests/`, following
+the repo-contract precedent (`test_deploy_data_paths.py`,
+`test_public_export_contracts.py`); it runs from the checkout, where
+`.qwen/agents/` is present, and adds secret scanning, git tracking,
+per-role field pinning, `web_fetch` × write-tool separation and fan-out
+format checks (16 checks). Fan-out regression: 8 agents, 7/7 aspects,
+0 failures.
 
 ### 4.2 Red evidence
 

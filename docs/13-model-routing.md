@@ -63,3 +63,44 @@ LLM redaction
 API contract changes
 quality gate logic
 ```
+
+## Roles and model routing
+
+Nine project roles live in `.qwen/agents/` (`SPEC-0033`). Their frontmatter
+carries `name`, `description`, `tools` and — for the four read-only roles —
+`approvalMode: plan` (the second lock on top of the tool allowlist). **No
+`model` key**: a role inherits the session model. The **leader** (main
+session) applies this document's routing when delegating; role bodies
+restate the guidance as `Model intent: fast|Pro` (e.g.
+`.qwen/agents/documenter.md:55`).
+
+| Role | Intent |
+|---|---|
+| planner | Pro for feature design, fast for routine decomposition |
+| backend-developer | fast; Pro for auth, DB schema, public contract |
+| frontend-developer | fast; Pro for complex UX or public contract |
+| database-architect | Pro for schema and migrations |
+| qa-engineer | fast; Pro for security negatives and contract tests |
+| aspect-reviewer | Pro for critical modules (auth, schema, quality gate) |
+| cybersecurity-engineer | Pro |
+| doc-researcher | fast; Pro for security and incompatible versions |
+| documenter | fast |
+
+Rules:
+
+- Pro is mandatory for architecture/design, DB schema and migrations,
+  security review, reviews of critical modules (list above) and public API
+  contract changes.
+- Fast is the default for routine work: docs, tests, small implementation,
+  CRUD, report templates.
+- A role never selects its own model; if the work turns critical mid-task,
+  the leader escalates per "Escalation rules" above.
+- Why not `model: fast` in role files (`DESIGN-0033` D1): the project
+  `fastModel` alias is unverified, so an unresolved `fast` silently falls
+  back to inherit and hides a routing mistake. Per-role models are
+  revisited once `fastModel` is pinned.
+- New role lifecycle: card → file → pilot → adjust → accept
+  (`SPEC-0033` §9).
+
+See `specs/SPEC-0033-agent-role-catalog.md` §4.4/§9 and
+`design/DESIGN-0033-agent-role-catalog.md` (D1).

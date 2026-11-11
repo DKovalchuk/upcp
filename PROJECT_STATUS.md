@@ -50,10 +50,16 @@ plan`), у разработчиков нет `agent`/`cron_*`/`send_message`; `m
 задан — наследование, маршрутизация у лидера (D1). У каждой роли —
 контракт выхода; `aspect-reviewer` сохранил fan-out-таблицу. Каталог
 версионируется (`.qwen/*` + `!.qwen/agents/`), `settings.json` остаётся
-ignored. DESIGN-0033 approved 2026-11-11; TASK-0198 — контракт-тест **10
+ignored. DESIGN-0033 approved 2026-11-11; TASK-0198 — контракт-тест **16
 passed** (red 2), роли 52–63 строки, live-делегирование в `planner`
-вернуло контракт. Delivery: !135. Дальше: TASK-0199 (пилоты девяти ролей,
-негатив allowlist, fan-out), затем DESIGN-0034 + TASK-0200/0201.
+вернуло контракт. Delivery: !135. Пилоты **TASK-0199 DONE**: 9/9 ролей
+(10 записей) — documenter добавил секцию «Roles and model routing» в
+`docs/13-model-routing.md`; backend — guard версии, qa — secret-scan,
+database — аудит миграций (**TASK-0203**: 26 дублей FK, сломан
+downgrade), frontend — a11y Delivery (**TASK-0204**). Fan-out:
+**8 агентов, 7/7 аспектов, 0 failed**; major закрыты, minor/nit —
+**TASK-0205**. Негатив allowlist подтверждён. Дальше: DESIGN-0034 +
+TASK-0200/0201; backlog — TASK-0192/0195/0202..0205.
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
