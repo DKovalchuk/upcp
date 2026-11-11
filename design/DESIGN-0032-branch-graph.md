@@ -2,9 +2,9 @@
 
 **Spec:** `specs/SPEC-0032-branch-graph.md`
 **Level:** feature
-**Status:** review
+**Status:** approved
 **Owner:** Dmitry
-**Approved:** —
+**Approved:** Dmitry 2026-11-11 — "Хорошо, утверждаю!"
 
 > Contracts and decisions only. Code snippets are limited to contracts and
 > ≤ 10 lines.
@@ -103,17 +103,22 @@ sync:check:track:  # stage lint, GIT_DEPTH: "0", rules: push track/*, allow_fail
 
 Contract:
 
-- input: `HEAD`, `origin/develop` (fetched fresh; job sets `GIT_DEPTH: "0"`);
-- `MERGE_BASE=$(git merge-base HEAD origin/develop)` — the develop tip at the
-  last sync;
-- `AGE_HOURS=(now - commit time of MERGE_BASE) / 3600`;
-- `BEHIND=$(git rev-list --count HEAD..origin/develop)`;
-- up to date ⇔ `BEHIND == 0`; fresh ⇔ `AGE_HOURS <= 48`;
-- exit 0 prints `sync: ok age=<h>h behind=0`; exit 1 prints
+- input: subject ref (`origin/$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` in MR
+  pipelines — the MR HEAD is a synthetic merge commit and is always
+  up-to-date; `HEAD` on track pushes), and a fresh `origin/develop`
+  (job sets `GIT_DEPTH: "0"`);
+- `BEHIND=$(git rev-list --count <ref>..origin/develop)`; `BEHIND == 0` →
+  fresh, nothing to sync;
+- `DRIFT_HOURS = now - oldest commit time in <ref>..origin/develop` — when
+  the unsynchronised window started; `<= 48` → grace pass with a pending
+  warning, `> 48` → gate fails;
+- exit 0 prints `sync: ok age=0h behind=0` or
+  `sync: pending age=<h>h behind=<n>`; exit 1 prints
   `sync: required age=<h>h behind=<n> — merge origin/develop into <branch>`;
 - writes `track-sync.txt` artifact (30 days), no secrets.
 
-`promote:slice` performs **no merge**: it asserts `BEHIND == 0` and exits 0.
+`promote:slice` performs **no merge**: it re-runs the gate (fresh or within
+the grace window) and exits 0.
 The merge stays the owner's UI action (D3).
 
 ### 2.3 Data model and migrations
@@ -130,8 +135,9 @@ None.
   blocking `sync:check`; `promote:slice` is `blocked` until played. Green
   sync + tests → owner plays `promote` → owner merges. Red sync or tests →
   promote cannot be played (needs failed).
-- **Stale boundary**: `AGE_HOURS = 48` passes, `48.1` fails; `BEHIND = 0`
-  with old merge-base fails (age rule), `BEHIND > 0` fails immediately.
+- **Stale boundary**: `DRIFT_HOURS = 48` passes (grace), `48.1` fails; a
+  behind branch with a recent develop commit passes with a `pending`
+  warning; `BEHIND == 0` always passes (nothing to sync).
 - **Owner re-push after playing promote**: `interruptible: false` keeps the
   gate from being silently cancelled.
 - **Spike push**: `spike/*` runs lint+typecheck only, no sync, no promote.
@@ -155,7 +161,7 @@ None.
 | D2 | New stage `promote` between `quality` and `build` | Semantics first; ordering does not disturb develop/main pipelines (no promote jobs there) |
 | D3 | `promote:slice` is gate-only (manual, non-interruptible); merge is the owner's UI action | No write token on the runner; CE has no merge trains; keeps audit in GitLab |
 | D4 | `needs` = `sync:check` + backend jobs only, never frontend jobs | Frontend jobs are `changes:`-filtered and may not exist in a backend-only MR |
-| D5 | Freshness = merge-base age ≤ 48 h **and** develop fully contained; sync jobs use `GIT_DEPTH: "0"` | `GIT_DEPTH: 1` cannot compute merge-base; `BEHIND == 0` alone would allow a stale-but-zero-behind branch to skip the cadence |
+| D5 | Freshness = drift age of the oldest develop commit missing on the track ≤ 48 h, measured on the source-branch tip in MR pipelines; sync jobs use `GIT_DEPTH: "0"` | Merge-base age falsely reddens a quiet develop right after a sync; `GIT_DEPTH: 1` cannot compute history; MR HEAD is a synthetic merge and would always pass |
 | D6 | Blocking on MR, advisory on track push | R8 mandates blocking before promotion; push-time nagging must not redden a track for work in progress |
 | D7 | Stale track > 1 week: no auto-abandon; sync-check message names the remedy, owner decides; weekly track review stays the process | Automation cannot judge whether an epic is alive; R10 is the minimum |
 | D8 | `origin/develop` is the only freshness source; local `develop` is ignored | The runner must measure what GitLab will merge into |
@@ -230,4 +236,4 @@ None. SPEC-0032 open question 1 (idle track behaviour) is closed by D7.
 | Date | Event | Who | Phrase |
 |------|-------|-----|--------|
 | 2026-11-11 | Review packet prepared | agent | — |
-| | APPROVED | Dmitry | |
+| 2026-11-11 | APPROVED | Dmitry | "Хорошо, утверждаю!" |

@@ -18,6 +18,7 @@ stages:
   - lint
   - test
   - quality
+  - promote
   - build
   - deploy
 
@@ -25,6 +26,9 @@ stages:
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # track/* and spike/* pushes get their own pipeline (SPEC-0032, TASK-0196)
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+    - if: $CI_COMMIT_BRANCH =~ /^spike\//
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_TAG
@@ -108,6 +112,8 @@ backend:lint:
     - ruff format --check backend
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+    - if: $CI_COMMIT_BRANCH =~ /^spike\//
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
 
@@ -120,6 +126,8 @@ backend:typecheck:
     - mypy backend/app
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+    - if: $CI_COMMIT_BRANCH =~ /^spike\//
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
 
@@ -132,6 +140,8 @@ frontend:lint:
     - npm run lint
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["frontend/**/*"]
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
       changes: ["frontend/**/*"]
     - if: $CI_COMMIT_BRANCH == "develop"
       changes: ["frontend/**/*"]
@@ -174,6 +184,7 @@ backend:test:
     expire_in: 7 days
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
 
@@ -201,6 +212,7 @@ backend:migrations:
     - alembic current
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
 
@@ -228,9 +240,81 @@ frontend:test:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: ["frontend/**/*"]
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+      changes: ["frontend/**/*"]
     - if: $CI_COMMIT_BRANCH == "develop"
       changes: ["frontend/**/*"]
     - if: $CI_COMMIT_BRANCH == "main"
+
+# ══════════════════════════════════════════════════════════════
+# CI: PROMOTE — track/* -> develop (SPEC-0032, TASK-0196)
+# ══════════════════════════════════════════════════════════════
+
+sync:check:
+  stage: lint
+  extends:
+    - .retry-on-system-failure
+  image: python:3.12-slim
+  variables:
+    GIT_DEPTH: "0"
+    TRACK_SYNC_REPORT: "$CI_PROJECT_DIR/track-sync.txt"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+  script:
+    - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
+    - bash scripts/ci/track-sync.sh
+  artifacts:
+    when: always
+    paths:
+      - track-sync.txt
+    expire_in: 30 days
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^track\//
+
+sync:check:track:
+  stage: lint
+  extends:
+    - .retry-on-system-failure
+  image: python:3.12-slim
+  variables:
+    GIT_DEPTH: "0"
+    TRACK_SYNC_REPORT: "$CI_PROJECT_DIR/track-sync.txt"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+  script:
+    - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
+    - bash scripts/ci/track-sync.sh
+  artifacts:
+    when: always
+    paths:
+      - track-sync.txt
+    expire_in: 30 days
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+
+promote:slice:
+  stage: promote
+  image: python:3.12-slim
+  needs:
+    - sync:check
+    - backend:lint
+    - backend:typecheck
+    - backend:test
+    - backend:migrations
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+  script:
+    - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
+    - bash scripts/ci/track-sync.sh
+    - echo "promotion gate passed — the owner may merge this slice MR"
+  when: manual
+  allow_failure: false
+  interruptible: false
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^track\//
 
 backend:security:
   stage: test
