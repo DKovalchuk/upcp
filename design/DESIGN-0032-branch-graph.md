@@ -94,7 +94,14 @@ promote:slice:
           $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^track\//
 ```
 
-`sync:check` / `sync:check:track` contract:
+`sync:check` / `sync:check:track` placement:
+
+```yaml
+sync:check:        # stage lint, GIT_DEPTH: "0", rules: MR source track/*, blocking
+sync:check:track:  # stage lint, GIT_DEPTH: "0", rules: push track/*, allow_failure: true
+```
+
+Contract:
 
 - input: `HEAD`, `origin/develop` (fetched fresh; job sets `GIT_DEPTH: "0"`);
 - `MERGE_BASE=$(git merge-base HEAD origin/develop)` — the develop tip at the
