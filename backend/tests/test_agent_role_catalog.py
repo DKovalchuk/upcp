@@ -42,6 +42,16 @@ _FORBIDDEN_TOOLS = {"agent", "send_message", "cron_create", "cron_list", "cron_d
 _ALLOWED_TOOLS = _READ_TOOLS | _WRITE_TOOLS
 _COMMON_CONTRACT_FIELDS = ("scope", "files", "commands", "evidence", "risks", "open_questions")
 _CONTRACT_HEADER = "## Контракт выхода"
+_ROLE_CONTRACT_FIELDS = {
+    "planner": ("current_state", "plan", "decisions", "ac_test_matrix"),
+    "backend-developer": ("tests", "ac_mapping", "observability"),
+    "frontend-developer": ("a11y", "responsive", "tests", "ac_mapping", "observability"),
+    "database-architect": ("schema", "migration", "integrity", "performance"),
+    "qa-engineer": ("coverage_matrix", "tests_added", "gaps", "flake_risks"),
+    "cybersecurity-engineer": ("threats", "findings", "remediation", "residual_risk"),
+    "doc-researcher": ("sources", "verified_facts", "conflicts", "confidence"),
+    "documenter": ("what_changed", "code_refs_verified", "stale_found", "status_updates"),
+}
 
 
 def _contract_block(body: str) -> str:
@@ -86,6 +96,8 @@ def test_frontmatter_contract() -> None:
         tools = data.get("tools")
         if not isinstance(tools, list) or not tools:
             problems.append(f"{name}: tools must be a non-empty list")
+        elif not all(isinstance(tool, str) for tool in tools):
+            problems.append(f"{name}: every tool must be a string")
         else:
             unknown = set(tools) - _ALLOWED_TOOLS
             forbidden = set(tools) & _FORBIDDEN_TOOLS
@@ -111,6 +123,10 @@ def test_role_files_are_not_git_ignored() -> None:
             ["git", "check-ignore", "-q", relative],
             cwd=_ROOT,
             check=False,
+            timeout=10,
+        )
+        assert result.returncode in (0, 1), (
+            f"{relative}: git check-ignore failed with rc={result.returncode}"
         )
         assert result.returncode == 1, (
             f"{relative}: expected 'not ignored' (rc=1), got rc={result.returncode}"
@@ -118,10 +134,11 @@ def test_role_files_are_not_git_ignored() -> None:
 
 
 def test_catalog_contains_exactly_the_nine_roles() -> None:
-    """A stray file in the catalog is either a forgotten role or a leak."""
-    present = {path.name for path in _AGENTS.iterdir() if path.is_file()}
+    """A stray file or directory in the catalog is a forgotten role or a leak."""
+    entries = {path.name for path in _AGENTS.iterdir()}
     expected = {f"{name}.md" for name in _READ_ONLY_ROLES | _WRITE_ROLES}
-    assert present == expected, f"unexpected catalog files: {present - expected}"
+    assert entries == expected, f"unexpected catalog entries: {entries - expected}"
+    assert not any(path.is_dir() for path in _AGENTS.iterdir()), "role catalog must stay flat"
 
 
 def test_settings_are_still_ignored() -> None:
@@ -176,8 +193,11 @@ def test_output_contract_sections() -> None:
             problems.append(f"{name}: missing {_CONTRACT_HEADER}")
             continue
         missing = [field for field in _COMMON_CONTRACT_FIELDS if f"`{field}`" not in contract]
+        missing += [
+            field for field in _ROLE_CONTRACT_FIELDS.get(name, ()) if f"`{field}`" not in contract
+        ]
         if missing:
-            problems.append(f"{name}: contract fields missing {missing}")
+            problems.append(f"{name}: contract fields missing {sorted(set(missing))}")
     assert not problems, problems
 
 
@@ -192,6 +212,8 @@ def test_aspect_reviewer_fanout_compatibility() -> None:
     assert header in body, "fan-out table header changed"
     assert re.search(r"\|[\s:-]*-{3,}[\s:|-]*\|", body), "fan-out table separator missing"
     assert "чисто" in body, "fan-out 'clean' sentinel missing"
+    for marker in ("готово", "blocker", "major"):
+        assert marker in body, f"fan-out verdict marker missing: {marker}"
 
 
 def test_roles_stay_small() -> None:
