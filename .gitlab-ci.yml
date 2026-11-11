@@ -260,6 +260,8 @@ sync:check:
     TRACK_SYNC_REPORT: "$CI_PROJECT_DIR/track-sync.txt"
   before_script:
     - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    # the job container runs as another UID than the checkout owner
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
     - bash scripts/ci/track-sync.sh
@@ -281,6 +283,8 @@ sync:check:track:
     TRACK_SYNC_REPORT: "$CI_PROJECT_DIR/track-sync.txt"
   before_script:
     - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    # the job container runs as another UID than the checkout owner
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
     - bash scripts/ci/track-sync.sh
@@ -306,6 +310,8 @@ promote:slice:
     GIT_DEPTH: "0"
   before_script:
     - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    # the job container runs as another UID than the checkout owner
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
     - bash scripts/ci/track-sync.sh
