@@ -25,6 +25,7 @@ tools allowlist, read-only роли без записи; целостность 
 | `.qwen/agents/planner.md` … `documenter.md` (9) | миссия → границы → процесс → контракт выхода; ≤ 120 строк |
 | `backend/tests/test_agent_role_catalog.py` | 9 файлов, frontmatter, name↔file, allowlist, контракт, read-only без write |
 | `.qwen/agents/aspect-reviewer.md` | адаптация существующей роли; имя и row-контракт сохранены (D4) |
+| `.gitignore` | `.qwen/*` + `!.qwen/agents/`: каталог ролей версионируется, `settings.json` остаётся ignored |
 
 ## Acceptance Criteria
 
