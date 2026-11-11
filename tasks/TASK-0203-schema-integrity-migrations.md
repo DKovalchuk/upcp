@@ -1,8 +1,8 @@
 # TASK-0203 — Целостность схемы: дубли FK и обратимость миграций
 
 **Spec:** — (находки аудита)
-**Design:** требуется (delta при старте)
-**Status:** design
+**Design:** `design/DESIGN-0203-schema-integrity.md` (approved)
+**Status:** in_progress
 **Level:** feature
 **Source:** pilot database-architect 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11
@@ -51,24 +51,34 @@
   `pg_constraint` по `conname`).
 - **AC2.** `downgrade 0019 → 0008` и `0023 → 0021` проходят без ошибок
   (или явно документированы как неподдерживаемые с защитой).
-- **AC3.** `0018.task_id` и `0016.user_id` имеют FK с осмысленным
-  ON DELETE.
-- **AC4.** CI-тест обратимости на пустой БД зелёный.
+- **AC3.** `agent_inbox_event.task_id` и `notification.user_id` имеют FK с
+  осмысленным ON DELETE; `user_id` приведён к `varchar(36)`.
+- **AC4.** CI-тест обратимости на пустой БД зелёный (`0023→0021→head`,
+  `0019→0018→head`, финальная проверка целостности).
+- **AC5.** Данные не потеряны: dev — 39 уведомлений сохранены, FK
+  `NOT VALID`; stage — 0 орфанов, FK валидирован.
 
 ## Open questions
 
-- Чинить 26 дублей миграцией 0024 или принять как долг?
-- `0016.user_id`/`0018.task_id` без FK — намеренно?
+- Политика для 39 orphan-уведомлений на dev (удалить/переназначить) —
+  вынесена в **TASK-0206**, миграция безопасна при любом выборе.
 
 ## Design gate
 
 - Level: feature
-- Design: delta при старте
-- Open questions: 2
-- Approved: — (ожидается)
+- Design: `design/DESIGN-0203-schema-integrity.md`
+- Open questions: 1 — orphan-политика в TASK-0206, не блокирует
+- Approved: Dmitry 2026-11-11 — "Поехали." (DESIGN-0203)
+
+## Task decomposition
+
+| Task | Scope | Depends on |
+|------|-------|------------|
+| TASK-0203 | 0024 + безопасные downgrade + checker + CI | — |
+| TASK-0206 | очистка orphan-уведомлений и `VALIDATE CONSTRAINT` | TASK-0203 |
 
 ## DoD
 
-- [ ] AC1–AC4 с evidence.
+- [ ] AC1–AC5 с evidence.
 - [ ] Design approved до миграции.
 - [ ] PROJECT_STATUS/CHANGELOG.
