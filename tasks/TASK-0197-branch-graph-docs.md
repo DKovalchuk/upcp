@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0032-branch-graph.md`
 **Design:** `design/DESIGN-0032-branch-graph.md`
-**Status:** ready
+**Status:** in_progress
 **Level:** standard
 **Depends on:** TASK-0196
 **Created:** 2026-11-11
