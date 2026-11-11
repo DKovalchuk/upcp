@@ -7,6 +7,7 @@ delegation time. These checks pin the catalog.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -39,7 +40,17 @@ _READ_TOOLS = {
 _WRITE_TOOLS = {"edit", "write_file", "run_shell_command", "lsp"}
 _FORBIDDEN_TOOLS = {"agent", "send_message", "cron_create", "cron_list", "cron_delete"}
 _ALLOWED_TOOLS = _READ_TOOLS | _WRITE_TOOLS
-_COMMON_CONTRACT_FIELDS = ("scope", "files", "evidence", "risks")
+_COMMON_CONTRACT_FIELDS = ("scope", "files", "commands", "evidence", "risks", "open_questions")
+_CONTRACT_HEADER = "## Контракт выхода"
+
+
+def _contract_block(body: str) -> str:
+    start = body.find(_CONTRACT_HEADER)
+    if start == -1:
+        return ""
+    rest = body[start + len(_CONTRACT_HEADER) :]
+    end = rest.find("\n## ")
+    return rest[:end] if end != -1 else rest
 
 
 def _split(path: Path) -> tuple[dict, str]:
@@ -101,7 +112,16 @@ def test_role_files_are_not_git_ignored() -> None:
             cwd=_ROOT,
             check=False,
         )
-        assert result.returncode != 0, f"{relative} is ignored by git"
+        assert result.returncode == 1, (
+            f"{relative}: expected 'not ignored' (rc=1), got rc={result.returncode}"
+        )
+
+
+def test_catalog_contains_exactly_the_nine_roles() -> None:
+    """A stray file in the catalog is either a forgotten role or a leak."""
+    present = {path.name for path in _AGENTS.iterdir() if path.is_file()}
+    expected = {f"{name}.md" for name in _READ_ONLY_ROLES | _WRITE_ROLES}
+    assert present == expected, f"unexpected catalog files: {present - expected}"
 
 
 def test_settings_are_still_ignored() -> None:
@@ -133,6 +153,9 @@ def test_write_roles_can_edit_and_write() -> None:
         data, _ = _split(path)
         tools = set(data.get("tools", []))
         assert {"edit", "write_file"} <= tools, f"{name}: needs edit + write_file"
+        assert data.get("approvalMode") != "plan", (
+            f"{name}: a write role in plan mode would silently lose writes"
+        )
 
 
 def test_output_contract_sections() -> None:
@@ -144,13 +167,17 @@ def test_output_contract_sections() -> None:
         for section in ("## Миссия", "## Границы", "## Процесс"):
             if section not in body:
                 problems.append(f"{name}: missing {section}")
-        contract = "## Контракт выхода" in body or "## Формат ответа" in body
+        if name == "aspect-reviewer":
+            if "## Формат ответа" not in body:
+                problems.append(f"{name}: missing fan-out response format")
+            continue
+        contract = _contract_block(body)
         if not contract:
-            problems.append(f"{name}: missing output contract section")
-        if name != "aspect-reviewer":
-            missing = [field for field in _COMMON_CONTRACT_FIELDS if field not in body]
-            if missing:
-                problems.append(f"{name}: contract fields missing {missing}")
+            problems.append(f"{name}: missing {_CONTRACT_HEADER}")
+            continue
+        missing = [field for field in _COMMON_CONTRACT_FIELDS if f"`{field}`" not in contract]
+        if missing:
+            problems.append(f"{name}: contract fields missing {missing}")
     assert not problems, problems
 
 
@@ -161,8 +188,10 @@ def test_aspect_reviewer_fanout_compatibility() -> None:
     data, body = _split(path)
     assert data["name"] == "aspect-reviewer"
     assert data.get("approvalMode") == "plan"
-    for marker in ("Аспект", "Серьёзность", "Файл:строка", "чисто"):
-        assert marker in body, f"fan-out contract marker missing: {marker}"
+    header = "| # | Аспект | Серьёзность | Файл:строка | Находка | Рекомендация |"
+    assert header in body, "fan-out table header changed"
+    assert re.search(r"\|[\s:-]*-{3,}[\s:|-]*\|", body), "fan-out table separator missing"
+    assert "чисто" in body, "fan-out 'clean' sentinel missing"
 
 
 def test_roles_stay_small() -> None:
