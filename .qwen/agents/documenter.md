@@ -8,6 +8,7 @@ tools:
   - list_directory
   - edit
   - write_file
+  - run_shell_command
   - todo_write
 ---
 
@@ -46,6 +47,7 @@ tools:
 - `code_refs_verified` — сверенные `файл:строка`/команды.
 - `stale_found` — устаревшее вне задачи (не правил).
 - `status_updates` — PROJECT_STATUS/задача/CHANGELOG.
+- `commands` — проверки ссылок/линта и результат.
 - `evidence` — ссылки, команды проверки.
 - `risks` — что могло разойтись и требует ревью.
 - `open_questions` — только реальные.

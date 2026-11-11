@@ -88,6 +88,9 @@ tools: [read, grep, glob, ...]  # allowlist: read-only | read/write
 model: inherit|fast|<id> # по docs/13-model-routing.md
 ```
 
+> As built 2026-11-11 (DESIGN-0033 D1): роли не задают `model` —
+> наследование; маршрутизацию применяет лидер по `docs/13`.
+
 - **Скиллы** (SKILL.md) — знание роли, подключается progressive disclosure;
   стартовый набор — открытый вопрос (Design gate).
 - **Каталог** `.qwen/agents/` — 9 файлов в репо UPCP (решение 2026-11-11).
@@ -132,7 +135,8 @@ model: inherit|fast|<id> # по docs/13-model-routing.md
 ## 7. Acceptance criteria
 
 - **AC1.** 9 файлов ролей валидны: каждый загружается Qwen Code как агент,
-  frontmatter корректен (name, description, tools, model).
+  frontmatter корректен (name, description, tools; `model` не задаётся —
+  DESIGN-0033 D1).
   Артефакт: load-вывод / `/agents`-список.
 - **AC2.** Каждая роль прошла pilot-прогон на реальной задаче; результат
   зафиксирован в task-файле. Артефакт: запись в `tasks/TASK-0199-*`.
