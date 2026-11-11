@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0033-agent-role-catalog.md`
 **Design:** `design/DESIGN-0033-agent-role-catalog.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature
 **Created:** 2026-11-11
 
@@ -65,7 +65,7 @@ Red: контракт-тест пишется первым — падает на
 - Design: `design/DESIGN-0033-agent-role-catalog.md`
 - Red evidence: контракт-тест (падает до файлов)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-11 — "Да, давай делать агентов" (DESIGN-0033)
 
 ## DoD
 

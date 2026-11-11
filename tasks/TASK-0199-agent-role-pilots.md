@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0033-agent-role-catalog.md`
 **Design:** `design/DESIGN-0033-agent-role-catalog.md`
-**Status:** design
+**Status:** ready
 **Level:** standard
 **Depends on:** TASK-0198
 **Created:** 2026-11-11
@@ -58,7 +58,7 @@
 - Design: `design/DESIGN-0033-agent-role-catalog.md` §2, §4
 - Red evidence: пилотный ожидаемый исход фиксируется до прогона (контракт)
 - Open questions: 0
-- Approved: — (наследуется от DESIGN-0033)
+- Approved: Dmitry 2026-11-11 — "Да, давай делать агентов" (DESIGN-0033, наследуется)
 
 ## DoD
 

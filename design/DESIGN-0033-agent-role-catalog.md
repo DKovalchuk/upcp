@@ -2,9 +2,9 @@
 
 **Spec:** `specs/SPEC-0033-agent-role-catalog.md`
 **Level:** feature
-**Status:** review
+**Status:** approved
 **Owner:** Dmitry
-**Approved:** —
+**Approved:** Dmitry 2026-11-11 — "Да, давай делать агентов"
 
 > Contracts and decisions only. Code snippets are limited to contracts and
 > ≤ 10 lines.
@@ -212,4 +212,4 @@ the skills table below.
 | Date | Event | Who | Phrase |
 |------|-------|-----|--------|
 | 2026-11-11 | Review packet prepared | agent | — |
-| | APPROVED | Dmitry | |
+| 2026-11-11 | APPROVED | Dmitry | "Да, давай делать агентов" |
