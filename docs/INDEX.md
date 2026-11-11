@@ -14,7 +14,7 @@ Read only what is needed for the current task.
 | `07-token-economy.md` | Token-saving rules | Prompting agents |
 | `08-coding-standards.md` | Code style and limits | Writing or reviewing code |
 | `09-testing-standards.md` | Test structure | Writing tests |
-| `10-git-conventions.md` | Branches/commits | Committing work |
+| `10-git-conventions.md` | Branches/commits: feature, batch, track/spike pointers | Committing work |
 | `11-docker-and-ports.md` | Docker ports and environments | Running locally |
 | `ENVIRONMENTS.md` | Login/passwords for stage/dev/test | Setting up or logging into environments |
 | `12-bootstrap-plan.md` | Milestones and first tasks | Planning implementation |
@@ -109,6 +109,7 @@ Read only what is needed for the current task.
 | `ops/environments.md` | Environment model: dev/test/stage/prod, ports, who deploys what |
 | `ops/ci-quality-gates.md` | CI quality gate: tiers, failure policy, reports, local runs |
 | `ops/merge-batches.md` | Batch merge process, limits, failure handling, journal |
+| `ops/branch-tracks.md` | track/spike branches: cadence, sync/promote gates, time-box |
 | `ops/ci-retention.md` | Registry/image retention rules + cleanup jobs |
 | `ops/observability-stack.md` | Observability setup |
 | `ops/grafana-dashboards.md` | Dashboard specifications |

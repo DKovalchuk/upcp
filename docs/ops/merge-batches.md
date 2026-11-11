@@ -22,6 +22,9 @@ Batch when **all** are true:
 - no hotfix, security incident, rollback, or unrelated "while we are here"
   change.
 
+A slice-MR from `track/<epic>` is a normal member once its `promote:slice`
+gate is played (`docs/ops/branch-tracks.md`, SPEC-0032).
+
 Do not batch:
 
 - a single ready MR (merge it directly);
