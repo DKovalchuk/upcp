@@ -3,7 +3,8 @@
 **Sprint:** M15 (5 sprints: S17.1–S17.5)
 **Milestone:** M15 (0.17.0)
 **Story Points:** ~60
-**Status:** Planning
+**Status:** DONE 2026-11-12 как umbrella-трекер (M15 4/4 DONE в
+`ROADMAP_UNIFIED.md`); реальные остатки 7.7/9.4 вынесены в TASK-0208
 **Spec:** SPEC-0017 (renamed from SPEC-0015 to avoid ID conflict)
 
 > **NOTE**: Backend for M9–M11 is ALREADY IMPLEMENTED. This task focuses on:
@@ -62,3 +63,20 @@
 - Build on existing auth middleware (M7)
 - Use Redis for stale detection (M8)
 - Keep MVP scope — email/webhook notifications in future
+
+## As built (TASK-0207 audit, 2026-11-12)
+
+Umbrella закрывается как трекер: `ROADMAP_UNIFIED.md:155` фиксирует
+`0.17.0 | M15 ✅ | 4/4 | DONE`, проект ушёл до 0.22.0.
+
+Составляющие подтверждены кодом и тестами: claim/heartbeat/stale
+(7.1–7.3), agent auth (7.4), clarifications (7.5–7.6), evidence/DoD
+(8.1–8.4), review rounds/verdict/AC (8.5–8.7), notifications/reports/
+dashboard stats (9.1–9.3), frontend + e2e. Таргетный прогон —
+**86 passed** (8 файлов, включая clarification, reaper, inbox, lifecycle,
+agent detail).
+
+**Реальные остатки → TASK-0208:**
+- 7.7 REST `GET /tasks/{id}/context-pack` отсутствует; есть только
+  MCP-ресурс `context_pack://project` (`app/mcp/resources.py:11`).
+- 9.4 graceful shutdown: `main.py:50-52` — `task.cancel()` без `await`.
