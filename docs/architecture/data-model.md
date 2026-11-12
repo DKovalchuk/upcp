@@ -1,5 +1,9 @@
 # Data Model — UPCP v2
 
+> This is the **target** narrative. The current, generated schema (tables,
+> columns, FKs, indexes) lives in `docs/contracts/db-schema.md` and is
+> drift-checked in CI.
+
 ## Overview
 
 Target data model for UPCP v2. All tables use UUID v7 as primary keys, include `created_at` and `updated_at` (UTC), and soft delete via `deleted_at` where applicable.

@@ -76,6 +76,21 @@ merged** (`86f0432`); CI #627 `backend:migrations` — upgrade, обе
 downgrade-цепочки и checker success. TASK-0203 **DONE 2026-11-11**.
 Evidence: `tasks/TASK-0203-schema-integrity-migrations.md`.
 
+**Knowledge base — layer 1 (TASK-0200, 2026-11-12)**: сгенерированные
+контракты `docs/contracts/{openapi.json, api-endpoints.md, db-schema.md,
+migrations.md}` из `app.main` (**102 пути, 38 таблиц** против 9 в
+`alembic/env.py`, head 0024) с жёстким гейтом `docs:contracts`;
+`docs/kb/library-notes.md` (**8 версионных пинов**) + freshness-гейт
+`kb_sync_docs.py --check`; `docs/kb/README.md` — карта ретрива, иерархия
+конфликтов и триггеры layer 2 (pgvector не начат). Red: `missing ×4`,
+`stale note: fastapi`, CI падал дважды до фиксов (`GIT_DEPTH=1`,
+`CI_COMMIT_SHA` приоритетнее `git log`), потом — **CI #638
+`docs:contracts`: contracts OK (4), notes OK (8)**. Документация:
+`api-design.md` (пути `/openapi.json`, ссылка на инвентарь),
+`data-model.md` (баннер), INDEX. TASK-0200 **DONE 2026-11-12**; MR **!142**.
+Evidence: `tasks/TASK-0200-kb-layer1.md`. Дальше: TASK-0201 (golden +
+eval).
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

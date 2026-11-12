@@ -20,6 +20,9 @@ Read only what is needed for the current task.
 | `12-bootstrap-plan.md` | Milestones and first tasks | Planning implementation |
 | `13-model-routing.md` | Routine vs Pro models, escalation, agent roles (inherit + leader-applied routing) | Choosing a model or delegating to a role |
 | `14-dev-infra-vision.md` | Dev infrastructure vision: AI agent teams, KB, branch tracks | Working on dev-infra or AI tooling |
+| `kb/README.md` | Knowledge base: retrieval map, conflict hierarchy, layer-2 triggers | Looking up knowledge or judging a KB change |
+| `contracts/*` | Generated API/DB/migration contracts (CI `docs:contracts` keeps them true) | Needing endpoints, schema or migrations |
+| `kb/library-notes.md` | Version-pinned self-hosted library notes | Library behaviour in our versions |
 | `decisions.md` | Append-only decisions | Recording assumptions |
 
 ## Templates and design

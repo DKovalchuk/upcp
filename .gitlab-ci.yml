@@ -98,6 +98,30 @@ variables:
   before_script:
     - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $REGISTRY
 
+# ── CI: KB CONTRACTS — generated knowledge must match the code ──
+docs:contracts:
+  stage: lint
+  extends:
+    - .python-base
+    - .retry-on-system-failure
+  variables:
+    # `last_verified` comes from `git log`; depth 1 would see only this
+    # commit and produce a SHA the committed artifacts never had.
+    GIT_DEPTH: "0"
+  before_script:
+    # git log gives `last_verified`; the container UID differs from the checkout
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - pip install --quiet -r backend/requirements.txt
+  script:
+    - python scripts/gen_contracts.py --check
+    - python scripts/kb_sync_docs.py --check
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "main"
+
 # ══════════════════════════════════════════════════════════════
 # CI: LINT — stage 1
 # ══════════════════════════════════════════════════════════════
