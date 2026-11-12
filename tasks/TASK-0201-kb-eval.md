@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0034-knowledge-base.md`
 **Design:** `design/DESIGN-0034-knowledge-base.md`
-**Status:** design
+**Status:** ready
 **Level:** standard
 **Depends on:** TASK-0200
 **Created:** 2026-11-11
@@ -60,7 +60,7 @@ Red: тест пишется первым, `kb_search` ещё нет.
 - Design: `design/DESIGN-0034-knowledge-base.md` §2.1–2.2
 - Red evidence: отсутствие `kb_search.py` (import error)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-11 — "Подтверждаю. Поехали!" (DESIGN-0034, наследуется)
 
 ## DoD
 

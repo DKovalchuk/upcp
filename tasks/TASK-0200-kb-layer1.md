@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0034-knowledge-base.md`
 **Design:** `design/DESIGN-0034-knowledge-base.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature
 **Created:** 2026-11-11
 
@@ -67,7 +67,7 @@ Red: `--check` до генерации — `missing: docs/contracts/*`.
 - Design: `design/DESIGN-0034-knowledge-base.md`
 - Red evidence: `gen_contracts.py --check` (missing)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-11 — "Подтверждаю. Поехали!" (DESIGN-0034)
 
 ## DoD
 
