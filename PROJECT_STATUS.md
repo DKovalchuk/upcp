@@ -116,6 +116,18 @@ TASK-0195, TASK-0202, TASK-0204, TASK-0205.
 Следствие для контракта уведомлений (`system`/`default` теперь отбиваются
 FK, как на stage) дописано в TASK-0164 (O4).
 
+**Process — legacy status audit (TASK-0207, 2026-11-12)**: шесть задач
+M11–M15 сверены с кодом, а не с полем Status. **Закрыты:** TASK-0094
+(6/7 AC; bundle budget 433/469 kB raw не выполнен → TASK-0209 AC6),
+TASK-0095 (7/8; lazy-mount диалогов → TASK-0209), TASK-0098 (umbrella,
+M15 4/4 DONE; 7.7 REST context-pack и 9.4 graceful drain → TASK-0208).
+**Сужены до реального остатка:** TASK-0088 (deep links сущностей,
+URL-табы, j/k; SavedViews — obsolete), TASK-0093 (2.7 `response_model`,
+3.7 UUID, 3.8 ReviewVerdictCard), TASK-0099 (только B7 dependency CRUD).
+Evidence: 86 targeted backend tests, frontend `npm run build` RC=0 и
+**493 tests passed**, spot-checks в задаче. `docs/AUDIT_FOR_AGENTS.md`
+помечен историческим, M15 исправлен. TASK-0207 **DONE 2026-11-12**.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
