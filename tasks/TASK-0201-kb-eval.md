@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0034-knowledge-base.md`
 **Design:** `design/DESIGN-0034-knowledge-base.md`
-**Status:** ready
+**Status:** DONE 2026-11-12
 **Level:** standard
 **Depends on:** TASK-0200
 **Created:** 2026-11-11
@@ -64,6 +64,39 @@ Red: тест пишется первым, `kb_search` ещё нет.
 
 ## DoD
 
-- [ ] AC1–AC4 с evidence.
-- [ ] Design approved до кода.
-- [ ] PROJECT_STATUS/CHANGELOG.
+- [x] AC1–AC4 с evidence.
+- [x] Design approved до кода.
+- [x] PROJECT_STATUS/CHANGELOG.
+
+## Evidence
+
+- **Red** — до `kb_search.py`: `pytest tests/kb` → collection error
+  (`ModuleNotFoundError: scripts.kb_search`), 4 теста не собирались.
+- **AC1** — `python -m pytest tests/kb -q --junitxml=kb-eval.xml -o addopts=`
+  считает метрики; локально **4 passed**, JUnit пишется.
+- **AC2 (baseline)** — **recall@5 = 0.980**, **MRR = 0.827** на 25
+  golden-запросах (9 docs, 4 contracts, 8 kb notes, 4 experience); пороги
+  0.80/0.60; проваленных запросов нет. Пороги не снижались: красные прогоны
+  чинили скорером — стеммина множественного числа, разделение
+  `field_validator`, стемминг токенов имени файла (каждый фикс менял
+  recall/MRR вверх, не порог).
+- **AC3 (CI)** — пайплайн MR **#641**: job `kb:eval` **success**
+  (`4 passed`, артефакт JUnit), `docs:contracts` success. Регрессия ловится
+  assert'ом порога и assert'ом «нет проваленных запросов».
+- **AC4 (без сети/БД)** — `kb_search.py` использует только stdlib
+  (`json/math/re/sys/functools/pathlib`); контракт-тест проверяет лимит
+  `top_k` и фильтр `sources`; сетевых вызовов и подключений к БД нет.
+- **Delivery** — MR **!143** (3 атомарных коммита).
+
+## Multi-factor analysis (2026-11-12)
+
+| Аспект | Результат |
+|--------|-----------|
+| Требования | AC1–AC4 покрыты; все 4 источника в golden-наборе; контракт `search_kb` готов под layer 2 |
+| Архитектура | скорер отделён от теста и CI; `tests/kb` вне `backend/tests` (D8) |
+| Производительность | корпус ~295 файлов индексируется за ~1 с; тест 2 с |
+| Безопасность | только чтение; без сети, БД, exec; артефакты без секретов |
+| Надёжность/наблюдаемость | JUnit с метриками в CI; список проваленных запросов в assert-сообщении |
+| Тесты | 4 теста: покрытие источников, recall, MRR, контракт/фильтр; красные прогоны доказывают чувствительность |
+| Документация | PROJECT_STATUS/CHANGELOG; триггеры layer 2 уже в `docs/kb/README.md` |
+| Долг | LLM-судья — SPEC D; пороги пересматриваются baseline-прогоном |
