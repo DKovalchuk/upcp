@@ -122,6 +122,29 @@ docs:contracts:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
 
+# ── CI: KB EVAL — retrieval quality is a gate, not a feeling ──
+kb:eval:
+  stage: test
+  extends:
+    - .retry-on-system-failure
+  image: python:3.12-slim
+  needs:
+    - backend:lint
+  before_script:
+    - pip install --quiet pytest
+  script:
+    - python -m pytest tests/kb -q --junitxml=kb-eval.xml -o addopts=
+  artifacts:
+    when: always
+    reports:
+      junit: kb-eval.xml
+    expire_in: 7 days
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^track\//
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "main"
+
 # ══════════════════════════════════════════════════════════════
 # CI: LINT — stage 1
 # ══════════════════════════════════════════════════════════════

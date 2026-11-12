@@ -14,6 +14,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - `api-design.md` links the generated inventory and fixes the OpenAPI paths (root, not `/api/v1`); `data-model.md` marked as the target narrative
 - Gate defects found and fixed: `GIT_DEPTH=1` hid history from `git log`, and `CI_COMMIT_SHA` outranked `git log` for `last_verified`
 
+### Knowledge base — Eval gate (SPEC-0034, TASK-0201)
+- `scripts/kb_search.py` — deterministic BM25-lite retrieval over the four sources (no network, no database), contract `search_kb(query, top_k, sources)`
+- 25 golden queries across docs, contracts, library notes and task experience; gates recall@5 >= 0.80 and MRR >= 0.60
+- Baseline measured on the committed corpus: **recall@5 0.980, MRR 0.827**; red runs were fixed in the scorer (plural stem, identifier split, filename stem), never by lowering thresholds
+- `kb:eval` CI job with a JUnit report runs the eval in the MR pipeline
+
 ### Data — Schema integrity (TASK-0203)
 - 0024 collapses the 26 duplicate FK pairs created by 0019 (it dropped the wrong constraint name) into one canonical `fk_…` with the intended ON DELETE
 - Adds `notification.user_id → user_account` (CASCADE, `NOT VALID` while 39 dev orphans remain) and `agent_inbox_event.task_id → task` (SET NULL) + index; `user_id` narrowed to `varchar(36)`

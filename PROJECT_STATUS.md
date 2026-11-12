@@ -91,6 +91,19 @@ migrations.md}` из `app.main` (**102 пути, 38 таблиц** против 
 Evidence: `tasks/TASK-0200-kb-layer1.md`. Дальше: TASK-0201 (golden +
 eval).
 
+**Knowledge base — eval gate (TASK-0201, 2026-11-12)**: `scripts/kb_search.py`
+(BM25-lite, только stdlib, контракт `search_kb`) + golden-набор **25
+запросов по 4 источникам** + гейты **recall@5 ≥ 0.80 / MRR ≥ 0.60**.
+Baseline: **recall@5 = 0.980, MRR = 0.827**. Red: collection error до
+`kb_search`; при итерациях красные прогоны чинили скорер (стеммина,
+разделение идентификаторов, стемм имён файлов), пороги не снижались. CI:
+пайплайн **#641**, `kb:eval` success (4 passed, JUnit), `docs:contracts`
+success. TASK-0201 **DONE 2026-11-12**; MR **!143**. Evidence:
+`tasks/TASK-0201-kb-eval.md`.
+
+Три спеки dev-infra (SPEC-0032/0033/0034) сданы. Backlog: TASK-0192,
+TASK-0195, TASK-0202, TASK-0204, TASK-0205, TASK-0206.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
