@@ -318,6 +318,8 @@ Access-Control-Max-Age: 86400
 ## OpenAPI
 
 - Specification is auto-generated from FastAPI
-- Available at `/api/v1/openapi.json`
-- Swagger UI: `/api/v1/docs` (dev/staging only)
-- ReDoc: `/api/v1/redoc` (dev/staging only)
+- Available at `/openapi.json`
+- Swagger UI: `/docs` (dev/staging only)
+- ReDoc: `/redoc` (dev/staging only)
+- Generated endpoint inventory: `docs/contracts/api-endpoints.md`
+  (regenerated and drift-checked in CI by `scripts/gen_contracts.py`)
