@@ -21,6 +21,12 @@
    `{items}` без `{total, offset, limit}` (все прочие list-эндпоинты дают
    envelope); PRD §6.3 (`docs/prd/human-control-ux.md:135`) документирует
    `?unread=true&limit=50`, код принимает `unread_only` без `limit`.
+3. **Evidence 2026-11-12 (TASK-0206):** на dev все 39 уведомлений оказались
+   недоставимыми (`default` 21, `system` 17, удалённый аккаунт 1) — то есть
+   каждый писался мимо реального пользователя; после очистки и VALIDATE FK
+   вставки `system`/`default` отбиваются FK и молча expunge'ятся
+   `trigger.py`. Значит bucket `default` пуст по построению, а «system»-
+   уведомления не доходят никогда — подтверждает O4 как functional gap.
 
 ## Goals
 

@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-11
+Updated: 2026-11-12
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
@@ -102,7 +102,19 @@ success. TASK-0201 **DONE 2026-11-12**; MR **!143**. Evidence:
 `tasks/TASK-0201-kb-eval.md`.
 
 Три спеки dev-infra (SPEC-0032/0033/0034) сданы. Backlog: TASK-0192,
-TASK-0195, TASK-0202, TASK-0204, TASK-0205, TASK-0206.
+TASK-0195, TASK-0202, TASK-0204, TASK-0205.
+
+**Data — orphan-notifications cleanup (TASK-0206, 2026-11-12, micro)**:
+закрыт долг миграции 0024. На dev все 39 уведомлений оказались
+недоставимыми (`default` 21, `system` 17, удалённый аккаунт 1) — это была
+вся таблица, валидных строк не было. Политика D1 = удалить (backup
+`/tmp/upcp-orphan-notifications-2026-11-12.tsv`), затем
+`VALIDATE CONSTRAINT fk_notification_user_id_user_account` одной
+транзакцией. После: `orphans=0`, `convalidated=true`, checker
+`schema integrity: OK (0 warning(s))`, counts остальных 10 таблиц
+без изменений; stage уже был валиден. TASK-0206 **DONE 2026-11-12**.
+Следствие для контракта уведомлений (`system`/`default` теперь отбиваются
+FK, как на stage) дописано в TASK-0164 (O4).
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
