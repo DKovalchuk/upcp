@@ -1,6 +1,6 @@
 # SPEC-0033 — Виртуальные команды: каталог ролей и сборка под задачу
 
-**Status:** approved
+**Status:** done (TASK-0198/0199 closed 2026-11-11)
 **Created:** 2026-11-10
 **Owner:** Dmitry
 **Source:** видение `docs/14-dev-infra-vision.md` (approved 2026-11-10), сценарии S1–S3

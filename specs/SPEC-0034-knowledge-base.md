@@ -1,6 +1,6 @@
 # SPEC-0034 — База знаний для агентов: ступенчатая архитектура
 
-**Status:** approved
+**Status:** done (TASK-0200/0201 closed 2026-11-12)
 **Created:** 2026-11-10
 **Owner:** Dmitry
 **Source:** видение `docs/14-dev-infra-vision.md` (approved 2026-11-10), сценарии S2/S4
