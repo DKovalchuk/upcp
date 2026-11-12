@@ -1,6 +1,6 @@
 # SPEC-0032 — Branch graph: track/spike-ветки и гейты продвижения
 
-**Status:** approved (spec-level 2026-11-11; DESIGN-0032 утверждается отдельно)
+**Status:** done (TASK-0196/0197 closed 2026-11-11)
 **Created:** 2026-11-10
 **Owner:** Dmitry
 **Source:** видение `docs/14-dev-infra-vision.md` (approved 2026-11-10), сценарии S1/S2
