@@ -35,9 +35,8 @@ _DOCSTRING_RE = re.compile(r'^\s*"""(.+?)"""', re.S)
 
 
 def _last_verified() -> str:
-    sha = os.environ.get("CI_COMMIT_SHA")
-    if sha:
-        return sha
+    # git log first: CI_COMMIT_SHA is the *running* commit (a docs commit or
+    # an MR ref), never the last commit that touched the sources.
     try:
         result = subprocess.run(
             [
@@ -57,9 +56,11 @@ def _last_verified() -> str:
             timeout=15,
             check=True,
         )
-        return result.stdout.strip() or "unknown"
+        if result.stdout.strip():
+            return result.stdout.strip()
     except Exception:
-        return "unknown"
+        pass
+    return os.environ.get("CI_COMMIT_SHA") or "unknown"
 
 
 def _header(title: str, source: str) -> str:
