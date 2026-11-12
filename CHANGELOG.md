@@ -7,6 +7,16 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Data — Orphan notifications (TASK-0206)
+- All 39 dev notifications were undeliverable (`default` 21, `system` 17, one deleted account) — the whole table had no valid target; deleted in one transaction with a `/tmp` backup, then `VALIDATE CONSTRAINT fk_notification_user_id_user_account`
+- `scripts/check_schema_integrity.py` on dev: `OK (0 warning(s))`, exit 0; row counts of the other ten tables unchanged; stage was already valid
+- Side effect documented: `system`/`default` inserts are now rejected by the FK exactly as on stage — notification bucket contract tracked by TASK-0164 (O4)
+
+### Process — Legacy status audit (TASK-0207)
+- Six M11–M15 tasks reconciled with the code instead of their `Status` field: TASK-0094/0095/0098 closed as as-built, TASK-0088/0093/0099 narrowed to the real remainder
+- Residuals filed: TASK-0208 (M15 REST context-pack decision + graceful shutdown drain), TASK-0209 (a11y hit zones, audit scroll hint, lazy dialogs, bundle budget)
+- Evidence: 86 targeted backend tests, frontend `npm run build` RC=0 and 493 tests; `docs/AUDIT_FOR_AGENTS.md` marked as a historical snapshot
+
 ### Knowledge base — Layer 1 (SPEC-0034, TASK-0200)
 - Generated contracts: `docs/contracts/{openapi.json, api-endpoints.md, db-schema.md, migrations.md}` from `app.main` (102 paths, 38 tables, head 0024) with a hard `docs:contracts` CI gate
 - `docs/kb/library-notes.md` pins 8 stack versions with official sources; `kb_sync_docs.py --check` fails on a dependency bump without a refreshed note
