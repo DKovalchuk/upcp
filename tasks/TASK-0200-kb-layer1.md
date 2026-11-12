@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0034-knowledge-base.md`
 **Design:** `design/DESIGN-0034-knowledge-base.md`
-**Status:** in_progress
+**Status:** DONE 2026-11-12
 **Level:** feature
 **Created:** 2026-11-11
 
@@ -71,6 +71,43 @@ Red: `--check` до генерации — `missing: docs/contracts/*`.
 
 ## DoD
 
-- [ ] AC1–AC5 с evidence.
-- [ ] Design approved до кода.
-- [ ] PROJECT_STATUS/CHANGELOG.
+- [x] AC1–AC5 с evidence.
+- [x] Design approved до кода.
+- [x] PROJECT_STATUS/CHANGELOG.
+
+## Evidence
+
+- **AC1** — `gen_contracts.py` из `app.main`: `openapi.json` **102 пути**,
+  `api-endpoints.md` **138 строк** метод/путь (102 уникальных путей),
+  `db-schema.md` **38 таблиц** (против 9 в `alembic/env.py`),
+  `migrations.md` head **0024**, 25 ревизий; `--check` локально green.
+- **AC2 (drift)** — red до генерации: `missing: docs/contracts/*` ×4;
+  green после. CI: пайплайн **#638**, job `docs:contracts` **success**
+  (`contracts: OK (4 file(s))`).
+  Найдены и исправлены два дефекта гейта в CI:
+  1. `GIT_DEPTH: 1` — `git log` не видел историю → `last_verified` расходился;
+  2. `CI_COMMIT_SHA` имел приоритет над `git log` — SHA запускаемого коммита
+     не равен SHA последнего коммита по backend; git log теперь первичен.
+- **AC3 (свежесть)** — red до заметок (`missing: docs/kb/library-notes.md`);
+  bump `fastapi>=0.115→>=0.116` без правки → `stale note: fastapi …`
+  rc=1; после восстановления — `library notes: OK (8 pinned)` (CI #638).
+- **AC4 (layer 2 не начат)** — pgvector/embedding-миграций нет
+  (`ls versions | grep -i vector` — пусто); триггеры зафиксированы в
+  `docs/kb/README.md` и DESIGN-0034.
+- **AC5 (секреты)** — `grep` по `docs/contracts` и `docs/kb` на
+  `ghp_/sk-/glpat-/BEGIN RSA` — совпадений нет; gitleaks идёт на экспорте
+  `main`.
+- **Delivery** — MR **!142** (6 атомарных коммитов).
+
+## Multi-factor analysis (2026-11-12)
+
+| Аспект | Результат |
+|--------|-----------|
+| Требования | AC1–AC5 покрыты; D1–D8 соблюдены; гейт жёсткий с первого мержа |
+| Архитектура | генерация один раз → коммит → проверка в CI; контракты отдельны от runtime |
+| Производительность | `docs:contracts` — секунды (полная клонка 11 МБ, pip cache) |
+| Безопасность | артефакты без секретов; git-вызовы через `safe.directory`; сеть не используется |
+| Надёжность/наблюдаемость | два CI-дефекта пойманы до мержа; логи гейта называют файлы и команду восстановления |
+| Тесты | red: missing/stale; green: contracts OK, notes OK; ручной bump-сценарий |
+| Документация | `docs/kb/README.md`, INDEX, api-design (исправлены пути), data-model (баннер) |
+| Долг | golden-набор и eval — TASK-0201; счётчики использования KB отсутствуют |

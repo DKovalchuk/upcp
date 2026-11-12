@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Knowledge base — Layer 1 (SPEC-0034, TASK-0200)
+- Generated contracts: `docs/contracts/{openapi.json, api-endpoints.md, db-schema.md, migrations.md}` from `app.main` (102 paths, 38 tables, head 0024) with a hard `docs:contracts` CI gate
+- `docs/kb/library-notes.md` pins 8 stack versions with official sources; `kb_sync_docs.py --check` fails on a dependency bump without a refreshed note
+- `docs/kb/README.md` — retrieval map, conflict hierarchy, layer-2 triggers; no pgvector migration before one is met
+- `api-design.md` links the generated inventory and fixes the OpenAPI paths (root, not `/api/v1`); `data-model.md` marked as the target narrative
+- Gate defects found and fixed: `GIT_DEPTH=1` hid history from `git log`, and `CI_COMMIT_SHA` outranked `git log` for `last_verified`
+
 ### Data — Schema integrity (TASK-0203)
 - 0024 collapses the 26 duplicate FK pairs created by 0019 (it dropped the wrong constraint name) into one canonical `fk_…` with the intended ON DELETE
 - Adds `notification.user_id → user_account` (CASCADE, `NOT VALID` while 39 dev orphans remain) and `agent_inbox_event.task_id → task` (SET NULL) + index; `user_id` narrowed to `varchar(36)`
