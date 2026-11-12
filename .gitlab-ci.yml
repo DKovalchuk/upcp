@@ -104,6 +104,10 @@ docs:contracts:
   extends:
     - .python-base
     - .retry-on-system-failure
+  variables:
+    # `last_verified` comes from `git log`; depth 1 would see only this
+    # commit and produce a SHA the committed artifacts never had.
+    GIT_DEPTH: "0"
   before_script:
     # git log gives `last_verified`; the container UID differs from the checkout
     - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
