@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Process — Promote gate hardening (DESIGN-0202, TASK-0202)
+- `track-sync.sh` ignores `TRACK_SYNC_NOW`/`TRACK_SYNC_MAX_AGE_HOURS` when `CI` is set (an MR can edit its own pipeline variables); the self-test opts in with `TRACK_SYNC_SELFTEST=1`
+- `--assert-sha` prints `sha=<HEAD> expected=<CI_COMMIT_SHA>` and fails the gate on mismatch; all three gate jobs run it
+- Gate images pinned to `python:3.12-slim@sha256:5e2bdb…` (all eight occurrences) and git installed with `--no-install-recommends`
+- `.gitlab/CODEOWNERS` records gate ownership; GitLab CE does not enforce CODEOWNERS approvals, so owner-only merge stays the compensating control
+- Server boundary (protected `develop`/`main`, “Pipelines must succeed”) is an owner action with an API evidence table — `docs/ops/branch-tracks.md`
+
 ### Data — Orphan notifications (TASK-0206)
 - All 39 dev notifications were undeliverable (`default` 21, `system` 17, one deleted account) — the whole table had no valid target; deleted in one transaction with a `/tmp` backup, then `VALIDATE CONSTRAINT fk_notification_user_id_user_account`
 - `scripts/check_schema_integrity.py` on dev: `OK (0 warning(s))`, exit 0; row counts of the other ten tables unchanged; stage was already valid

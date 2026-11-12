@@ -1,8 +1,10 @@
 # TASK-0202 — Hardening: обходы promote/sync-гейта
 
 **Spec:** `specs/SPEC-0032-branch-graph.md` (§8, security-аспект)
-**Design:** design/DESIGN-0032-branch-graph.md (§2.5, §6) — требуется delta
-**Status:** design
+**Design:** `design/DESIGN-0202-promote-gate-hardening.md` (approved
+2026-11-12)
+**Status:** in progress — H2–H5 реализованы; H1 ждёт действия владельца
+(токен Developer не может менять настройки проекта)
 **Level:** feature
 **Source:** pilot cybersecurity-engineer 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11
@@ -52,26 +54,71 @@
 - серверные настройки (protected branches, «Pipelines must succeed»,
   approvals) — чек-лист с доказательством через API.
 
+**Выбрано: B′ (Dmitry 2026-11-12).** Delta-дизайн —
+`design/DESIGN-0202-promote-gate-hardening.md`; approval — «Утверждаю.»
+Approval rules и CODEOWNERS-approvals в CE недоступны (API 404), поэтому
+компенсация — owner-only merge + ручное ревью CI-diff; `.gitlab/CODEOWNERS`
+фиксирует намерение, но не считается контролем.
+
+## Implementation (2026-11-12)
+
+**H2 — env override убран из CI.** `track-sync.sh` игнорирует
+`TRACK_SYNC_NOW`/`TRACK_SYNC_MAX_AGE_HOURS` при `CI`; self-test —
+через `TRACK_SYNC_SELFTEST=1`.
+
+**H3 — SHA-привязка.** `--assert-sha` печатает
+`sha=<HEAD> expected=<CI_COMMIT_SHA>` и падает при расхождении; вызов
+добавлен в `sync:check`, `sync:check:track`, `promote:slice`.
+
+**H4 — pinned runtime.** Все 8 `python:3.12-slim` →
+`@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b`;
+git ставится с `--no-install-recommends`.
+
+**H5 — CODEOWNERS.** `.gitlab/CODEOWNERS` на `.gitlab-ci.yml`,
+`scripts/ci/`, `specs/`, `design/` (декларация).
+
+**H1 — server boundary: BLOCKED.** `glab` аутентифицирован как
+Developer-bot (access level 30): менять protected branches и project
+settings нельзя. Чек-лист и команды — `docs/ops/branch-tracks.md`
+(«Server-side boundary»), evidence-таблица ждёт владельца.
+
+**Red → green:** 4 новых контракт-чека падали до правок
+(`env_overrides`, `assert_sha`, `codeowners`, `digest_pinned`), после —
+**13 passed**. CI Lint API: `CI/CD YAML is valid!`.
+
 ## Acceptance Criteria
 
-- **AC1.** Негатив: MR из не-`track` ветки не может обойти обязательный
-  гейт (или зафиксировано решение B с проверкой approval rule).
-- **AC2.** MR с `variables: TRACK_SYNC_NOW=...` не проходит гейт.
-- **AC3.** `promote:slice` привязан к SHA MR; перезапуск старого пайплайна
-  не даёт «passed».
-- **AC4.** `CODEOWNERS` и серверные настройки подтверждены артефактом API.
-- **AC5.** Образы/пакеты гейта запинены; diff только CI/CODEOWNERS/доки.
+- **AC1 (BLOCKED, owner):** серверная граница включена и подтверждена
+  API-снимком; до этого CI-гейт остаётся процессным сигналом.
+- **AC2.** MR с `variables: TRACK_SYNC_NOW=...` не проходит гейт — тест
+  `test_env_overrides_are_ignored_in_ci` (green).
+- **AC3.** `promote:slice` привязан к SHA MR —
+  `test_assert_sha_binds_the_gate_to_the_mr_commit` (green) + вызов в job.
+- **AC4.** `CODEOWNERS` есть (`test_codeowners_declares_gate_ownership`);
+  серверные настройки — evidence-таблица H1 (ожидает владельца).
+- **AC5.** Образы запинены (`test_gate_images_are_digest_pinned`); diff —
+  CI/CODEOWNERS/docs/тесты.
+
+## Evidence
+
+```text
+$ python -m pytest backend/tests/test_ci_track_config.py -q
+13 passed, 1 warning in 0.89s
+
+$ glab ci lint
+✓ CI/CD YAML is valid!
+```
 
 ## Design gate
 
 - Level: feature
-- Design: delta к DESIGN-0032 (создать при старте)
-- Red evidence: контракт-тесты YAML/скрипта (red до правок)
-- Open questions: 2 — вариант A/B/C; где живёт чек-лист серверных настроек
-- Approved: — (ожидается)
+- Design: `design/DESIGN-0202-promote-gate-hardening.md`
+- Red evidence: 4 failed до реализации (см. Implementation)
+- Open questions: 0 (Q1/Q2 закрыты дизайном: B′, таймаут drain — вне scope)
+- Approved: Dmitry 2026-11-12 — "Утверждаю."
 
 ## DoD
 
-- [ ] AC1–AC5 с evidence.
-- [ ] Design approved до изменений CI.
+- [ ] AC1–AC5 с evidence (AC1 ждёт владельца).
+- [x] Design approved до изменений CI.
 - [ ] PROJECT_STATUS/CHANGELOG обновлены.

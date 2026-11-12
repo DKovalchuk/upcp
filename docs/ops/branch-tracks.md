@@ -64,4 +64,53 @@ synced, review the track.
 
 Job names are the monitoring point: `sync:check`, `sync:check:track`,
 `promote:slice`. `sync:check`/`sync:check:track` publish `track-sync.txt`
-(30 days) with the age and behind counters for post-mortems.
+(30 days) with the age and behind counters for post-mortems. Gate jobs also
+print `sha=<HEAD> expected=<CI_COMMIT_SHA>` so the verdict is tied to the
+exact commit.
+
+## Server-side boundary (DESIGN-0202 H1)
+
+The promote job is a **process signal**, not a boundary. The enforceable
+boundary is the project settings. Verified 2026-11-12:
+`only_allow_merge_if_pipeline_succeeds` was `false` and no branch was
+protected — MR !146 merged while its pipeline was still running.
+
+GitLab CE has no approval rules and does not enforce CODEOWNERS approvals
+(API returns 404), so **owner-only merge** is the compensating control.
+`.gitlab/CODEOWNERS` records intent; it becomes a control only on Premium.
+
+Owner checklist (Maintainer+ token, once per project):
+
+```bash
+glab api --method POST projects/10/protected_branches \
+  -f name=develop -f push_access_level=40 -f merge_access_level=40
+glab api --method POST projects/10/protected_branches \
+  -f name=main -f push_access_level=40 -f merge_access_level=40
+glab api --method PUT projects/10 \
+  -f only_allow_merge_if_pipeline_succeeds=true \
+  -f only_allow_merge_if_all_discussions_are_resolved=true
+```
+
+Evidence snapshot (fill immediately after applying):
+
+| Setting | Value | Checked |
+|---|---|---|
+| `only_allow_merge_if_pipeline_succeeds` | TODO | TODO |
+| `only_allow_merge_if_all_discussions_are_resolved` | TODO | TODO |
+| protected `develop` (Maintainer push/merge) | TODO | TODO |
+| protected `main` (Maintainer push/merge) | TODO | TODO |
+
+`glab` in this checkout authenticates as a **Developer** project bot, so
+these calls need the owner's token (UI or personal token).
+
+CI-side hardening that does not depend on the token:
+
+- `track-sync.sh` ignores `TRACK_SYNC_NOW` / `TRACK_SYNC_MAX_AGE_HOURS` when
+  `CI` is set; the self-test opts in with `TRACK_SYNC_SELFTEST=1`;
+- `--assert-sha` fails on `HEAD != CI_COMMIT_SHA`; all three gate jobs run it
+  before measuring freshness;
+- gate images are pinned to
+  `python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b`
+  and install git with `--no-install-recommends`. Refresh with
+  `docker buildx imagetools inspect python:3.12-slim`, then update every
+  occurrence in `.gitlab-ci.yml`.
