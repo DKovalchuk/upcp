@@ -136,6 +136,19 @@ $ ruff check backend
 All checks passed!
 ```
 
+**Граница коммитов проверена в чистом worktree:**
+
+```text
+$ git worktree add /tmp/red-0205 2a07906 && pytest <4 файла>
+3 failed, 42 passed
+  FAILED test_aspect_reviewer_fanout_compatibility
+  FAILED test_qa_engineer_pins_canonical_commands
+  FAILED test_app_info_metric_reads_the_single_version_source
+$ git worktree remove /tmp/red-0205 --force
+```
+
+Красный коммит `2a07906` (тесты) → зелёный `4633de9` (реализация).
+
 **AC1:** пункты 1/2/3/7/9/10 закрыты тестами; пункты 4/5/6/8 — решения
 D2–D5 в Design. **AC2:** `grep -c '^def test_'` по каталогу = **21**
 (было 16, проверок не убавлено), все зелёные. **AC3:** диф —
