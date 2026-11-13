@@ -156,6 +156,20 @@ privileged (D3), контракты остаются в `backend/tests` (D5). Re
 failed** → green **45 passed** по контрактам, **1691 passed** весь
 бэкенд; каталог — 21 тест (было 16). TASK-0205 **ready_for_review**.
 
+**Process — bootstrap sync (TASK-0192, 2026-11-12)**: `bootstrap_upcp.py`
+(35 → **40** ключей `FILES`) отдаёт `docs/templates/{SPEC,DESIGN,TASK,
+BATCH}-template.md` и `docs/ops/merge-batches.md` **копиями из живого
+репо при каждом запуске** — второго текста нет, дрейф исключён по
+построению. Встроенная генерика дополнена: §4.1 Design Gate
+(micro/standard/feature, P1–P17 как критерий планирования), §4.2 Batch
+merges (2–5 MR одной области ≤48 ч), `## Design gate` в `docs/04`,
+`## Batch merges` в `docs/10`, preflight-остановка без `APPROVED` в
+`prompts/01`. Дословного переноса живого `AGENTS.md` нет — скелет
+универсален. Red **4 failed** на `d7a721f` (проверено в чистом worktree)
+→ green **7 passed**; smoke-генерация: `Design Gate`/`P17`/`APPROVED`
+присутствуют, шаблоны побайтово идентичны. TASK-0192
+**ready_for_review**.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
