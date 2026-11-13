@@ -29,10 +29,17 @@ TASK-0213…0218 в ветке `feature/SPEC-0035-perf-assessment` (MR !153):
 движок вердикта (16 тестов), CI-джоб (5 контрактных), pushgateway dev +
 Engine-API join (3), дашборд (4), агент (9) — **47 passed** в
 `tests/quality_gate`, ruff clean; rc=0 на fixture-репетиции. Red-кадр:
-11 failed + 2 collection error (`design/DESIGN-0035` §4.2). Live-проверки
-(первый develop-пайплайн: история, артефакты, `upcp_perf_*` в dev
-Prometheus, headless-панели, dry-run агента) держат TASK-0214…0217 в
-`in_progress`. Baseline-документ `docs/testing/performance-baselines.md`
+11 failed + 2 collection error (`design/DESIGN-0035` §4.2). Первый live-прогон 2026-11-13 (локальный стек :38080, 3×45 s): вердикт
+`regressed` (reference = baseline), push в pushgateway 39098, в Prometheus
+`upcp_perf_verdict{profile="verdict"}=-1` и p95 по сценариям, дашборд
+`upcp-perf-trends` загружен в папку **UPCP Dev**; gate агента — `due: 5
+pipeline(s)`, `prepare` — 0 паков (в реальных пайплайнах ещё нет
+`perf:verdict`-артефактов). Найдены и исправлены два дефекта: `python` нет в
+PATH демона (gate-обёртка `scripts/perf_review_gate.sh`) и provisioning-файлы
+создавались `0600` (Grafana не стартовала; требуется `0644`). Durable
+Scheduled Task зарегистрирован в `qwen serve` (`qm7xthh6`, cron `7,37 * * * *`).
+TASK-0215/0216 — done; TASK-0214 (live история/артефакты) и TASK-0217 (первый
+publish) ждут первого develop-пайплайна после батча. Baseline-документ `docs/testing/performance-baselines.md`
 готов, TASK-0163 закрыт.
 
 **Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут

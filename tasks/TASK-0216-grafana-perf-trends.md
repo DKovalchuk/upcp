@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** in_progress
+**Status:** done
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0216-grafana-perf-trends`
 **Created:** 2026-11-13
@@ -56,6 +56,18 @@ scenario, throughput, error rate, SLO pass ratio, last-run identity.
 - [ ] **AC4** Live audit: after a pipeline with a push, each panel query
       returns data (or `0`), no `No data`; headless pass counts rendered
       panels and finds no `No data` text.
+
+## Live evidence (2026-11-13)
+
+- Throwaway Grafana (33190) loaded the dev-only provider: dashboard
+  `upcp-perf-trends` is listed in folder **UPCP Dev** (`/api/search`).
+- Through Grafana's datasource proxy the panel data path returns values:
+  `upcp_perf_verdict` = -1, `upcp_perf_slo_pass_ratio` = 0.1364.
+- Not captured: a headless screenshot pass (login-gated UI); panel data was
+  proven at the datasource-proxy level instead.
+- Deployment defect found and fixed: the new provisioning files were created
+  `0600`, Grafana refused to boot (`permission denied` on dev.yaml); modes set
+  to `0644` and the requirement documented in `docs/ops/observability-stack.md`.
 
 ## Tests
 

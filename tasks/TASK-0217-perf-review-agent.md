@@ -76,6 +76,19 @@ pipeline writes prose.
 - [ ] **AC7** Durable Scheduled Task registered in `qwen serve` with the gate
       command; one real dry-run on the last pipelines recorded as evidence.
 
+## Live evidence (2026-11-13)
+
+- Durable Scheduled Task registered in `qwen serve` (daemon :4171, task
+  `qm7xthh6`, cron `7,37 * * * *`, gate `scripts/perf_review_gate.sh`,
+  prompt per the skill) — `GET /scheduled-tasks` shows it enabled.
+- Found and fixed: the daemon PATH has no `python` (only `python3`) — the gate
+  command failed with exit 127; added `scripts/perf_review_gate.sh` (picks
+  `.venv/bin/python`, else `python3`) + wrapper test (48 passed).
+- First real gate/prepare run against GitLab: `due: 5 pipeline(s) after #0`;
+  `prepare` exits 0 with **0 packs** — no pipeline has `perf:verdict`
+  artifacts yet (job exists only on this branch). First publish happens after
+  the batch merge and the first develop pipeline.
+
 ## Tests
 
 | # | Test | Type | AC |

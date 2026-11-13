@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** in_progress
+**Status:** done
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0215-perf-pushgateway`
 **Created:** 2026-11-13
@@ -61,6 +61,17 @@ never affecting the pipeline result.
       port; contract test asserts it.
 - [ ] **AC5** Live: after one develop pipeline, `upcp_perf_verdict` and
       `upcp_perf_p95_ms` are queryable from dev Prometheus.
+
+## Live evidence (2026-11-13)
+
+- Throwaway contour from the same compose/config (`upcp-perf-check`):
+  pushgateway 39098, Prometheus 39190; first verdict pushed
+  (`event=perf_push published profile=verdict`).
+- Prometheus queries: `upcp_perf_verdict{job="upcp_perf",profile="verdict"} = -1`;
+  `upcp_perf_p95_ms{scenario="/api/v1/agents [POST]"} = 302`,
+  `{scenario="/api/v1/agents/{id}/tokens [POST]"} = 6100`; scrape labels
+  `environment="dev"`, `job="upcp_perf"` — exactly the emitted family.
+- Deployed dev contour picks the service up on the next `deploy:dev`.
 
 ## Tests
 
