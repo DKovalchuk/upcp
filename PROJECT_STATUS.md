@@ -143,6 +143,19 @@ DESIGN-0202 approved («Утверждаю.»), вариант **B′**. CI-ча
 `docs/ops/branch-tracks.md`. AC1–AC5 закрыты, статус ready_for_review.
 Батч: `batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204), MR !147.
 
+**Agents — role catalog polish (TASK-0205, 2026-11-12)**: закрыты
+minor/nit fan-out-находки без изменения поведения ролей: общий
+`backend/tests/_secret_scan.py` (7 паттернов + JWT) вместо двух копий,
+общий `backend/tests/_paths.py` вместо `parents[2]`, один
+`git check-ignore --stdin -z` вместо ~10 спавнов, fan-out-контракт
+проверяется только внутри блока заголовка, канонические команды запинены
+в `qa-engineer` + `aspect-reviewer` получил сентинел `чисто` внутри блока
+формата. `app_info` теперь читает `app.version` (четвёртая копия версии
+убрана). Решения: роли остаются само-содержательными, `lsp` —
+privileged (D3), контракты остаются в `backend/tests` (D5). Red **7
+failed** → green **45 passed** по контрактам, **1691 passed** весь
+бэкенд; каталог — 21 тест (было 16). TASK-0205 **ready_for_review**.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
