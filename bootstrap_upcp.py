@@ -145,6 +145,50 @@ Rules:
 - Critical changes require a full spec and Pro-level review.
 - If requirements are unclear, stop and create a clarification task.
 
+### 4.1 Design Gate
+
+No production code before the design is approved. Red tests may be
+written before approval; production code, migrations, configs, and CI
+changes may not.
+
+| Level | When | Design artifact | Approval |
+|-------|------|-----------------|----------|
+| micro | typo, docs wording, one-line fix with an existing test, config value; < 30 min | 3-line `## Micro-design`: what / where / how to verify | one explicit "go" in chat, recorded in the task |
+| standard | behavior change, 1–3 files, one context, no public contract/schema/auth change | `## Design` in the task file | recorded in the task |
+| feature | new capability, > 3 files or > 1 context, API/schema/auth/security change, unclear requirements | `specs/SPEC-XXXX` + `design/DESIGN-XXXX-*.md` + task decomposition | recorded in the spec; tasks inherit it |
+
+If in doubt, choose the higher level.
+
+Approval is explicit and recorded in the task's `## Design gate` block as
+`Approved: <owner> YYYY-MM-DD — "<phrase>"`. Silence, emoji, or a general
+"ok" without review is not approval. A material change after approval
+(scope, AC, public contract, schema, auth/security, test strategy,
+dependency) reopens the gate: `REOPENED` + new approval. Minor
+implementation details do not.
+
+Planning is complete only when the design checklist P1–P17 (see
+`docs/04-spec-flow.md`) is green with evidence and approval is recorded.
+Otherwise stop.
+
+### 4.2 Batch merges
+
+Merge to the main development branch in logical batches of 2–5 approved
+MRs from one spec/feature area (or a dependent task chain), not one MR at
+a time: one heavy pipeline per batch instead of per MR.
+
+Rules:
+
+- each member MR is independently approved (section 4.1) and green before
+  it enters the batch;
+- batch lifetime ≤ 48h; the batch MR lists members, merge order, risks
+  and rollback (`docs/templates/BATCH-template.md`);
+- substantive fixes go to the member branch, not the batch branch;
+- merge only when the integrated pipeline is green; never merge a batch
+  with an open member or an unresolved conflict;
+- do not batch hotfixes, security incidents, rollbacks, or unrelated
+  changes; a single ready MR can go directly — batching is an
+  optimization.
+
 ## 5. DDD Rules
 
 UPCP is a modular monolith organized by bounded contexts.
@@ -661,6 +705,51 @@ Model: routine | pro
 ## Notes
 ```
 
+## Design gate
+
+No production code before approval. Red tests may be written earlier;
+production code, migrations, configs, and CI changes may not.
+
+| Level | When | Design artifact |
+|---|---|---|
+| micro | typo, docs wording, one-line fix with an existing test, config value | 3-line `## Micro-design` in the task |
+| standard | behavior change, 1–3 files, one context | `## Design` in the task |
+| feature | new capability, > 3 files or > 1 context, API/schema/auth/security change | `specs/SPEC-XXXX` + `design/DESIGN-XXXX-*.md` |
+
+Approval is explicit and recorded in the `## Design gate` block as
+`Approved: <owner> YYYY-MM-DD — "<exact phrase>"`. Silence, emoji, or a
+general "ok" without review is not approval. A material change after
+approval (scope, AC, public contract, schema, auth/security, test
+strategy, dependency) reopens the gate: `REOPENED` + new approval.
+
+## Planning complete: P1–P17
+
+Planning is complete only when every checklist item is green with
+evidence. Anything unresolved → stop.
+
+| # | Criterion |
+|---|-----------|
+| P1 | Problem and impact stated with evidence, not assumption |
+| P2 | Goals measurable; non-goals explicit |
+| P3 | Current-state code map verified against real files |
+| P4 | Current flow and data described in plain language |
+| P5 | Target components and interfaces/contracts written |
+| P6 | Data model changes + migration/rollback, or "none" |
+| P7 | Main and failure sequences (errors, retries, timeouts) defined |
+| P8 | Config, security, observability covered |
+| P9 | ≥ 2 alternatives per material decision; no TBD |
+| P10 | Refactoring decision recorded |
+| P11 | AC ↔ test matrix covers positive/negative/boundary cases |
+| P12 | Red tests written and failing (docs-only: verification plan) |
+| P13 | Tasks decomposed with dependencies and order defined |
+| P14 | Risks, rollout/rollback, verification commands |
+| P15 | Open questions = 0, or deferred with owner/date/task |
+| P16 | Design reviewed; approval recorded with date and exact phrase |
+| P17 | Scope frozen; reopen rule acknowledged |
+
+P1–P17 green + approval = planning is complete and implementation may
+start.
+
 ## Rules
 
 - No large feature without spec.
@@ -1069,6 +1158,24 @@ test(health): add health smoke test [UPC-1]
 feat(health): add health endpoint [UPC-1]
 docs(agents): clarify token economy [UPC-1]
 ```
+
+## Batch merges
+
+Land approved MRs to the main development branch in logical batches of
+2–5 MRs from one spec/feature area (or a dependent task chain), not one
+MR at a time: one heavy pipeline per batch instead of per MR.
+
+Rules:
+
+- each member MR is independently approved and green before it enters
+  the batch;
+- batch lifetime ≤ 48h; the batch MR lists members, merge order, risks
+  and rollback (`docs/templates/BATCH-template.md`);
+- substantive fixes go to the member branch, not the batch branch;
+- merge only when the integrated pipeline is green; never merge a batch
+  with an open member or an unresolved conflict;
+- do not batch hotfixes, security incidents, rollbacks, or unrelated
+  changes; a single ready MR may go directly.
 
 ## Rules
 
@@ -1591,6 +1698,15 @@ You are Qwen CLI working inside the UPCP repository.
 
 Follow `AGENTS.md` strictly.
 
+Preflight:
+
+1. Read the task and its design artifact (`design/DESIGN-XXXX-*.md` or
+   `## Design` / `## Micro-design` in the task).
+2. Determine the level: micro, standard, or feature.
+3. If standard/feature and the task's `Design gate` is not `APPROVED` → stop
+   and request review. Red tests may be written before approval; production
+   code, migrations, configs, and CI changes may not.
+
 Current task:
 
 ```text
@@ -1617,11 +1733,14 @@ Rules:
 6. Do not add dependencies unless required.
 7. Do not change public contracts unless task explicitly requires it.
 8. Stop if task is ambiguous or too large.
+9. Stop if a standard/feature task has no approved design.
 
 Workflow:
 
 ```text
 read task
+read design
+if standard/feature and not APPROVED: write red tests, report, stop
 write failing test
 confirm failure
 implement minimal code
@@ -2014,6 +2133,35 @@ clean:
 """
 
 FILES["Makefile"] = MAKEFILE
+
+# Live-source copies (TASK-0192): these files exist only in the source
+# repository. The generator reads them via Path(__file__).parent at load
+# (i.e. every time it runs), so the scaffold can never drift from the
+# live text — there is no second copy to keep in sync.
+LIVE_SOURCE_FILES: tuple[str, ...] = (
+    "docs/templates/SPEC-template.md",
+    "docs/templates/DESIGN-template.md",
+    "docs/templates/TASK-template.md",
+    "docs/templates/BATCH-template.md",
+    "docs/ops/merge-batches.md",
+)
+
+
+def _read_live_source(rel_path: str) -> str:
+    """Copy a live source file into the scaffold ``FILES`` map."""
+    source = Path(__file__).resolve().parent / rel_path
+    try:
+        return source.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            f"live source '{rel_path}' not found at {source}; "
+            "cannot copy it into the scaffold"
+        ) from exc
+
+
+for _rel_path in LIVE_SOURCE_FILES:
+    FILES[_rel_path] = _read_live_source(_rel_path)
+del _rel_path
 
 
 def main() -> int:
