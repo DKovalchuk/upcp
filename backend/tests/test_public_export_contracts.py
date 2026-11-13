@@ -6,14 +6,14 @@ or a masked CI variable), and security test artifacts must not embed
 expired-but-real JWTs from the local test stack.
 """
 
-import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests import _secret_scan as SECRET_SCANNER
+from tests._paths import ROOT
 
 STAGE_COMPOSE = ROOT / "docker-compose.stage.yml"
 ENV_STAGE = ROOT / ".env.stage"
@@ -23,7 +23,18 @@ GITIGNORE = ROOT / ".gitignore"
 # Real (expired, local-stack) secret that lived hardcoded in the stage files.
 LEAKED_STAGE_SECRET = "REDACTED_STAGE_SECRET"
 
-JWT_PATTERN = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+JWT_PATTERN = SECRET_SCANNER.JWT_PATTERN
+
+
+def test_export_contract_uses_the_shared_scanner() -> None:
+    """TASK-0205 D1: the JWT pattern lives in `tests._secret_scan`, not here."""
+    from tests import _secret_scan
+
+    assert _secret_scan.JWT_PATTERN.search('{"jwt": "eyJ_REDACTED.payload_REDACTED.signature_REDACTED"}'), (
+        "shared scanner lost the JWT pattern"
+    )
+    assert JWT_PATTERN.pattern == _secret_scan.JWT_PATTERN.pattern, "local copy drifted"
+
 
 SECURITY_ARTIFACT_DIRS = (
     ROOT / "tests" / "security" / "reports",

@@ -7,6 +7,14 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Agents — Role catalog polish (TASK-0205)
+- One shared secret scanner (`tests/_secret_scan.py`, JWT included) and one shared `tests/_paths.py` replace two ad-hoc copies and repeated `parents[2]`
+- `git check-ignore` runs once per suite with `--stdin -z` instead of one spawn per role file
+- The fan-out contract (separator, `чисто`, verdict markers) is checked inside the header block only; `aspect-reviewer` now defines the sentinel inside its format block
+- `app_info` reads `app.version` — the fourth version copy in `main.py` is gone, guarded by a label-level test
+- Canonical commands pinned in `qa-engineer`; `lsp` stays privileged (recorded decision)
+- Red 7 failed → green 45 contract tests; full backend 1691 passed; catalog now has 21 checks (was 16)
+
 ### Process — Promote gate hardening (DESIGN-0202, TASK-0202)
 - `track-sync.sh` ignores `TRACK_SYNC_NOW`/`TRACK_SYNC_MAX_AGE_HOURS` when `CI` is set (an MR can edit its own pipeline variables); the self-test opts in with `TRACK_SYNC_SELFTEST=1`
 - `--assert-sha` prints `sha=<HEAD> expected=<CI_COMMIT_SHA>` and fails the gate on mismatch; all three gate jobs run it
