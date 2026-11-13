@@ -14,7 +14,8 @@ from pathlib import Path
 
 import yaml
 
-_ROOT = Path(__file__).resolve().parents[2]
+from tests._paths import ROOT as _ROOT
+
 _CI = yaml.safe_load((_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))
 _TRACK = "/^track\\//"
 _SPIKE = "/^spike\\//"
