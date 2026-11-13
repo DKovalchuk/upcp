@@ -29,13 +29,22 @@ VERDICT = {
     "profile": "verdict",
     "verdict": "regressed",
     "reference": {"kind": "rolling_median", "samples": 3},
-    "meta": {"commit_sha": "abc123", "pipeline_id": 510,
-             "pipeline_url": "http://gitlab.local:8929/p/510"},
-    "aggregate": {"p95_ms": 320.0, "p99_ms": 400.0, "rps": 45.0,
-                  "error_rate_pct": 0.0},
-    "deltas": [{"scenario": "GET /api/v1/projects", "metric": "p95_ms",
-                "reference": 200.0, "current": 320.0, "change_pct": 60.0,
-                "status": "regressed"}],
+    "meta": {
+        "commit_sha": "abc123",
+        "pipeline_id": 510,
+        "pipeline_url": "http://gitlab.local:8929/p/510",
+    },
+    "aggregate": {"p95_ms": 320.0, "p99_ms": 400.0, "rps": 45.0, "error_rate_pct": 0.0},
+    "deltas": [
+        {
+            "scenario": "GET /api/v1/projects",
+            "metric": "p95_ms",
+            "reference": 200.0,
+            "current": 320.0,
+            "change_pct": 60.0,
+            "status": "regressed",
+        }
+    ],
     "thresholds": {"p95_pct": 20.0},
     "history": {"available": True, "entries_used": 3},
     "gate_policy": "advisory",
@@ -80,31 +89,51 @@ class FakeGitLab:
 
     def client(self) -> PR.GitLabClient:
         transport = httpx.MockTransport(self.handler)
-        return PR.GitLabClient(
-            "http://gitlab.local:8929", "test-token", transport=transport
-        )
+        return PR.GitLabClient("http://gitlab.local:8929", "test-token", transport=transport)
 
 
 def pipeline_responses() -> dict[tuple[str, str], tuple[int, object]]:
     base = f"/api/v4/projects/{PROJECT_ID}"
     return {
-        ("GET", f"{base}/pipelines"): (200, [
-            {"id": 510, "sha": "abc123", "source": "push",
-             "created_at": "2026-11-13T08:00:00Z", "ref": "develop"},
-        ]),
-        ("GET", f"{base}/pipelines/510/jobs"): (200, [
-            {"id": 7777, "name": "perf:verdict", "status": "success"},
-        ]),
+        ("GET", f"{base}/pipelines"): (
+            200,
+            [
+                {
+                    "id": 510,
+                    "sha": "abc123",
+                    "source": "push",
+                    "created_at": "2026-11-13T08:00:00Z",
+                    "ref": "develop",
+                },
+            ],
+        ),
+        ("GET", f"{base}/pipelines/510/jobs"): (
+            200,
+            [
+                {"id": 7777, "name": "perf:verdict", "status": "success"},
+            ],
+        ),
         ("GET", f"{base}/jobs/7777/artifacts/perf-verdict.json"): (200, VERDICT),
         ("GET", f"{base}/jobs/7777/artifacts/perf-verdict.md"): (200, "# Perf report\n"),
-        ("GET", f"{base}/repository/compare"): (200, {
-            "commits": [{"id": "abc123", "title": "feat: something"}],
-            "diffs": [{"new_path": "backend/app/x.py", "new_file": False}],
-        }),
-        ("GET", f"{base}/merge_requests"): (200, [
-            {"iid": 148, "title": "feat: something", "state": "merged",
-             "merge_commit_sha": "abc123", "merged_at": "2026-11-13T07:50:00Z"},
-        ]),
+        ("GET", f"{base}/repository/compare"): (
+            200,
+            {
+                "commits": [{"id": "abc123", "title": "feat: something"}],
+                "diffs": [{"new_path": "backend/app/x.py", "new_file": False}],
+            },
+        ),
+        ("GET", f"{base}/merge_requests"): (
+            200,
+            [
+                {
+                    "iid": 148,
+                    "title": "feat: something",
+                    "state": "merged",
+                    "merge_commit_sha": "abc123",
+                    "merged_at": "2026-11-13T07:50:00Z",
+                },
+            ],
+        ),
         ("POST", f"{base}/issues/321/notes"): (201, {"id": 9001}),
         ("POST", f"{base}/merge_requests/148/notes"): (201, {"id": 9002}),
     }
@@ -150,11 +179,19 @@ def test_prepare_writes_bounded_pack(tmp_path: Path):
 def test_prepare_caps_backlog(tmp_path: Path):
     base = f"/api/v4/projects/{PROJECT_ID}"
     responses = pipeline_responses()
-    responses[("GET", f"{base}/pipelines")] = (200, [
-        {"id": 510 + i, "sha": f"sha{i}", "source": "push",
-         "created_at": "2026-11-13T08:00:00Z", "ref": "develop"}
-        for i in range(9)
-    ])
+    responses[("GET", f"{base}/pipelines")] = (
+        200,
+        [
+            {
+                "id": 510 + i,
+                "sha": f"sha{i}",
+                "source": "push",
+                "created_at": "2026-11-13T08:00:00Z",
+                "ref": "develop",
+            }
+            for i in range(9)
+        ],
+    )
     fake = FakeGitLab(responses)
     PR.main(
         ["prepare", "--state", str(state_file(tmp_path)), "--out", str(tmp_path / "out")],
@@ -169,8 +206,16 @@ def test_publish_dry_run_makes_no_writes(tmp_path: Path, capsys):
     text = tmp_path / "assessment.md"
     text.write_text("### verdict\n\nBody with numbers from verdict.json.\n")
     rc = PR.main(
-        ["publish", "--state", str(state_file(tmp_path)), "--pipeline", "510",
-         "--text", str(text), "--dry-run"],
+        [
+            "publish",
+            "--state",
+            str(state_file(tmp_path)),
+            "--pipeline",
+            "510",
+            "--text",
+            str(text),
+            "--dry-run",
+        ],
         client=fake.client(),
     )
     assert rc == 0
@@ -184,8 +229,7 @@ def test_publish_posts_journal_and_mr_notes_and_marks_processed(tmp_path: Path):
     text.write_text("### verdict\n\nBody.\n")
     state_path = state_file(tmp_path)
     rc = PR.main(
-        ["publish", "--state", str(state_path), "--pipeline", "510",
-         "--text", str(text)],
+        ["publish", "--state", str(state_path), "--pipeline", "510", "--text", str(text)],
         client=fake.client(),
     )
     assert rc == 0
@@ -203,8 +247,7 @@ def test_publish_dedups_already_processed_pipeline(tmp_path: Path):
     text.write_text("### verdict\n\nBody.\n")
     state_path = state_file(tmp_path, processed=[510])
     rc = PR.main(
-        ["publish", "--state", str(state_path), "--pipeline", "510",
-         "--text", str(text)],
+        ["publish", "--state", str(state_path), "--pipeline", "510", "--text", str(text)],
         client=fake.client(),
     )
     assert rc == 0
@@ -215,15 +258,15 @@ def test_publish_partial_failure_keeps_pipeline_unprocessed(tmp_path: Path):
     responses = pipeline_responses()
     # MR note fails, journal note succeeds
     responses[("POST", f"/api/v4/projects/{PROJECT_ID}/merge_requests/148/notes")] = (
-        500, {"message": "boom"},
+        500,
+        {"message": "boom"},
     )
     fake = FakeGitLab(responses)
     text = tmp_path / "assessment.md"
     text.write_text("### verdict\n\nBody.\n")
     state_path = state_file(tmp_path)
     rc = PR.main(
-        ["publish", "--state", str(state_path), "--pipeline", "510",
-         "--text", str(text)],
+        ["publish", "--state", str(state_path), "--pipeline", "510", "--text", str(text)],
         client=fake.client(),
     )
     assert rc != 0, "partial publish must be reported"
@@ -236,8 +279,7 @@ def test_publish_rejects_text_without_required_sections(tmp_path: Path):
     text = tmp_path / "assessment.md"
     text.write_text("model returned prose without the template\n")
     rc = PR.main(
-        ["publish", "--state", str(state_file(tmp_path)), "--pipeline", "510",
-         "--text", str(text)],
+        ["publish", "--state", str(state_file(tmp_path)), "--pipeline", "510", "--text", str(text)],
         client=fake.client(),
     )
     assert rc == 2
