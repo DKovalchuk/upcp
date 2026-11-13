@@ -204,6 +204,10 @@ Grafana renders `dashboards/dev/perf-trends.json` through the dev-only
 provider. Every push step is best-effort: an unreachable contour never fails
 the pipeline, and the verdict artifacts remain the source of truth.
 
+Provisioning files under `observability/grafana/` must be world-readable
+(`0644`): Grafana runs as an unprivileged user and refuses to boot with
+"permission denied" on a `0600` provider file (hit live on 2026-11-13).
+
 ## 4. Grafana
 
 ### 4.1 Datasource provisioning

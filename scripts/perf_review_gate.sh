@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Gate for the durable perf-review Scheduled Task (SPEC-0035 / TASK-0217).
+#
+# Runs outside the model at every fire and prints only when unprocessed
+# verdict artifacts exist; a silent exit 0 skips the turn entirely.
+# PATH-independent on purpose: the daemon environment may have no `python`
+# (only `python3`), so prefer the project venv and fall back to python3.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+PYTHON="${PERF_REVIEW_PYTHON:-}"
+if [ -z "$PYTHON" ]; then
+  if [ -x ".venv/bin/python" ]; then
+    PYTHON=".venv/bin/python"
+  else
+    PYTHON="python3"
+  fi
+fi
+
+exec "$PYTHON" scripts/perf_review.py gate \
+  --state "${PERF_REVIEW_STATE:-.qwen/state/perf-review.json}"

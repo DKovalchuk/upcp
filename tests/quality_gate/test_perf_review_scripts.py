@@ -10,6 +10,7 @@ through this tested CLI. HTTP is mocked with `httpx.MockTransport`.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -241,3 +242,9 @@ def test_publish_rejects_text_without_required_sections(tmp_path: Path):
     )
     assert rc == 2
     assert not [r for r in fake.requests if r[0] == "POST"]
+
+
+def test_gate_wrapper_is_executable():
+    script = REPO_ROOT / "scripts" / "perf_review_gate.sh"
+    assert script.is_file(), "gate wrapper is missing"
+    assert os.access(script, os.X_OK), "gate wrapper must be executable"

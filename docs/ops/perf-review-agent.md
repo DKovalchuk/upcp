@@ -32,9 +32,11 @@ Create one durable task in `qwen serve` (Web Shell → Scheduled Tasks, or
 
 - **Schedule**: every 30 minutes (`*/30 * * * *`); avoid `:00`/`:30` if
   jitter-free timing matters — pick `7,37 * * * *` instead.
-- **Gate command**: `python scripts/perf_review.py gate --state .qwen/state/perf-review.json`
-  — prints `due: N pipeline(s)` only when unprocessed verdicts exist; a silent
-  exit 0 skips the turn entirely.
+- **Gate command**: `scripts/perf_review_gate.sh` — prints `due: N pipeline(s)`
+  only when unprocessed verdicts exist; a silent exit 0 skips the turn
+  entirely. The wrapper picks the project venv (or `python3`) because the
+  daemon PATH may have no `python`; `PERF_REVIEW_STATE` overrides the state
+  path.
 - **Prompt**: `Use the perf-review skill: prepare the packs, write one
   assessment per pipeline from the template, publish each with
   scripts/perf_review.py, then summarize verdicts and publication targets.`
@@ -98,7 +100,7 @@ writes nothing.
 ## 8. Verification
 
 ```bash
-python scripts/perf_review.py gate --state .qwen/state/perf-review.json   # silent when idle
+scripts/perf_review_gate.sh                                              # silent when idle
 python scripts/perf_review.py prepare --state ... --out /tmp/review-pack  # packs appear
 python scripts/perf_review.py publish --state ... --pipeline <id> --text <file> --dry-run
 ```
