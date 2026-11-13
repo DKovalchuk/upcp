@@ -154,6 +154,7 @@ Every batch gets a row:
 
 | Batch ID | Date | Area/Spec | Members | Batch MR | Freeze SHA | Develop pipeline | Result | Notes |
 |----------|------|-----------|---------|----------|------------|------------------|--------|-------|
+| BATCH-20261112-dev-infra-hardening | 2026-11-13 | dev-infra backlog: SPEC-0030 / 0032 / 0033 | !147 (TASK-0202), !148 (TASK-0205), !149 (TASK-0192), !150 (TASK-0204) | !151 | `4a85ebd` | #659 success (16 jobs: quality:gate, build, deploy:dev, docs:contracts, kb:eval) | merged `e628788` | pilot 1/2; merge ran with the owner session (`GITLAB_HOST=gitlab.local:8929`) — protected `develop` needs Maintainer (TASK-0202 H1); dev `:3073` `/health` ok, root 200 |
 
 Metrics for the retrospective (TASK-0195):
 

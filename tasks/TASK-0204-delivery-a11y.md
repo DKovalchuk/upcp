@@ -2,7 +2,8 @@
 
 **Spec:** — (находки аудита)
 **Design:** `## Design` в задаче (standard)
-**Status:** ready_for_review
+**Status:** DONE 2026-11-13 — member !150 → batch, batch MR !151 →
+develop `e628788`, develop #659 all-green, dev `:3073` healthy
 **Level:** standard
 **Source:** pilot frontend-developer 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11
@@ -160,4 +161,4 @@ navigation`) Delivery не трогают. Полный набор 502 тест�
 
 - [x] AC1–AC5 с evidence.
 - [x] Design записан и утверждён до кода.
-- [ ] PROJECT_STATUS/CHANGELOG.
+- [x] PROJECT_STATUS/CHANGELOG.

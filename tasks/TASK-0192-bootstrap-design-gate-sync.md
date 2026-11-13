@@ -2,7 +2,8 @@
 
 **Spec:** `specs/SPEC-0030-design-gate.md` (AC9)
 **Design:** `design/DESIGN-0030-design-gate.md` §5
-**Status:** ready_for_review
+**Status:** DONE 2026-11-13 — member !149 → batch, batch MR !151 →
+develop `e628788`, develop #659 all-green, dev `:3073` healthy
 **Level:** standard
 **Depends on:** TASK-0190
 **Created:** 2026-11-08

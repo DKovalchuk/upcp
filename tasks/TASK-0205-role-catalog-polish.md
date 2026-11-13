@@ -3,7 +3,8 @@
 **Spec:** `specs/SPEC-0033-agent-role-catalog.md`
 **Design:** `design/DESIGN-0033-agent-role-catalog.md` + `## Design` ниже
 (approved 2026-11-12)
-**Status:** ready_for_review
+**Status:** DONE 2026-11-13 — member !148 → batch, batch MR !151 →
+develop `e628788`, develop #659 all-green, dev `:3073` healthy
 **Level:** standard
 **Source:** fan-out ревью 2026-11-11 (8 агентов, 7/7 аспектов; TASK-0199)
 **Created:** 2026-11-11
