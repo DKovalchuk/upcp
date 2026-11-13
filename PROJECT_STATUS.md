@@ -218,6 +218,20 @@ pending). AC3 (гейт без `…/features → 500`) подтверждает�
 `develop`-пайплайне после мержа — гейт не запускается на MR.
 TASK-0210 **DONE 2026-11-13**, ветка `feature/TASK-0210-project-create-race`.
 
+**Quality — контур охоты за гонками (SPEC-0036, 2026-11-13, Phase 1)**:
+предложение владельца оформлено в `specs/SPEC-0036-race-hunting-contour.md`
++ `design/DESIGN-0036-race-hunting-contour.md` + задачи TASK-0219…0224.
+Решения владельца: ночной контур как основной + smoke-подмножество в
+`quality:gate`, отдельная роль `race-hunter` (чёрный ящик по allowlist),
+пилот без потолка токенов, пилот M0 — T1 (`POST /projects`) + T6 (`claim`).
+Диагноз: профиль `concurrency` существует (`profiles.yaml:113-123`), но
+гейт берёт `smoke|load` (`.gitlab-ci.yml:590-596`), а `race_claim` принимает
+любой `200/201/409/403` (`scenario_concurrency.py:57-69`) при
+`error_rate_pct: 15.0` — оракула нет. Red-кадр: `tests/race/` — **5 failed**
+(нет `runner.py`, `oracles.py`, гипотез, маркера, ключа `race` в
+`build_report`). Design Gate **не пройден**: нужна фраза
+«Утверждаю SPEC-0036 и TASK-0219…0224». Production-код и CI не менялись.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`
