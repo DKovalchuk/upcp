@@ -592,7 +592,9 @@ quality:gate:
       if [ "$QUALITY_PROFILE" = "full" ]; then
         CHAOS_P=full; SEC_P=full; PERF_P=load
       else
-        CHAOS_P=quick; SEC_P=baseline; PERF_P=smoke
+        # verdict profile (3×45 s, median) is the per-merge measurement the
+        # advisory verdict job consumes and labels — keep both in lockstep
+        CHAOS_P=quick; SEC_P=baseline; PERF_P=verdict
       fi
     # Root suite: 3 specs call the API directly (nginx.test.conf does not
     # proxy /openapi.json, /metrics) → E2E_API_BASE; SPA login goes same-origin
@@ -613,8 +615,8 @@ quality:gate:
       echo "RCs: e2e=$RC_E2E e2e_fe=$RC_E2E_FE chaos=$RC_CHAOS security=$RC_SEC perf=$RC_PERF"
       GATE=$RC_E2E
       for rc in $RC_E2E_FE $RC_CHAOS $RC_SEC; do [ "$rc" -gt "$GATE" ] && GATE=$rc; done
-      # perf gates only on quick (smoke must pass); the nightly load profile is
-      # the known-honest-red SLO run (TASK-0140) → report-only, never gates
+      # perf gates only on quick (the verdict profile must pass); the nightly
+      # load profile is the known-honest-red SLO run (TASK-0140) → report-only
       if [ "$QUALITY_PROFILE" = "quick" ] && [ "$RC_PERF" -gt "$GATE" ]; then GATE=$RC_PERF; fi
       echo "quality gate exit: $GATE"
       exit $GATE

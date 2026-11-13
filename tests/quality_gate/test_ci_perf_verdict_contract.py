@@ -79,3 +79,10 @@ def test_gate_rc_does_not_include_verdict(ci: dict):
     script = "\n".join(ci["quality:gate"].get("script") or [])
     assert "perf:verdict" not in script
     assert "RC_VERDICT" not in script
+
+
+def test_gate_quick_tier_runs_the_verdict_profile(ci: dict):
+    """The gate's measurement and the job's label must not diverge (D4)."""
+    script = "\n".join(ci["quality:gate"].get("script") or [])
+    assert "PERF_P=verdict" in script, "quick gate must run the verdict profile"
+    assert "PERF_P=smoke" not in script, "smoke is not the per-merge measurement"
