@@ -1,0 +1,17 @@
+# Dashboard provider — dev-only dashboards (SPEC-0035 / TASK-0216).
+# Mounted only by the root docker-compose.yml (dev contour): the perf trends
+# dashboard reads the dev pushgateway, which test/stage do not run — keeping
+# it here avoids permanently empty panels on stage (TASK-0182 lesson).
+
+apiVersion: 1
+
+providers:
+  - name: UPCP Dev
+    orgId: 1
+    folder: UPCP Dev
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards/dev
+      foldersFromFilesStructure: false

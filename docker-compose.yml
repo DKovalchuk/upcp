@@ -94,6 +94,18 @@ services:
       - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-dev-data:/prometheus
 
+  # Perf verdict metrics (SPEC-0035 / TASK-0215): the CI `perf:verdict` job
+  # PUTs upcp_perf_* gauges here after each run; Prometheus scrapes them via
+  # job upcp-pushgateway and Grafana renders dashboards/dev/perf-trends.json.
+  # Test contour keeps its own pushgateway (39092) for the security suite.
+  pushgateway:
+    image: prom/pushgateway:latest
+    restart: unless-stopped
+    profiles:
+      - observability
+    ports:
+      - "127.0.0.1:${UPCP_PORT_PUSHGATEWAY:-39098}:9091"
+
   grafana:
     image: grafana/grafana:latest
     restart: unless-stopped
@@ -110,7 +122,11 @@ services:
       # TASK-0182).
       - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./observability/grafana/provisioning/dashboards/common.yaml:/etc/grafana/provisioning/dashboards/common.yaml:ro
+      - ./observability/grafana/provisioning/dashboards/dev.yaml:/etc/grafana/provisioning/dashboards/dev.yaml:ro
       - ./observability/grafana/dashboards/common:/etc/grafana/dashboards/common:ro
+      # dev-only dashboards: the perf trends panel reads the dev pushgateway,
+      # which test/stage do not run (SPEC-0035 / TASK-0216)
+      - ./observability/grafana/dashboards/dev:/etc/grafana/dashboards/dev:ro
       - grafana-dev-data:/var/lib/grafana
 
   loki:

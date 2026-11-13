@@ -114,7 +114,9 @@ def test_no_new_scheduled_jobs() -> None:
         for name, job in _CI.items()
         if ":" in name and isinstance(job, dict) and "schedule" in _if_values(job)
     }
-    assert scheduled == {"quality:gate"}, f"unexpected scheduled jobs: {scheduled}"
+    # Every scheduled job is a deliberate decision: adding one here is the
+    # review point (perf:verdict — advisory nightly load profile, SPEC-0035).
+    assert scheduled == {"quality:gate", "perf:verdict"}, f"unexpected scheduled jobs: {scheduled}"
 
 
 def test_track_sync_self_test_passes() -> None:

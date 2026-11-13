@@ -251,3 +251,29 @@ Colors: pass=green, fail=red
 | Review backlog | in_review_count > 20 for 15m | warning |
 | Auth failure spike | auth_failures > 100 in 5m | critical |
 | DB pool exhausted | idle_connections < 2 for 5m | warning |
+
+## Perf Trends (SPEC-0035 / TASK-0216)
+
+**UID:** `upcp-perf-trends` · **File:** `observability/grafana/dashboards/dev/perf-trends.json`
+· **Provider:** `provisioning/dashboards/dev.yaml` (folder **UPCP Dev**, mounted
+only by the dev compose) · **Data source:** Prometheus (dev) via the
+`${datasource}` variable.
+
+Panels render CI perf-run results pushed to the dev pushgateway by the
+`perf:verdict` job — not runtime app metrics:
+
+| Panel | Query (zero-safe) |
+|---|---|
+| Verdict timeline | `upcp_perf_verdict{profile=~"$profile"}` |
+| P95 / P99 by scenario | `topk(8, upcp_perf_p95_ms\|p99_ms{...})` |
+| Throughput | `sum by (scenario) (upcp_perf_rps{...})` |
+| Error rate | `max by (scenario) (upcp_perf_error_rate_pct{...})` |
+| SLO pass ratio | `max(upcp_perf_slo_pass_ratio{...})` |
+| Requests in last run | `sum(upcp_perf_requests_total{...})` |
+| Last runs table | `upcp_perf_run_info{...}` (commit_sha, pipeline_id labels) |
+
+Each panel wraps the expression in `or vector(0)` so an empty pushgateway
+renders 0, never `No data`. The dashboard lives outside `dashboards/common`
+because stage/test do not run a pushgateway (TASK-0182 lesson: no permanently
+empty panels). A contract test asserts every metric referenced here is emitted
+by `tests/performance/verdict.build_push_body`.

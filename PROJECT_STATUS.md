@@ -13,6 +13,35 @@ reopen gate. Правила: `AGENTS.md` §4.1, `docs/04-spec-flow.md`, шабл
 TASK-0192 (bootstrap sync). TASK-0190/0191 DONE 2026-11-08; evidence —
 V1–V5 в `tasks/TASK-0190-design-gate-rules.md`.
 
+**Quality gate — SPEC-0035 performance assessment (2026-11-13, design
+review pending)**: этап `perf:verdict` в develop-пайплайне — детерминированный
+вердикт `improved/neutral/regressed/insufficient_data` на каждый мерж
+(advisory), история через carry-forward артефакта (`perf-history.json`, ≤5),
+Pushgateway в dev-контуре → Grafana «Perf Trends» (dev-only provider), ночной
+load через тот же путь, LLM-агент (`.qwen/skills/perf-review` +
+`scripts/perf_review.py`, durable Scheduled Task в `qwen serve`) публикует
+оценку в журнал-issue и заметки на слитых MR. Инструментарий GitLab
+инвентаризирован (`docs/ops/gitlab-tooling.md`). Артефакты Phase 1:
+`specs/SPEC-0035-quality-gate-perf-assessment.md`,
+`design/DESIGN-0035-quality-gate-perf-assessment.md`, TASK-0212…0218.
+Design Gate **approved** Dmitry 2026-11-13 — «Подтверждаю.»; реализация
+TASK-0213…0218 в ветке `feature/SPEC-0035-perf-assessment` (MR !153):
+движок вердикта (16 тестов), CI-джоб (5 контрактных), pushgateway dev +
+Engine-API join (3), дашборд (4), агент (9) — **47 passed** в
+`tests/quality_gate`, ruff clean; rc=0 на fixture-репетиции. Red-кадр:
+11 failed + 2 collection error (`design/DESIGN-0035` §4.2). Первый live-прогон 2026-11-13 (локальный стек :38080, 3×45 s): вердикт
+`regressed` (reference = baseline), push в pushgateway 39098, в Prometheus
+`upcp_perf_verdict{profile="verdict"}=-1` и p95 по сценариям, дашборд
+`upcp-perf-trends` загружен в папку **UPCP Dev**; gate агента — `due: 5
+pipeline(s)`, `prepare` — 0 паков (в реальных пайплайнах ещё нет
+`perf:verdict`-артефактов). Найдены и исправлены два дефекта: `python` нет в
+PATH демона (gate-обёртка `scripts/perf_review_gate.sh`) и provisioning-файлы
+создавались `0600` (Grafana не стартовала; требуется `0644`). Durable
+Scheduled Task зарегистрирован в `qwen serve` (`qm7xthh6`, cron `7,37 * * * *`).
+TASK-0215/0216 — done; TASK-0214 (live история/артефакты) и TASK-0217 (первый
+publish) ждут первого develop-пайплайна после батча. Baseline-документ `docs/testing/performance-baselines.md`
+готов, TASK-0163 закрыт.
+
 **Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут
 логическими батчами 2–5 одной спеки/области (≤ 48 ч) через
 `batch/<area>-<slug>` и один batch MR; member MR retarget; тяжёлый

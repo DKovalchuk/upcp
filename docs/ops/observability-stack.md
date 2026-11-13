@@ -182,6 +182,32 @@ Push is best-effort (`PUSHGATEWAY_URL`, default
 suite exit code. Grafana dashboard: `dashboards/test/security.json`
 (uid `upcp-test-security`).
 
+### 3.3a Pushgateway (perf verdict results — dev contour)
+
+SPEC-0035 adds a second Pushgateway to the **dev** contour (the test one
+above is security-only, port 39092):
+
+```yaml
+pushgateway:
+  image: prom/pushgateway:latest
+  ports:
+    - "127.0.0.1:${UPCP_PORT_PUSHGATEWAY:-39098}:9091"
+  profiles:
+    - observability
+```
+
+The `perf:verdict` CI job joins `upcp-dev_default` through the Docker Engine
+API and PUTs `upcp_perf_*` gauges (grouping key
+`/metrics/job/upcp_perf/profile/<profile>`); `observability/prometheus-dev.yml`
+scrapes `pushgateway:9091` in job `upcp-pushgateway` with `honor_labels: true`.
+Grafana renders `dashboards/dev/perf-trends.json` through the dev-only
+provider. Every push step is best-effort: an unreachable contour never fails
+the pipeline, and the verdict artifacts remain the source of truth.
+
+Provisioning files under `observability/grafana/` must be world-readable
+(`0644`): Grafana runs as an unprivileged user and refuses to boot with
+"permission denied" on a `0600` provider file (hit live on 2026-11-13).
+
 ## 4. Grafana
 
 ### 4.1 Datasource provisioning

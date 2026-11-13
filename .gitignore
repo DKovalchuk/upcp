@@ -45,11 +45,15 @@ htmlcov/
 # Docker data
 data/
 
-# Qwen (project role catalog is versioned; local settings/state are not)
+# Qwen (project role catalog and skills are versioned; local settings/state are not)
 .qwen/*
 !.qwen/agents/
 .qwen/agents/*
 !.qwen/agents/*.md
+!.qwen/skills/
+.qwen/skills/*
+!.qwen/skills/*/
+!.qwen/skills/*/*.md
 .qwen-orchestrator/
 
 # Local data

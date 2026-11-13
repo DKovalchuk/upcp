@@ -150,26 +150,31 @@ def run_profile(
     users = profile.get("users", 10)
     spawn_rate = profile.get("spawn_rate", 5)
     run_time = profile.get("run_time", "30s")
+    repeats = max(1, int(profile.get("repeats", 1) or 1))
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     exit_code = 0
 
     for scenario in scenarios:
-        csv_prefix = f"{profile_name}_{scenario}_{timestamp}"
-        html_path = f"{profile_name}_{scenario}_{timestamp}.html" if report else None
+        for repeat in range(repeats):
+            suffix = f"_r{repeat + 1}" if repeats > 1 else ""
+            csv_prefix = f"{profile_name}_{scenario}_{timestamp}{suffix}"
+            html_path = (
+                f"{profile_name}_{scenario}_{timestamp}{suffix}.html" if report else None
+            )
 
-        rc = run_locust(
-            scenario=scenario,
-            users=users,
-            spawn_rate=spawn_rate,
-            run_time=run_time,
-            host=host,
-            csv_prefix=csv_prefix,
-            html_report=html_path,
-        )
-        if rc != 0:
-            exit_code = rc
-            print(f"WARNING: {scenario} failed with exit code {rc}")
+            rc = run_locust(
+                scenario=scenario,
+                users=users,
+                spawn_rate=spawn_rate,
+                run_time=run_time,
+                host=host,
+                csv_prefix=csv_prefix,
+                html_report=html_path,
+            )
+            if rc != 0:
+                exit_code = rc
+                print(f"WARNING: {scenario} failed with exit code {rc}")
 
     # Post-test analysis — run whenever CSVs exist, even on FAILED runs:
     # a failing profile is exactly when the SLO verdict/report matters most
@@ -186,9 +191,19 @@ def run_profile(
             save_baseline as persist_baseline,
         )
 
-        csv_files = sorted(RESULTS_DIR.glob(f"{profile_name}_*_stats.csv"))
+        csv_files = sorted(RESULTS_DIR.glob(f"{profile_name}_*_{timestamp}*_stats.csv"))
+        if not csv_files:
+            csv_files = sorted(RESULTS_DIR.glob(f"{profile_name}_*_stats.csv"))
         if csv_files:
-            results = parse_locust_csv(str(csv_files[-1]))
+            if repeats > 1 and len(csv_files) > 1:
+                # median per scenario across repeats (SPEC-0035)
+                from verdict import aggregate_repeats
+
+                results = aggregate_repeats(
+                    [parse_locust_csv(str(p)) for p in csv_files]
+                )
+            else:
+                results = parse_locust_csv(str(csv_files[-1]))
             slo_checks = check_slo(results)
             regressions = compare_with_baseline(results)
             append_to_trend(results)
