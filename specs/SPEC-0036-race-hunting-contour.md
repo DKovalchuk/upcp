@@ -1,6 +1,6 @@
 # SPEC-0036 — Контур охоты за гонками и конкурентными дефектами
 
-**Status:** design (ждёт Design Gate approval)
+**Status:** approved (2026-11-13)
 **Created:** 2026-11-13
 **Owner:** Dmitry
 **Source:** предложение владельца 2026-11-13 + `docs/drafts/race-hunting-contour.md`
@@ -206,6 +206,6 @@ openapi.json + стенд (изолированный)
 - Open questions: 0 — Q1–Q4 закрыты владельцем 2026-11-13 (место, роль,
   бюджет, пилот); промоушен и триггеры зафиксированы решениями D7/D8
 - Review: Dmitry 2026-11-13 — Q1–Q4 отвечены
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-13 — «Согласен. Подтверждаю.»
 - Approved scope: —
 - Reopen: material change → `REOPENED` + new approval

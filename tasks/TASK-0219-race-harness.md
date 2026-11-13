@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (§2, D5/D6)
-**Status:** backlog
+**Status:** ready
 **Level:** standard
 **Branch:** `feature/TASK-0219-race-harness`
 **Created:** 2026-11-13
@@ -52,4 +52,4 @@
 - Design: `design/DESIGN-0036-race-hunting-contour.md`
 - Red evidence: `tests/race/test_contour_contract.py` — 5 failed (2026-11-13)
 - Open questions: 0
-- Approved: наследуется из SPEC-0036 (ожидается)
+- Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»

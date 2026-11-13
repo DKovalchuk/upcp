@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (§2.2, D4)
-**Status:** backlog
+**Status:** ready
 **Level:** standard
 **Branch:** `feature/TASK-0220-race-uniqueness-claim`
 **Created:** 2026-11-13
@@ -54,4 +54,4 @@
 - Design: `design/DESIGN-0036-race-hunting-contour.md`
 - Red evidence: unit-тесты оракулов пишутся первыми (красные до реализации)
 - Open questions: 0
-- Approved: наследуется из SPEC-0036 (ожидается)
+- Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»

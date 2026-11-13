@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D2, D8, §2.5)
-**Status:** backlog
+**Status:** ready
 **Level:** standard
 **Branch:** `feature/TASK-0222-race-hunt-job`
 **Created:** 2026-11-13
@@ -59,4 +59,4 @@
 - Design: `design/DESIGN-0036-race-hunting-contour.md`
 - Red evidence: n/a — CI-правка; проверка = CI Lint + пробный прогон (V1–V3)
 - Open questions: 0
-- Approved: наследуется из SPEC-0036 (ожидается)
+- Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»

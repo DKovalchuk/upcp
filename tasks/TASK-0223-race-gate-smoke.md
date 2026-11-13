@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D2, `AC8`, §2.2)
-**Status:** backlog
+**Status:** ready
 **Level:** standard
 **Branch:** `feature/TASK-0223-race-gate-smoke`
 **Created:** 2026-11-13
@@ -53,4 +53,4 @@
 - Design: `design/DESIGN-0036-race-hunting-contour.md`
 - Red evidence: `test_quality_gate_aggregates_the_race_suite` — failed (2026-11-13)
 - Open questions: 0
-- Approved: наследуется из SPEC-0036 (ожидается)
+- Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»

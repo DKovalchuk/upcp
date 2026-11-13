@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D1, §2.1)
-**Status:** backlog
+**Status:** ready
 **Level:** standard
 **Branch:** `feature/TASK-0221-race-hunter-role`
 **Created:** 2026-11-13
@@ -58,4 +58,4 @@
 - Design: `design/DESIGN-0036-race-hunting-contour.md` (D1, D9)
 - Red evidence: контракт-тесты пишутся первыми (роли нет → красные)
 - Open questions: 0
-- Approved: наследуется из SPEC-0036 (ожидается)
+- Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»

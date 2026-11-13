@@ -2,9 +2,9 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Level:** feature
-**Status:** review
+**Status:** approved
 **Owner:** Dmitry
-**Approved:** —
+**Approved:** Dmitry 2026-11-13
 
 > Только контракты и решения. Реализация появится в задачах TASK-0219…0224.
 
@@ -208,4 +208,4 @@ O → R: violated? → классификация (повторы) → findings.
 | Date | Event | Who | Phrase |
 |------|-------|-----|--------|
 | 2026-11-13 | Review (Q1–Q4) | Dmitry | место/роль/бюджет/пилот выбраны |
-| — | APPROVED | Dmitry | ожидается |
+| 2026-11-13 | APPROVED | Dmitry | «Согласен. Подтверждаю.» |

@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D7, §2.5)
-**Status:** backlog
+**Status:** ready
 **Level:** standard
 **Branch:** `feature/TASK-0224-race-runbook`
 **Created:** 2026-11-13
@@ -50,4 +50,4 @@
 - Design: `design/DESIGN-0036-race-hunting-contour.md`
 - Red evidence: n/a — документация; проверка V1–V3 (runbook, навигация, линт)
 - Open questions: 0
-- Approved: наследуется из SPEC-0036 (ожидается)
+- Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»
