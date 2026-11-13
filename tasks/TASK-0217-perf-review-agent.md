@@ -84,6 +84,12 @@ pipeline writes prose.
 - Found and fixed: the daemon PATH has no `python` (only `python3`) — the gate
   command failed with exit 127; added `scripts/perf_review_gate.sh` (picks
   `.venv/bin/python`, else `python3`) + wrapper test (48 passed).
+- Scheduled fire 13:37 (local): gate `delivered`, the daemon turn loaded the
+  skill and ran `prepare`; the turn ended after a second `prepare` call
+  without a final summary (no tool response recorded) — open item: investigate
+  the daemon turn cut-off. Gate tightened afterwards: it now prints `due`
+  only for pipelines that actually carry a `perf:verdict` job (`gate` is
+  silent on today's develop).
 - First real gate/prepare run against GitLab: `due: 5 pipeline(s) after #0`;
   `prepare` exits 0 with **0 packs** — no pipeline has `perf:verdict`
   artifacts yet (job exists only on this branch). First publish happens after
