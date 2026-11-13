@@ -201,7 +201,9 @@ API and PUTs `upcp_perf_*` gauges (grouping key
 `/metrics/job/upcp_perf/profile/<profile>`); `observability/prometheus-dev.yml`
 scrapes `pushgateway:9091` in job `upcp-pushgateway` with `honor_labels: true`.
 Grafana renders `dashboards/dev/perf-trends.json` through the dev-only
-provider. Every push step is best-effort: an unreachable contour never fails
+provider. `deploy:dev` layers `docker-compose.dev.yml` over
+`docker-compose.stage.yml` (pushgateway + dev dashboard mounts);
+`deploy:stage` does not use the overlay, so stage gets neither. Every push step is best-effort: an unreachable contour never fails
 the pipeline, and the verdict artifacts remain the source of truth.
 
 Provisioning files under `observability/grafana/` must be world-readable
