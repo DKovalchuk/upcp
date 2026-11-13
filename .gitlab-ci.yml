@@ -651,7 +651,7 @@ perf:verdict:
   timeout: 20 minutes
   variables:
     PROFILE: "verdict"
-    HISTORY_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_DEFAULT_BRANCH/raw/perf-history.json?job=perf:verdict"
+    HISTORY_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_BRANCH/raw/perf-history.json?job=perf:verdict"
     PERF_PUSH_URL: "http://pushgateway:9091"
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
@@ -807,6 +807,7 @@ deploy:dev:
     UPCP_PORT_OTEL_GRPC: "4323"
     UPCP_PORT_OTEL_HTTP: "4324"
     UPCP_PORT_ALERTMANAGER: "39097"
+    UPCP_PORT_PUSHGATEWAY: "39098"
     UPCP_PROMETHEUS_CONFIG: prometheus-dev.yml
     OTEL_DEPLOYMENT_ENVIRONMENT: dev
     # TASK-0183: compose binds resolve on the HOST daemon, while this job
@@ -842,8 +843,8 @@ deploy:dev:
           /builds/*) echo "ERROR: data dir '$dir' is inside the runner build dir — refusing to deploy (TASK-0183)"; exit 1 ;;
         esac
       done
-    - docker compose -f docker-compose.stage.yml build nginx
-    - docker compose -f docker-compose.stage.yml --profile observability up -d --force-recreate --remove-orphans
+    - docker compose -f docker-compose.stage.yml -f docker-compose.dev.yml build nginx
+    - docker compose -f docker-compose.stage.yml -f docker-compose.dev.yml --profile observability up -d --force-recreate --remove-orphans
     - echo "Waiting for app health check..."
     # Probe INSIDE the app container: the job runs on the gitlab-local
     # docker network (runner network_mode), so the host's 127.0.0.1:38081
@@ -852,7 +853,7 @@ deploy:dev:
     - |
       healthy=0
       for i in $(seq 1 40); do
-        if docker compose -f docker-compose.stage.yml exec -T app \
+        if docker compose -f docker-compose.stage.yml -f docker-compose.dev.yml exec -T app \
             python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"; then
           healthy=1; break
         fi
@@ -860,7 +861,7 @@ deploy:dev:
       done
       if [ "$healthy" -ne 1 ]; then
         echo "ERROR: backend never became healthy — last logs:"
-        docker compose -f docker-compose.stage.yml logs --tail 50 app || true
+        docker compose -f docker-compose.stage.yml -f docker-compose.dev.yml logs --tail 50 app || true
         exit 1
       fi
     - echo "Dev deployment complete."
