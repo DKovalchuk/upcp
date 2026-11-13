@@ -3,8 +3,8 @@
 **Spec:** `specs/SPEC-0032-branch-graph.md` (§8, security-аспект)
 **Design:** `design/DESIGN-0202-promote-gate-hardening.md` (approved
 2026-11-12)
-**Status:** ready_for_review — H1–H5 применены и подтверждены (AC1–AC5);
-готов к слиянию в batch
+**Status:** DONE 2026-11-13 — member !147 → batch, batch MR !151 →
+develop `e628788`, develop #659 all-green (16 jobs), dev `:3073` healthy
 **Level:** feature
 **Source:** pilot cybersecurity-engineer 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11

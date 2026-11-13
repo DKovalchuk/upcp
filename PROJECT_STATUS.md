@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-12
+Updated: 2026-11-13
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
@@ -140,8 +140,8 @@ DESIGN-0202 approved («Утверждаю.»), вариант **B′**. CI-ча
 (push/merge = Maintainers, без force-push),
 `only_allow_merge_if_pipeline_succeeds=true`,
 `only_allow_merge_if_all_discussions_are_resolved=true`; снимок —
-`docs/ops/branch-tracks.md`. AC1–AC5 закрыты, статус ready_for_review.
-Батч: `batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204), MR !147.
+`docs/ops/branch-tracks.md`. AC1–AC5 закрыты. Батч:
+`batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204), member **!147**.
 
 **Agents — role catalog polish (TASK-0205, 2026-11-12)**: закрыты
 minor/nit fan-out-находки без изменения поведения ролей: общий
@@ -154,7 +154,7 @@ minor/nit fan-out-находки без изменения поведения р
 убрана). Решения: роли остаются само-содержательными, `lsp` —
 privileged (D3), контракты остаются в `backend/tests` (D5). Red **7
 failed** → green **45 passed** по контрактам, **1691 passed** весь
-бэкенд; каталог — 21 тест (было 16). TASK-0205 **ready_for_review**.
+бэкенд; каталог — 21 тест (было 16). TASK-0205 **DONE 2026-11-13**.
 
 **Process — bootstrap sync (TASK-0192, 2026-11-12)**: `bootstrap_upcp.py`
 (35 → **40** ключей `FILES`) отдаёт `docs/templates/{SPEC,DESIGN,TASK,
@@ -167,8 +167,7 @@ merges (2–5 MR одной области ≤48 ч), `## Design gate` в `docs/
 `prompts/01`. Дословного переноса живого `AGENTS.md` нет — скелет
 универсален. Red **4 failed** на `d7a721f` (проверено в чистом worktree)
 → green **7 passed**; smoke-генерация: `Design Gate`/`P17`/`APPROVED`
-присутствуют, шаблоны побайтово идентичны. TASK-0192
-**ready_for_review**.
+присутствуют, шаблоны побайтово идентичны. TASK-0192 **DONE 2026-11-13**.
 
 **Frontend — Delivery accessibility (TASK-0204, 2026-11-12)**: открытие
 задачи доступно с клавиатуры — в названии строки списка и в заголовке
@@ -181,8 +180,22 @@ Enter/Space (мышной `onClick` и e2e-селекторы сохранены
 хедер `flex-wrap`, загрузочная доска `grid-cols-1 sm:2 lg:4`. Открытый
 вопрос закрыт: 44 обязательно на мобиле, на десктопе минимум 24 (WCAG
 2.2 SC 2.5.8). Red **8 failed** → green **9/9**; весь фронтенд **502
-passed** (было 493), `npm run build` RC=0. TASK-0204
-**ready_for_review**.
+passed** (было 493), `npm run build` RC=0. TASK-0204 **DONE 2026-11-13**.
+
+**Batch — BATCH-20261112-dev-infra-hardening (2026-11-13)**: первый
+боевой батч по SPEC-0031. Четыре member'а слиты по порядку (!147 →
+!148 → !149 → !150, пайплайны #653/#655/#656/#657 success), batch
+заморожен на `4a85ebd`, batch-MR **!151** зелёный (#658) и слит в
+`develop` **`e628788`** — мерж шёл **сессией владельца**
+(`GITLAB_HOST=gitlab.local:8929`), потому что protected `develop`
+(merge = Maintainer) — прямое следствие H1 из TASK-0202; `glab mr merge`
+на этом remote молча не находит remote, поэтому мерж через API
+`PUT /merge_requests/151/merge`. Develop **#659 success** (16 джоб:
+quality:gate, build:backend/frontend, deploy:dev, docs:contracts,
+kb:eval); dev проверен: `/health` → `{"status":"ok", db, redis}`, root 200.
+Журнал: `docs/ops/merge-batches.md` §8. Задачи 0202/0205/0192/0204 →
+**DONE 2026-11-13**. TASK-0195 (retrospective) триггер ещё не сработал:
+это пилотный батч 1/2, второй батч либо 2026-11-22.
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
