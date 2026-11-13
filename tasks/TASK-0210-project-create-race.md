@@ -2,8 +2,7 @@
 
 **Spec:** — (находка quality:gate)
 **Design:** `## Design` ниже (standard)
-**Status:** done — фикс внесён, сьют зелёный; AC3 (perf smoke) подтвердится
-на первом `develop`-пайплайне после мержа
+**Status:** done — AC1–AC4 закрыты с evidence; develop #664 подтвердил AC3
 **Level:** standard
 **Source:** develop pipeline **#661**, `quality:gate` (perf smoke) —
 2026-11-13
@@ -103,8 +102,10 @@ teardown сессии после ответа. Для features паттерн п
       добавлен в документированные исключения, как TASK-0142).
 - [x] AC2 аудит записан в `## Design` п.3; расширение вынесено в
       `tasks/TASK-0211-commit-before-response-audit.md` (backlog).
-- [ ] AC3 `quality:gate` зелёный без `…/features → 500` — проверяется на
-      `develop`-пайплайне после мержа (гейт не запускается на MR).
+- [x] AC3 `quality:gate` зелёный без `…/features → 500`: develop-пайплайн
+      **#664** (мерж `c1e7cdc`) — `SLO: 372/372 met`,
+      `RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0`, `quality gate exit: 0`;
+      в #661 было `SLO 362/363` + `scenario_mixed failed` (perf=1).
 - [x] AC4 бэкенд-сьют зелёный, ruff / ruff format / mypy — чисто.
 - [x] Design approved до production-кода (2026-11-13).
 
@@ -135,6 +136,12 @@ $ python -m pytest backend/tests/test_engine_dedup.py -q --no-cov
 
 $ ruff check backend && ruff format --check backend && mypy backend/app
 All checks passed! / 298 files already formatted / Success: no issues found in 122 source files
+
+# AC3 после мержа — develop pipeline #664, job quality:gate (5445)
+Running: scenario_mixed
+SLO: 372/372 met
+RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0
+quality gate exit: 0
 ```
 
 ## Design gate
