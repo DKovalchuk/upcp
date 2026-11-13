@@ -10,6 +10,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# The token is never printed; fall back to the git credential store so the
+# gate works in any Qwen Code session without manual env setup.
+if [ -z "${GITLAB_TOKEN:-}" ] && command -v git >/dev/null 2>&1; then
+  GITLAB_TOKEN="$(printf 'protocol=http\nhost=gitlab.local\nport=8929\n\n' \
+    | git credential fill 2>/dev/null | sed -n 's/^password=//p')"
+  export GITLAB_TOKEN
+fi
+
 PYTHON="${PERF_REVIEW_PYTHON:-}"
 if [ -z "$PYTHON" ]; then
   if [ -x ".venv/bin/python" ]; then

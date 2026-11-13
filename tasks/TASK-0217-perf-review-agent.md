@@ -78,9 +78,17 @@ pipeline writes prose.
 
 ## Live evidence (2026-11-13)
 
-- Durable Scheduled Task registered in `qwen serve` (daemon :4171, task
-  `qm7xthh6`, cron `7,37 * * * *`, gate `scripts/perf_review_gate.sh`,
-  prompt per the skill) — `GET /scheduled-tasks` shows it enabled.
+- Scheduled task now lives in Qwen Code's **built-in durable scheduler**:
+  `CronCreate` id `mwcf137o` (durable, `7,37 * * * *`, gate
+  `scripts/perf_review_gate.sh`, prompt per the skill); visible/controllable via
+  `CronList` / `CronDelete` and the Web Shell Scheduled Tasks page. The earlier
+  REST-created daemon task (`qm7xthh6`) was deleted — the REST path is not the
+  supported control surface. The gate falls back to `git credential fill` for
+  `GITLAB_TOKEN`, so it works in any session without manual env setup.
+- Open follow-up: the task's gate uses the worktree absolute path until the
+  batch merge; recreate it with the repo-relative `scripts/perf_review_gate.sh`
+  afterwards, and set `experimental.cronRecurringMaxAgeDays: 0` to stop the
+  7-day auto-expiry.
 - Found and fixed: the daemon PATH has no `python` (only `python3`) — the gate
   command failed with exit 127; added `scripts/perf_review_gate.sh` (picks
   `.venv/bin/python`, else `python3`) + wrapper test (48 passed).

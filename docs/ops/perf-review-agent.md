@@ -3,7 +3,9 @@
 > Components: `.qwen/skills/perf-review/SKILL.md`,
 > `scripts/perf_review.py`, `docs/templates/PERF-ASSESSMENT-template.md`.
 > Upstream: `perf:verdict` job artifacts (`perf-verdict.json`,
-> `perf-history.json`). Runs on the workstation in `qwen serve` Scheduled Tasks.
+> `perf-history.json`). Scheduled with Qwen Code's built-in durable scheduler
+> (`CronCreate` / Web Shell Scheduled Tasks), so it is listable and
+> controllable from inside Qwen Code.
 
 ## 1. What it does
 
@@ -27,23 +29,39 @@ Never commit the token; it lives only in the daemon environment.
 
 ## 3. Scheduled Task
 
-Create one durable task in `qwen serve` (Web Shell → Scheduled Tasks, or
-`CronCreate` in a daemon session):
+Create one **durable** task through Qwen Code's built-in scheduler — the same
+mechanism as any other scheduled prompt, so it is visible and controllable
+from inside Qwen Code:
 
-- **Schedule**: every 30 minutes (`*/30 * * * *`); avoid `:00`/`:30` if
-  jitter-free timing matters — pick `7,37 * * * *` instead.
+- **Create**: `CronCreate` in a Qwen Code session whose project is this
+  repository (`durable: true`, `recurring: true`), or the **Web Shell →
+  Scheduled Tasks** page. Do not call the daemon REST API by hand: the built-in
+  tool stores the task in the project's durable scheduler file and it is
+  listed by `CronList`.
+- **Control**: `CronList` shows the task, its gate and recent outcomes;
+  `CronDelete` cancels it; the Web Shell page offers the same, plus
+  enable/disable and "Run now".
+- **Schedule**: `7,37 * * * *` (every 30 min, off the `:00`/`:30` marks).
 - **Gate command**: `scripts/perf_review_gate.sh` — prints `due: N pipeline(s)`
-  only when unprocessed verdicts exist; a silent exit 0 skips the turn
-  entirely. The wrapper picks the project venv (or `python3`) because the
-  daemon PATH may have no `python`; `PERF_REVIEW_STATE` overrides the state
-  path.
-- **Prompt**: `Use the perf-review skill: prepare the packs, write one
+  only when a newer pipeline actually carries a `perf:verdict` job; a silent
+  exit 0 skips the turn entirely (no tokens spent). The wrapper picks the
+  project venv (or `python3`) because a Qwen Code session may have no
+  `python`, and falls back to `git credential fill` for `GITLAB_TOKEN` (never
+  printed). `PERF_REVIEW_STATE` overrides the state path.
+- **Prompt**: follow the `perf-review` skill — prepare the packs, write one
   assessment per pipeline from the template, publish each with
-  scripts/perf_review.py, then summarize verdicts and publication targets.`
-- **Expiry**: set `experimental.cronRecurringMaxAgeDays: 0` in settings so the
-  task does not expire after 7 days (durable daemon deployments).
-- **Workspace**: the repository root (the gate command and scripts resolve
-  relative paths).
+  `scripts/perf_review.py`, then summarize verdicts and publication targets.
+- **Expiry**: recurring tasks expire after 7 days by default. For an
+  always-on setup set `experimental.cronRecurringMaxAgeDays: 0` (or
+  `QWEN_CODE_CRON_MAX_AGE_DAYS=0`) in the daemon/session environment.
+- **Workspace**: the repository root; the gate and scripts use paths relative
+  to it. Until SPEC-0035 is merged the task points at the worktree path
+  (absolute); after the batch merge recreate it with the repo-relative
+  `scripts/perf_review_gate.sh`.
+- **Server-side execution**: a `qwen serve` daemon restores durable tasks for
+  its own workspace — point the daemon at this repository
+  (`qwen daemon start --workspace <repo>`) to have the task fire without an
+  interactive session.
 
 ## 4. State file
 
