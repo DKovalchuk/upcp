@@ -102,9 +102,9 @@ Evidence snapshot (applied 2026-11-12 with `glab api` using
 | protected `develop` (push/merge = Maintainers, `allow_force_push: false`) | `push=[40] merge=[40]` | ✓ 2026-11-12 |
 | protected `main` (push/merge = Maintainers, `allow_force_push: false`) | `push=[40] merge=[40]` | ✓ 2026-11-12 |
 
-Negative proof (AC1): with a running pipeline,
-`PUT /projects/10/merge_requests/<iid>/merge` is rejected — the merge
-boundary is enforced by GitLab itself, not by the CI job.
+Negative proof (AC1), 2026-11-12: with MR !147's pipeline `running`, a
+merge as the owner returned `{"message":"405 Method Not Allowed"}` — the
+merge boundary is enforced by GitLab itself, not by the CI job.
 
 CI-side hardening that does not depend on the token:
 

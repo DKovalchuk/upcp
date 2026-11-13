@@ -118,6 +118,10 @@ pipelines_must_succeed = True
 discussions_resolved   = True
 develop push=[40] merge=[40] force_push=False
 main     push=[40] merge=[40] force_push=False
+
+# негатив AC1: pipeline running, merge от владельца
+$ glab api --method PUT projects/10/merge_requests/147/merge
+{"message":"405 Method Not Allowed"}
 ```
 
 ## Design gate
