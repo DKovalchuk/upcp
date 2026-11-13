@@ -102,11 +102,24 @@ def _pipelines(client: GitLabClient, project: str) -> list[dict]:
 
 
 def cmd_gate(args, client: GitLabClient) -> int:
+    """Print only when a newer pipeline actually carries a verdict artifact.
+
+    A new pipeline without `perf:verdict` (the job is advisory and may be
+    skipped) must not wake the model — every delivered turn costs tokens.
+    """
     state = load_state(args.state)
-    pipelines = _pipelines(client, _project())
-    due = [p for p in pipelines if int(p["id"]) > int(state.get("last_pipeline_id") or 0)]
+    project = _project()
+    due = 0
+    for pipeline in _pipelines(client, project):
+        if int(pipeline["id"]) <= int(state.get("last_pipeline_id") or 0):
+            continue
+        try:
+            if _verdict_job(client, project, int(pipeline["id"])):
+                due += 1
+        except httpx.HTTPError:
+            continue
     if due:
-        print(f"due: {len(due)} pipeline(s) after #{state.get('last_pipeline_id')}")
+        print(f"due: {due} pipeline(s) with perf:verdict after #{state.get('last_pipeline_id')}")
     return 0
 
 
