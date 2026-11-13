@@ -216,7 +216,9 @@ POST-хендлеров живут на teardown-commit → отдельная �
 `tasks/TASK-0211-commit-before-response-audit.md` (backlog, design
 pending). AC3 (гейт без `…/features → 500`) подтверждается на
 `develop`-пайплайне после мержа — гейт не запускается на MR.
-TASK-0210 **DONE 2026-11-13**, ветка `feature/TASK-0210-project-create-race`.
+TASK-0210 **DONE 2026-11-13** (MR **!154**, мерж `c1e7cdc`); AC3 подтверждён
+develop-пайплайном **#664**: `SLO: 372/372 met`, `RCs: … perf=0`,
+`quality gate exit: 0` — против `362/363` + `scenario_mixed failed` в #661.
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
