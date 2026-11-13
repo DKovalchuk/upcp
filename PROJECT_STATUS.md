@@ -197,6 +197,27 @@ kb:eval); dev проверен: `/health` → `{"status":"ok", db, redis}`, root
 **DONE 2026-11-13**. TASK-0195 (retrospective) триггер ещё не сработал:
 это пилотный батч 1/2, второй батч либо 2026-11-22.
 
+**Reliability — commit-до-ответа для projects (TASK-0210, 2026-11-13)**:
+`POST /api/v1/projects` коммитит до сборки ответа
+(`backend/app/api/v1/projects.py:30`) — закрыт класс гонки, который
+поймал `quality:gate` **#661** на docs-only диффе: perf smoke получил
+`POST …/features → 500` (1 из 363 SLO) из-за FK на ещё не видимый проект
+(`GET …/features` при этом отвечал 200 `[]`, поэтому был виден только 500
+на вставке). Red: `backend/tests/test_project_create_commit.py` — **2
+failed** на `a358d11` (два engine на одном SQLite-файле); FK-вставку из
+второго соединения воспроизвести нельзя — SQLite сериализует писателей и
+даёт `SQLITE_BUSY` вместо Postgres-MVCC, поэтому второй ассерт —
+`not session.in_transaction()`. Green: **2 passed**, бэкенд-сьют
+**1697 passed** (86 s), ruff + format + mypy чисто. По пути закрыт второй
+красный контракт: `test_engine_dedup` ругался на новый файл (свои engine)
+— добавлен в `ALLOWED_OWN_ENGINES` с обоснованием. Аудит области (AC2):
+явный commit есть только в `delivery`/`structure`/`projects`, ~29
+POST-хендлеров живут на teardown-commit → отдельная задача
+`tasks/TASK-0211-commit-before-response-audit.md` (backlog, design
+pending). AC3 (гейт без `…/features → 500`) подтверждается на
+`develop`-пайплайне после мержа — гейт не запускается на MR.
+TASK-0210 **DONE 2026-11-13**, ветка `feature/TASK-0210-project-create-race`.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

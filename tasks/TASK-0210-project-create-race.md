@@ -2,7 +2,8 @@
 
 **Spec:** — (находка quality:gate)
 **Design:** `## Design` ниже (standard)
-**Status:** red — тесты написаны и красные; ждёт approval на production-код
+**Status:** done — фикс внесён, сьют зелёный; AC3 (perf smoke) подтвердится
+на первом `develop`-пайплайне после мержа
 **Level:** standard
 **Source:** develop pipeline **#661**, `quality:gate` (perf smoke) —
 2026-11-13
@@ -96,8 +97,45 @@ teardown сессии после ответа. Для features паттерн п
 
 ## Acceptance criteria
 
-- [ ] AC1–AC4 с evidence (red → green, список правок, gate, сьют).
-- [ ] Design approved до production-кода.
+- [x] AC1 red → green: `backend/tests/test_project_create_commit.py`
+      2 failed (`a358d11`) → 2 passed; отдельно отловлен и закрыт красный
+      контракт `test_engine_dedup.py` (новый файл создавал свои engine —
+      добавлен в документированные исключения, как TASK-0142).
+- [x] AC2 аудит записан в `## Design` п.3; расширение вынесено в
+      `tasks/TASK-0211-commit-before-response-audit.md` (backlog).
+- [ ] AC3 `quality:gate` зелёный без `…/features → 500` — проверяется на
+      `develop`-пайплайне после мержа (гейт не запускается на MR).
+- [x] AC4 бэкенд-сьют зелёный, ruff / ruff format / mypy — чисто.
+- [x] Design approved до production-кода (2026-11-13).
+
+## As-built
+
+- `backend/app/api/v1/projects.py:26-30` — `session.commit()` сразу после
+  `ProjectService.create` и до сборки `ProjectResponse` (зеркально
+  `create_feature`, TASK-0140). Одна строка кода + 3 строки комментария.
+- Ответ собирается после commit, поэтому `expire_on_commit=True`
+  перезагружает атрибуты проекта одним SELECT-ом на refresh — та же цена,
+  что у features; на контракт «видимость до ответа» это не влияет.
+- `backend/tests/test_engine_dedup.py` — `test_project_create_commit.py`
+  добавлен в `ALLOWED_OWN_ENGINES` (+ строка в docstring): проба требует
+  двух независимых engine, shared StaticPool этого не даёт. Без этого
+  контракт-тест был красным уже на red-коммите.
+
+## Evidence
+
+```text
+$ python -m pytest backend/tests/test_project_create_commit.py -q
+2 passed  (до фикса: 2 failed, AssertionError «returned 201 while … uncommitted»)
+
+$ python -m pytest backend/tests -q
+1697 passed, 530 warnings in 86.37s
+
+$ python -m pytest backend/tests/test_engine_dedup.py -q --no-cov
+до исключения: 1 failed (виновник test_project_create_commit.py) → после: passed
+
+$ ruff check backend && ruff format --check backend && mypy backend/app
+All checks passed! / 298 files already formatted / Success: no issues found in 122 source files
+```
 
 ## Design gate
 
@@ -115,4 +153,4 @@ teardown сессии после ответа. Для features паттерн п
   ```
 
 - Open questions: 0 — область фикса ограничена AC2, альтернативы в Design
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-13 — «Хорошо, утверждаю 0210»
