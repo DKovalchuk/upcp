@@ -98,7 +98,7 @@ export function DeliveryPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Delivery</h2>
         <div className="flex items-center gap-2">
           <div className="flex items-center rounded-md border">
@@ -354,7 +354,7 @@ function FeatureSection({
           </div>
 
           {tasksLoading ? (
-            <div className="space-y-2">
+            <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading tasks">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-10 w-full animate-pulse rounded bg-muted" />
               ))}
@@ -367,7 +367,10 @@ function FeatureSection({
             <>
               {/* Bulk actions toolbar */}
               {selectedTaskIds.size > 0 && (
-                <div className="flex items-center gap-2 rounded-md border bg-muted/50 p-2 text-sm">
+                <div
+                  className="flex items-center gap-2 rounded-md border bg-muted/50 p-2 text-sm"
+                  aria-live="polite"
+                >
                   <span className="text-muted-foreground">{selectedTaskIds.size} selected</span>
                   <Button
                     size="sm"
@@ -394,6 +397,15 @@ function FeatureSection({
                     <TableHead className="w-[40px]">
                       <button
                         type="button"
+                        role="checkbox"
+                        aria-label="Select all tasks"
+                        aria-checked={
+                          selectedTaskIds.size === 0
+                            ? 'false'
+                            : selectedTaskIds.size === filteredTasks.length
+                              ? 'true'
+                              : 'mixed'
+                        }
                         onClick={() => {
                           if (selectedTaskIds.size === filteredTasks.length) {
                             setSelectedTaskIds(new Set());
@@ -426,6 +438,9 @@ function FeatureSection({
                       <TableCell>
                         <button
                           type="button"
+                          role="checkbox"
+                          aria-label={`Select task "${task.title}"`}
+                          aria-checked={selectedTaskIds.has(task.id) ? 'true' : 'false'}
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedTaskIds((prev) => {
@@ -444,11 +459,21 @@ function FeatureSection({
                           )}
                         </button>
                       </TableCell>
-                      <TableCell
-                        className="font-medium"
-                        onClick={() => onSelectTask(task.id)}
-                      >
-                        {task.title}
+                      <TableCell className="font-medium">
+                        <button
+                          type="button"
+                          aria-label={`Open task "${task.title}"`}
+                          onClick={() => onSelectTask(task.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              onSelectTask(task.id);
+                            }
+                          }}
+                          className="text-left"
+                        >
+                          {task.title}
+                        </button>
                       </TableCell>
                       <TableCell onClick={() => onSelectTask(task.id)}>
                         <StatusBadge status={task.status} />
