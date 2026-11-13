@@ -633,6 +633,77 @@ quality:gate:
       - tests/performance/reports/*.md
     expire_in: 30 days
 
+# ── Perf verdict (SPEC-0035 / TASK-0214): ADVISORY, never gates ──────
+# Consumes the gate's perf artifacts, carries history forward through its own
+# artifact (perf-history.json, ≤5 entries per profile) and emits a
+# deterministic verdict for the merge. `allow_failure: true` and no RC in the
+# gate expression: noise is not calibrated yet (SPEC-0035 §9).
+# Nightly schedule reuses the same path with the load profile.
+perf:verdict:
+  stage: quality
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+  needs:
+    - job: quality:gate
+      artifacts: true
+  allow_failure: true
+  timeout: 20 minutes
+  variables:
+    PROFILE: "verdict"
+    HISTORY_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_DEFAULT_BRANCH/raw/perf-history.json?job=perf:verdict"
+    PERF_PUSH_URL: "http://pushgateway:9091"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        PROFILE: "load"
+    - if: $CI_COMMIT_BRANCH == "develop"
+      variables:
+        PROFILE: "verdict"
+  before_script:
+    - pip install --quiet pyyaml
+  script:
+    # Previous run's history — best-effort: a missing artifact falls back to
+    # baseline/insufficient_data, it must never fail the job.
+    - |
+      python - <<'PY'
+      import os
+      import urllib.request
+
+      url = os.environ.get("HISTORY_URL", "")
+      try:
+          req = urllib.request.Request(
+              url, headers={"JOB-TOKEN": os.environ.get("CI_JOB_TOKEN", "")}
+          )
+          data = urllib.request.urlopen(req, timeout=10).read()
+          open("perf-history.prev.json", "wb").write(data)
+          print("event=perf_history fetched bytes=%d" % len(data))
+      except Exception as exc:  # noqa: BLE001 — observability of the skip matters
+          print("event=perf_history skipped reason=%s" % exc)
+      PY
+    # Join the dev contour network so pushgateway:9091 resolves (the job
+    # container cannot reach host loopback). Best-effort: dev stack may be
+    # down — the push step then logs a skip and the job stays green.
+    - |
+      python - <<'PY'
+      from tests.performance import docker_net
+
+      docker_net.connect_network("upcp-dev_default")
+      PY
+    - |
+      if [ -f perf-history.prev.json ]; then HISTORY_ARGS="--history-in perf-history.prev.json"; else HISTORY_ARGS=""; fi
+      python tests/performance/verdict.py \
+        --results tests/performance/results \
+        --profile "$PROFILE" $HISTORY_ARGS \
+        --history-out perf-history.json --out-dir . \
+        --commit-sha "$CI_COMMIT_SHA" --pipeline-id "$CI_PIPELINE_ID" \
+        --pipeline-url "$CI_PIPELINE_URL" --push-url "${PERF_PUSH_URL:-}"
+  artifacts:
+    when: always
+    paths:
+      - perf-verdict.json
+      - perf-verdict.md
+      - perf-history.json
+    expire_in: 90 days
+
 # ══════════════════════════════════════════════════════════════
 # CD: BUILD — stage 4 (only on develop push and main push)
 # ══════════════════════════════════════════════════════════════

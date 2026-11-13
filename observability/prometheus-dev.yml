@@ -45,6 +45,17 @@ scrape_configs:
         labels:
           environment: dev
 
+  # Perf verdict metrics pushed by the CI `perf:verdict` job (SPEC-0035).
+  # honor_labels keeps the pushed job/profile labels; the scrape job name is
+  # only a transport identity.
+  - job_name: upcp-pushgateway
+    honor_labels: true
+    static_configs:
+      - targets:
+          - pushgateway:9091
+        labels:
+          environment: dev
+
   - job_name: prometheus
     static_configs:
       - targets:
