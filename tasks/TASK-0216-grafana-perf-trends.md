@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0216-grafana-perf-trends`
 **Created:** 2026-11-13
@@ -79,7 +79,7 @@ None.
 - Design: DESIGN-0035 §2.1, D7
 - Red evidence: dashboard/provider absent (red)
 - Review: 2026-11-13
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC4
 
 ## DoD
@@ -89,6 +89,8 @@ None.
 - [ ] No secrets introduced.
 
 ## Evidence
+- Green (contracts) 2026-11-13: provider/dashboard/zero-safe/emitted metrics — 4 passed.
+- Pending: live headless panel pass after the first push (AC4).
 
 - Red 2026-11-13: 4 FAILED in `test_perf_metrics_contract.py`
   (dashboard/provider absent, datasource variable, emitted metrics, zero-safe).

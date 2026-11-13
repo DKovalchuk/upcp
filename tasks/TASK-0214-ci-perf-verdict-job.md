@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0214-ci-perf-verdict`
 **Created:** 2026-11-13
@@ -86,7 +86,7 @@ None.
 - Design: DESIGN-0035 §2.2 (CI contract), D1, D5
 - Red evidence: `test_ci_perf_verdict_contract.py` — job absent (red)
 - Review: 2026-11-13
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC5
 
 ## DoD
@@ -96,6 +96,8 @@ None.
 - [ ] No secrets introduced.
 
 ## Evidence
+- Green (contracts) 2026-11-13: `test_ci_perf_verdict_contract.py` — **5 passed**; local rehearsal of the verdict path rc=0.
+- Pending: first develop pipeline — live `JOB-TOKEN` history fetch and artifact upload (AC3/AC4 evidence).
 
 - Red 2026-11-13: 4 FAILED in `test_ci_perf_verdict_contract.py`
   (job absent: needs/advisory/rules/artifacts); the negative RC assertion

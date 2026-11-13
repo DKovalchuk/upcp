@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0215-perf-pushgateway`
 **Created:** 2026-11-13
@@ -84,7 +84,7 @@ None.
 - Design: DESIGN-0035 §2.2 (metric family), D6
 - Red evidence: `test_perf_metrics_contract.py` — pushgateway absent (red)
 - Review: 2026-11-13
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC5
 
 ## DoD
@@ -94,6 +94,8 @@ None.
 - [ ] No secrets introduced.
 
 ## Evidence
+- Green (contracts) 2026-11-13: pushgateway service + scrape + port uniqueness — 3 passed.
+- Pending: live run — `upcp_perf_verdict{profile="verdict"}` queryable from dev Prometheus after the first develop pipeline (AC5).
 
 - Red 2026-11-13: 3 FAILED in `test_perf_metrics_contract.py`
   (pushgateway service/port, port uniqueness, prometheus scrape).

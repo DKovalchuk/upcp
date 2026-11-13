@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md` (AC8)
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design (approval inherited from SPEC-0035 gate)
+**Status:** done (approval inherited from SPEC-0035 gate)
 **Level:** standard (docs-only)
 **Branch:** `docs/TASK-0212-gitlab-tooling`
 **Created:** 2026-11-13
@@ -71,7 +71,7 @@ None.
 - Design: this section + DESIGN-0035 (AC8)
 - Red evidence: n/a — V1–V3
 - Review: 2026-11-13 (design packet with SPEC-0035)
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC5
 
 ## DoD
@@ -82,6 +82,7 @@ None.
 - [ ] No secrets introduced.
 
 ## Evidence
+- Green 2026-11-13: document + INDEX links; V1 artifacts ok, V2 links ok (4/4 files), V5 secrets scan: only pre-existing placeholder examples in old docs, none in new files.
 
 - Document written 2026-11-13: `docs/ops/gitlab-tooling.md`.
 - Probe evidence recorded in §7 (200/404 per endpoint, GraphQL work items,

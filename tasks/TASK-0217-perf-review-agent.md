@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design
+**Status:** in_progress
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0217-perf-review-agent`
 **Created:** 2026-11-13
@@ -100,7 +100,7 @@ None.
 - Design: DESIGN-0035 §2.2 (agent CLI), D8–D9
 - Red evidence: `test_perf_review_scripts.py` — module absent (red)
 - Review: 2026-11-13
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC7
 
 ## DoD
@@ -110,6 +110,8 @@ None.
 - [ ] Docs updated (ops agent doc + INDEX in TASK-0218).
 
 ## Evidence
+- Green 2026-11-13: `test_perf_review_scripts.py` — **9 passed** (gate/prepare/publish, dedup, partial failure, template validation); `ruff check` clean; CLI `--help` ok.
+- Pending: dry-run on the newest real develop pipelines + Scheduled Task registration in `qwen serve` (AC7).
 
 - Red 2026-11-13: `ImportError: cannot import name 'perf_review' from
   'scripts'` → collection ERROR for `test_perf_review_scripts.py`.

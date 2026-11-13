@@ -14,7 +14,6 @@ import sys
 from pathlib import Path
 
 import httpx
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -78,7 +77,7 @@ class FakeGitLab:
             return httpx.Response(status, json=body)
         return httpx.Response(status, text=str(body))
 
-    def client(self) -> "PR.GitLabClient":
+    def client(self) -> PR.GitLabClient:
         transport = httpx.MockTransport(self.handler)
         return PR.GitLabClient(
             "http://gitlab.local:8929", "test-token", transport=transport

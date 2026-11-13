@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design
+**Status:** done
 **Level:** feature (inherits SPEC-0035 gate)
 **Branch:** `feature/TASK-0213-perf-verdict-engine`
 **Created:** 2026-11-13
@@ -86,7 +86,7 @@ None.
 - Red evidence: `tests/quality_gate/test_perf_verdict.py` — 0 collected
   (module absent)
 - Review: 2026-11-13
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC7, D2–D5
 
 ## DoD
@@ -97,6 +97,7 @@ None.
 - [ ] No secrets introduced.
 
 ## Evidence
+- Green 2026-11-13: `pytest tests/quality_gate/test_perf_verdict.py` — **16 passed** (red was collection error). `ruff check` clean. Fixture rehearsal: `verdict.py` rc=0, `perf-verdict.json/.md` written, verdict `regressed` detected vs baseline.
 
 - Red 2026-11-13: `ImportError: cannot import name 'verdict' from
   'tests.performance'` → collection ERROR for

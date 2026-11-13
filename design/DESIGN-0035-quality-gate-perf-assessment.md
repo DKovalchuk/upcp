@@ -4,7 +4,7 @@
 **Level:** feature
 **Status:** review
 **Owner:** Dmitry
-**Approved:** —
+**Approved:** Dmitry 2026-11-13 — "Подтверждаю."
 
 > Contracts and decisions only; no future implementation code.
 
@@ -270,5 +270,5 @@ None.
 
 | Date | Event | Who | Phrase |
 |------|-------|-----|--------|
-| 2026-11-13 | Review packet submitted | agent | — |
-| — | APPROVED | Dmitry | (pending) |
+| 2026-11-13 | Review packet submitted (draft MR !153) | agent | — |
+| 2026-11-13 | APPROVED | Dmitry | "Подтверждаю." |

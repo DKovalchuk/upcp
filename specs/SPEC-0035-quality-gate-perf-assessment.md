@@ -234,7 +234,7 @@ when the gate finds nothing new (R9).
   (`tests.performance.verdict` absent); contract tests fail on absent job,
   port, dashboard, scripts
 - Open questions: 0
-- Review: —
-- Approved: — (only Dmitry)
-- Approved scope: —
+- Review: Dmitry 2026-11-13 — review packet submitted (draft MR !153)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю."
+- Approved scope: AC1–AC8, D1–D10, TASK-0212…TASK-0218
 - Reopen: material change → `REOPENED` + new approval

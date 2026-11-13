@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md` (AC7)
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md`
-**Status:** design
+**Status:** done
 **Level:** standard (docs-only)
 **Branch:** `docs/TASK-0218-perf-docs-baselines`
 **Created:** 2026-11-13
@@ -84,7 +84,7 @@ None.
 - Design: this section
 - Red evidence: n/a — V1–V5
 - Review: 2026-11-13
-- Approved: — (inherits SPEC-0035 approval)
+- Approved: Dmitry 2026-11-13 — "Подтверждаю." (inherits SPEC-0035)
 - Approved scope: AC1–AC5
 
 ## DoD
@@ -94,5 +94,6 @@ None.
 - [ ] No secrets introduced.
 
 ## Evidence
+- Green 2026-11-13: `performance-baselines.md` written (V1 artifacts ok, V2 links 4/4, V5 clean); `ci-quality-gates.md` §8, `grafana-dashboards.md` Perf Trends, `observability-stack.md` §3.3a, CHANGELOG updated; TASK-0163 closed.
 
 - (fill on completion)

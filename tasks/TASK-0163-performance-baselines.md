@@ -5,7 +5,7 @@
 **Milestone:** Production hardening
 **Spec:** mini-spec (AC ниже)
 **Points:** 5
-**Status:** pending — absorbed by SPEC-0035 / TASK-0218 (2026-11-13):
+**Status:** done (2026-11-13) — absorbed by SPEC-0035 / TASK-0218 (2026-11-13):
 the baseline/budget document is now `docs/testing/performance-baselines.md`,
 delivered and verified under TASK-0218 AC1–AC2 (closing this task there).
 
@@ -43,3 +43,12 @@ TASK-0153), `dashboard/stats` budget (TASK-0149) — единого baseline-д�
 ## Verification
 
 _(заполняется: команды, вывод, список baseline-строк)_
+
+## Evidence (2026-11-13)
+
+- AC1–AC3 satisfied by `docs/testing/performance-baselines.md`: SLI/SLO/budget
+  table with dates and source artifacts, reproduction commands, INDEX/Testing
+  link, valid links verified.
+- AC4: reproduction commands recorded; the live `verdict` profile run is
+  explicitly marked as not run locally (needs an idle CI daemon; first develop
+  pipeline exercises it), Lighthouse/load commands verified earlier.
