@@ -128,6 +128,21 @@ Evidence: 86 targeted backend tests, frontend `npm run build` RC=0 и
 **493 tests passed**, spot-checks в задаче. `docs/AUDIT_FOR_AGENTS.md`
 помечен историческим, M15 исправлен. TASK-0207 **DONE 2026-11-12**.
 
+**Process — promote-gate hardening (TASK-0202, 2026-11-12)**:
+DESIGN-0202 approved («Утверждаю.»), вариант **B′**. CI-часть сделана:
+`TRACK_SYNC_*` игнорируются при `CI` (self-test — `SELFTEST=1`),
+`--assert-sha` привязывает вердикт к `CI_COMMIT_SHA`, все 8 образов
+запинены digest'ом, git ставится с `--no-install-recommends`,
+`.gitlab/CODEOWNERS` фиксирует владение (в CE не enforced). Red: 4 новых
+контракт-чека падали; green — **13 passed**, CI Lint `valid`. **H1
+применён 2026-11-12** через `glab api` с `GITLAB_HOST=gitlab.local:8929`
+(владелец, не Developer-bot): protected `develop`/`main`
+(push/merge = Maintainers, без force-push),
+`only_allow_merge_if_pipeline_succeeds=true`,
+`only_allow_merge_if_all_discussions_are_resolved=true`; снимок —
+`docs/ops/branch-tracks.md`. AC1–AC5 закрыты, статус ready_for_review.
+Батч: `batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204), MR !147.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

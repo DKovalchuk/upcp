@@ -8,13 +8,27 @@
 #
 # Exit codes: 0 = fresh or within the grace window, 1 = sync required,
 # 2 = usage/environment error. TRACK_SYNC_MAX_AGE_HOURS (default 48) and
-# TRACK_SYNC_NOW (epoch, for tests) are supported.
+# TRACK_SYNC_NOW (epoch, for tests) are honoured only outside CI: an MR can
+# edit its own pipeline variables, so a CI run always uses the real clock.
+# The self-test opts in with TRACK_SYNC_SELFTEST=1.
 
 set -euo pipefail
 
-MAX_DRIFT_HOURS="${TRACK_SYNC_MAX_AGE_HOURS:-48}"
-NOW="${TRACK_SYNC_NOW:-$(date +%s)}"
 REPORT="${TRACK_SYNC_REPORT:-}"
+
+ci_controlled() {
+  [ -n "${CI:-}" ] && [ "${TRACK_SYNC_SELFTEST:-}" != "1" ]
+}
+
+resolve_limits() {
+  if ci_controlled; then
+    MAX_DRIFT_HOURS=48
+    NOW=$(date +%s)
+  else
+    MAX_DRIFT_HOURS="${TRACK_SYNC_MAX_AGE_HOURS:-48}"
+    NOW="${TRACK_SYNC_NOW:-$(date +%s)}"
+  fi
+}
 
 say() { printf 'sync: %s\n' "$*"; }
 
@@ -68,6 +82,9 @@ main() {
 
 self_test() {
   local tmp now pass=0 total=3
+  now=$(date +%s)
+  MAX_DRIFT_HOURS=48
+  NOW=$now
   tmp=$(mktemp -d)
   # shellcheck disable=SC2064
   trap "rm -rf '$tmp'" EXIT
@@ -85,21 +102,21 @@ self_test() {
   git push -q origin develop
 
   git checkout -q -b track
-  TRACK_SYNC_NOW="$now" CI_COMMIT_BRANCH=track check HEAD track >/dev/null && pass=$((pass + 1))
+  check HEAD track >/dev/null && pass=$((pass + 1))
 
   GIT_COMMITTER_DATE="@$((now - 3600)) +0000" \
     git commit -q --allow-empty -m recent
   git push -q origin develop
   git checkout -q track
   # Behind, but drift started one hour ago: within the 48 h grace window.
-  TRACK_SYNC_NOW="$now" CI_COMMIT_BRANCH=track check HEAD track >/dev/null && pass=$((pass + 1))
+  check HEAD track >/dev/null && pass=$((pass + 1))
 
   git checkout -q develop
   GIT_COMMITTER_DATE="@$((now - 259200)) +0000" \
     git commit -q --allow-empty -m stale
   git push -q origin develop
   git checkout -q track
-  if TRACK_SYNC_NOW="$now" CI_COMMIT_BRANCH=track check HEAD track >/dev/null; then
+  if check HEAD track >/dev/null; then
     :
   else
     pass=$((pass + 1))
@@ -113,8 +130,33 @@ self_test() {
   return 1
 }
 
+assert_sha() {
+  local head expected="${CI_COMMIT_SHA:-}"
+  if ! head=$(git rev-parse HEAD 2>/dev/null); then
+    say "error: not a git checkout"
+    return 2
+  fi
+  if [ -z "$expected" ]; then
+    say "error: CI_COMMIT_SHA is not set"
+    return 2
+  fi
+  say "sha=${head} expected=${expected}"
+  if [ "$head" != "$expected" ]; then
+    say "error: HEAD differs from the pipeline commit; refusing to gate another tree"
+    return 1
+  fi
+}
+
+effective_values() {
+  printf 'effective: max_drift_hours=%s now=%s\n' "$MAX_DRIFT_HOURS" "$NOW"
+}
+
+resolve_limits
+
 case "${1:-}" in
   --self-test) self_test ;;
+  --assert-sha) assert_sha ;;
+  --effective-values) effective_values ;;
   "") main ;;
-  *) say "usage: $0 [--self-test]"; exit 2 ;;
+  *) say "usage: $0 [--self-test|--assert-sha|--effective-values]"; exit 2 ;;
 esac

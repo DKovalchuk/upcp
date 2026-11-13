@@ -60,7 +60,7 @@ variables:
 # ══════════════════════════════════════════════════════════════
 
 .python-base:
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   cache:
     key:
       files:
@@ -110,7 +110,7 @@ docs:contracts:
     GIT_DEPTH: "0"
   before_script:
     # git log gives `last_verified`; the container UID differs from the checkout
-    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - pip install --quiet -r backend/requirements.txt
   script:
@@ -127,7 +127,7 @@ kb:eval:
   stage: test
   extends:
     - .retry-on-system-failure
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   needs:
     - backend:lint
   before_script:
@@ -216,7 +216,7 @@ backend:test:
     UPCP_ENV: ci
     UPCP_SECRET_KEY: ci-test-only-secure-key-for-testing-32b
   before_script:
-    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1
     - pip install --quiet -r backend/requirements.txt pytest-xdist
   script:
     - python -m pytest backend/tests -q --tb=short -x -n auto
@@ -308,16 +308,17 @@ sync:check:
   stage: lint
   extends:
     - .retry-on-system-failure
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   variables:
     GIT_DEPTH: "0"
     TRACK_SYNC_REPORT: "$CI_PROJECT_DIR/track-sync.txt"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1
     # the job container runs as another UID than the checkout owner
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
+    - bash scripts/ci/track-sync.sh --assert-sha
     - bash scripts/ci/track-sync.sh
   artifacts:
     when: always
@@ -331,16 +332,17 @@ sync:check:track:
   stage: lint
   extends:
     - .retry-on-system-failure
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   variables:
     GIT_DEPTH: "0"
     TRACK_SYNC_REPORT: "$CI_PROJECT_DIR/track-sync.txt"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1
     # the job container runs as another UID than the checkout owner
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
+    - bash scripts/ci/track-sync.sh --assert-sha
     - bash scripts/ci/track-sync.sh
   artifacts:
     when: always
@@ -353,7 +355,7 @@ sync:check:track:
 
 promote:slice:
   stage: promote
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   needs:
     - sync:check
     - backend:lint
@@ -363,11 +365,12 @@ promote:slice:
   variables:
     GIT_DEPTH: "0"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq git >/dev/null 2>&1
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1
     # the job container runs as another UID than the checkout owner
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - git fetch --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop"
+    - bash scripts/ci/track-sync.sh --assert-sha
     - bash scripts/ci/track-sync.sh
     - echo "promotion gate passed — the owner may merge this slice MR"
   when: manual
@@ -380,7 +383,7 @@ backend:security:
   stage: test
   extends:
     - .retry-on-system-failure
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   needs:
     - backend:lint
   cache:
@@ -470,7 +473,7 @@ container:scan:backend:
 
 quality:gate:
   stage: quality
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   extends:
     - .retry-on-system-failure
   timeout: 1 hour 30 minutes
@@ -883,7 +886,7 @@ stop:stage:
 # .github/workflows/*, and GitHub refuses pushes without `workflow`.
 publish:github:
   stage: deploy
-  image: python:3.12-slim
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
   extends:
     - .retry-on-system-failure
   needs:
