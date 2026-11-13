@@ -2,7 +2,7 @@
 
 **Spec:** — (находка quality:gate)
 **Design:** `## Design` ниже (standard)
-**Status:** design
+**Status:** red — тесты написаны и красные; ждёт approval на production-код
 **Level:** standard
 **Source:** develop pipeline **#661**, `quality:gate` (perf smoke) —
 2026-11-13
@@ -61,22 +61,32 @@ teardown сессии после ответа. Для features паттерн п
 
 **Target.**
 1. `create_project` → `session.commit()` перед возвратом (зеркально
-   features). Поиском проверяю остальные POST-эндпоинты, создающие
-   «корни» сущностей (project/organization/agent…), и применяю ту же
-   меру там, где отсутствует (диапазон фикса фиксируется в AC2).
-2. Регрессионный red-тест: через API создать проект, затем в **отдельной
-   сессии/соединении** вставить feature с этим `project_id` — до фикса
-   падение FK (IntegrityError/500), после — успех. Повторяет приём
-   TASK-0140 на новом корне.
-3. Прогон perf smoke и полного `quality:gate` подтверждает исчезновение
+   features). **Единственный production-фикс этой задачи.**
+2. Регрессионные red-тесты — уже написаны
+   (`backend/tests/test_project_create_commit.py`, приём TASK-0140/0142:
+   два engine поверх одного SQLite-файла, A = сессия запроса, B = немедленный
+   следующий запрос клиента). **As-built:** FK-вставку из connection B
+   воспроизвести нельзя — SQLite сериализует писателей и даёт
+   `SQLITE_BUSY` вместо Postgres-гонки MVCC, поэтому вторая проба
+   сформулирована как «у сессии не осталось открытой транзакции»
+   (эквивалентный и не зависящий от БД контракт); FK-500 из #661 остаётся
+   задокументированной симптоматикой в docstring.
+3. **Аудит области фикса (AC2):** явный `session.commit()` есть только в
+   `delivery.py` (features @99, tasks @203) и `structure.py` (@72, @171);
+   остальные ~29 POST-хендлеров (включая `projects`, `quality`,
+   `task_workflow`, `notifications`, `notification_channels`,
+   `reporting`, `gitread`) полагаются на teardown. Этот список
+   фиксируется в задаче, а **решение о расширении — отдельная задача**
+   (см. альтернативы B/C), чтобы не раздувать diff стандартной задачи.
+4. Прогон perf smoke и полного `quality:gate` подтверждает исчезновение
    `POST …/features → 500` в failures.csv.
 
 **AC ↔ tests.**
 
 | AC | Проверка |
 |----|----------|
-| AC1 | красный тест на гонке падает до фикса, зелёный после |
-| AC2 | список POST-эндпоинтов, добавивших commit, зафиксирован в задаче |
+| AC1 | красные тесты падают до фикса (уже), зелёные после |
+| AC2 | аудит-список POST-эндпоинтов без явного commit записан в задаче; решение о расширении вынесено в отдельную задачу |
 | AC3 | perf smoke в `quality:gate` зелёный без `…/features → 500` |
 | AC4 | существующие тесты `projects`/`delivery` зелёные (1691 passed) |
 
@@ -93,6 +103,16 @@ teardown сессии после ответа. Для features паттерн п
 
 - Level: standard
 - Design: `## Design` выше
-- Red evidence: (заполняется при старте)
-- Open questions: 0 — фронт работ определён AC2
+- Red evidence (2026-11-13, красный коммит `a358d11`):
+
+  ```text
+  $ python -m pytest backend/tests/test_project_create_commit.py -q
+  FAILED test_project_row_is_visible_before_the_response_returns
+    AssertionError: create_project returned 201 while the row is still uncommitted …
+  FAILED test_create_project_leaves_no_open_transaction
+    AssertionError: create_project returned while its transaction is still open …
+  2 failed
+  ```
+
+- Open questions: 0 — область фикса ограничена AC2, альтернативы в Design
 - Approved: — (ожидается)
