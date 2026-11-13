@@ -170,6 +170,20 @@ merges (2–5 MR одной области ≤48 ч), `## Design gate` в `docs/
 присутствуют, шаблоны побайтово идентичны. TASK-0192
 **ready_for_review**.
 
+**Frontend — Delivery accessibility (TASK-0204, 2026-11-12)**: открытие
+задачи доступно с клавиатуры — в названии строки списка и в заголовке
+карточки доски теперь настоящий `<button>` с `aria-label` и явным
+Enter/Space (мышной `onClick` и e2e-селекторы сохранены); чекбоксы строк
+и select-all получили `role=checkbox` + `aria-checked` (включая
+`mixed`); skeleton — `role=status`/`aria-busy` с именем, bulk-панель —
+`aria-live=polite`, поиск — `type=search` + `aria-label`; хит-зоны 44×44
+на мобиле (`min-h-[44px] … sm:min-h-7`, `min-h-11 … sm:min-h-8`),
+хедер `flex-wrap`, загрузочная доска `grid-cols-1 sm:2 lg:4`. Открытый
+вопрос закрыт: 44 обязательно на мобиле, на десктопе минимум 24 (WCAG
+2.2 SC 2.5.8). Red **8 failed** → green **9/9**; весь фронтенд **502
+passed** (было 493), `npm run build` RC=0. TASK-0204
+**ready_for_review**.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

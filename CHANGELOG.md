@@ -7,6 +7,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Frontend — Delivery accessibility (TASK-0204)
+- Task rows and board cards open from the keyboard: a real `<button>` with `aria-label` plus an explicit Enter/Space handler; mouse handlers and e2e selectors are preserved
+- Row and select-all checkboxes expose `role="checkbox"` + `aria-checked` (tri-state `mixed`); the task skeleton is `role="status"`/`aria-busy`, the bulk toolbar is `aria-live="polite"`, search is `type="search"` with an accessible name
+- Mobile pointer targets ≥ 44×44 (`min-h-[44px] … sm:min-h-7`, `min-h-11 … sm:min-h-8`); the header wraps and the loading board collapses to one column below `sm`
+- Red 8 failed → green 9 a11y tests; full frontend 502 passed (was 493); `npm run build` (tsc -b) RC=0
+
 ### Process — Bootstrap scaffold sync (TASK-0192)
 - `bootstrap_upcp.py` ships the four spec/design/task/batch templates and `docs/ops/merge-batches.md` as live copies read from the repo on every run — no second text that can drift
 - Embedded process docs gain §4.1 Design Gate (micro/standard/feature, P1–P17 planning gate) and §4.2 Batch merges in the generated `AGENTS.md`, `## Design gate` + P1–P17 in `docs/04`, `## Batch merges` in `docs/10`, and an approval preflight in `prompts/01`
