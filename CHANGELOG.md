@@ -7,6 +7,11 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Process — Bootstrap scaffold sync (TASK-0192)
+- `bootstrap_upcp.py` ships the four spec/design/task/batch templates and `docs/ops/merge-batches.md` as live copies read from the repo on every run — no second text that can drift
+- Embedded process docs gain §4.1 Design Gate (micro/standard/feature, P1–P17 planning gate) and §4.2 Batch merges in the generated `AGENTS.md`, `## Design gate` + P1–P17 in `docs/04`, `## Batch merges` in `docs/10`, and an approval preflight in `prompts/01`
+- Drift gate: `test_bootstrap_scaffold.py` generates a scaffold into a temp dir and asserts byte-identical templates plus the markers — red 4 failed at `d7a721f`, green 7 passed
+
 ### Agents — Role catalog polish (TASK-0205)
 - One shared secret scanner (`tests/_secret_scan.py`, JWT included) and one shared `tests/_paths.py` replace two ad-hoc copies and repeated `parents[2]`
 - `git check-ignore` runs once per suite with `--stdin -z` instead of one spawn per role file
