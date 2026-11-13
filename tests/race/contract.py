@@ -1,0 +1,55 @@
+"""Shared value objects of the race-hunting contour (SPEC-0036).
+
+Kept apart from `runner` so that scenarios and the executor can share types
+without importing each other (the runner is also executed as a script, where
+its module name would be `__main__`).
+
+The harness is imported as `race.*` (the `tests` package name is already taken
+by `backend/tests` in this repo), so every entry point puts `tests/` on
+sys.path and imports `race.<module>`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Observation:
+    """One HTTP exchange as the client saw it."""
+
+    method: str
+    path: str
+    status: int
+    connection: str = "primary"
+    detail: str = ""
+
+    @property
+    def ok_status(self) -> bool:
+        return 200 <= self.status < 300
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """Outcome of one oracle over one observation set."""
+
+    ok: bool
+    detail: str
+    env: bool = False
+
+
+@dataclass
+class RunContext:
+    """Everything a scenario needs about the run and the stand."""
+
+    base_url: str
+    email: str
+    password: str
+    seed: int
+    workers: int
+
+    def retries_for(self, repeats: int, profile: str) -> int:
+        """Smoke keeps the gate fast; the night run uses declared repeats."""
+        if profile == "smoke":
+            return max(1, min(repeats, 5))
+        return repeats

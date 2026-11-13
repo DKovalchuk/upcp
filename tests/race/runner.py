@@ -1,0 +1,274 @@
+"""Executor for the race-hunting contour (SPEC-0036, DESIGN-0036 §2.2).
+
+One executor serves both the gate smoke subset and the nightly run:
+
+    python tests/race/runner.py --profile smoke --report
+    python tests/race/runner.py --profile nightly --area delivery --report
+
+Exit codes: 0 clean, 1 a confirmed (or probabilistic) bug was found,
+2 the stand or the environment failed. Oracles decide verdicts (D6); the
+runner only provokes, repeats and classifies.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import importlib
+import json
+import os
+import sys
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+RACE_ROOT = Path(__file__).resolve().parent
+RESULTS_ROOT = RACE_ROOT / "results"
+sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(RACE_ROOT.parent))
+
+from race.contract import Observation, RunContext, Verdict  # noqa: E402
+from race.oracles import ORACLES  # noqa: E402
+
+PROFILE_CLASSES: dict[str, frozenset[str] | None] = {
+    "smoke": frozenset({"T1", "T4", "T5"}),
+    "nightly": None,
+}
+CONFIRMED_VERDICTS = frozenset({"bug", "probabilistic bug"})
+SEVERITY = {"T1": "high", "T4": "high", "T5": "medium", "T6": "high", "T7": "high"}
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "app", "nginx"})
+
+
+@dataclass(frozen=True)
+class Hypothesis:
+    id: str
+    klass: str
+    area: str
+    method: str
+    endpoint: str
+    provocation: str
+    oracle: str
+    expected: str
+    scenario: str
+    repeats: int = 5
+    profile: str = "nightly"
+    enabled: bool = True
+
+    @property
+    def fingerprint(self) -> str:
+        raw = f"{self.klass}|{self.method}|{self.endpoint}|{self.oracle}"
+        return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass
+class Finding:
+    fingerprint: str
+    class_: str
+    area: str
+    endpoint: str
+    oracle: str
+    reproducibility: str
+    verdict: str
+    severity: str
+    detail: str
+    repro_path: str
+    suspected_layer: str = "unknown"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "fingerprint": self.fingerprint,
+            "class": self.class_,
+            "area": self.area,
+            "endpoint": self.endpoint,
+            "oracle": self.oracle,
+            "reproducibility": self.reproducibility,
+            "verdict": self.verdict,
+            "severity": self.severity,
+            "detail": self.detail,
+            "repro_path": self.repro_path,
+            "suspected_layer": self.suspected_layer,
+        }
+
+
+def load_hypotheses(area: str | None = None) -> list[Hypothesis]:
+    hypotheses: list[Hypothesis] = []
+    for path in sorted((RACE_ROOT / "hypotheses").glob("*.yaml")):
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for item in raw.get("hypotheses", []):
+            hypothesis = Hypothesis(
+                id=item["id"],
+                klass=item["class"],
+                area=item["area"],
+                method=item["method"],
+                endpoint=item["endpoint"],
+                provocation=item["provocation"],
+                oracle=item["oracle"],
+                expected=item["expected"],
+                scenario=item["scenario"],
+                repeats=int(item.get("repeats", 5)),
+                profile=item.get("profile", "nightly"),
+                enabled=bool(item.get("enabled", True)),
+            )
+            if area and hypothesis.area != area:
+                continue
+            if hypothesis.oracle not in ORACLES:
+                raise SystemExit(f"{path.name}: unknown oracle {hypothesis.oracle}")
+            hypotheses.append(hypothesis)
+    return hypotheses
+
+
+def classify(verdicts: list[Verdict]) -> str:
+    if not verdicts:
+        return "env"
+    if any(v.env for v in verdicts):
+        return "env"
+    violated = [v for v in verdicts if not v.ok]
+    if not violated:
+        return "clean"
+    if len(violated) == len(verdicts):
+        return "bug"
+    if len(violated) * 5 >= len(verdicts):
+        return "probabilistic bug"
+    return "flake"
+
+
+async def _scenario_run(name: str, client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:
+    module = importlib.import_module(f"race.scenarios.{name}")
+    return list(await module.run(client, ctx))
+
+
+def _ensure_local(url: str) -> None:
+    host = httpx.URL(url).host or ""
+    if host not in LOCAL_HOSTS:
+        raise SystemExit(
+            f"REFUSED: {url} is not an allowlisted local host {sorted(LOCAL_HOSTS)}; "
+            "the contour never touches prod or stage"
+        )
+
+
+async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path) -> Finding:
+    oracle = ORACLES[hypothesis.oracle]
+    verdicts: list[Verdict] = []
+    async with httpx.AsyncClient(base_url=ctx.base_url, timeout=30.0) as client:
+        for _ in range(ctx.retries_for(hypothesis.repeats, hypothesis.profile)):
+            try:
+                observations = await _scenario_run(hypothesis.scenario, client, ctx)
+            except httpx.HTTPError as exc:
+                verdicts.append(Verdict(False, f"transport error: {exc}", env=True))
+                continue
+            verdicts.append(oracle(observations))
+    verdict = classify(verdicts)
+    violated = [v for v in verdicts if not v.ok]
+    detail = violated[0].detail if violated else verdicts[0].detail
+    repro = run_dir / f"{hypothesis.id}-repro.sh"
+    repro.write_text(
+        "#!/usr/bin/env bash\n"
+        f"# {hypothesis.id} ({hypothesis.klass}, oracle {hypothesis.oracle})\n"
+        f"# provocation: {hypothesis.provocation.strip()}\n"
+        f"RACE_SEED={ctx.seed} RACE_WORKERS={ctx.workers} \\\n"
+        f"  python tests/race/runner.py --profile {hypothesis.profile} "
+        f"--area {hypothesis.area} --only {hypothesis.id} --report\n",
+        encoding="utf-8",
+    )
+    repro.chmod(0o755)
+    return Finding(
+        fingerprint=hypothesis.fingerprint,
+        class_=hypothesis.klass,
+        area=hypothesis.area,
+        endpoint=hypothesis.endpoint,
+        oracle=hypothesis.oracle,
+        reproducibility=f"{len(violated)}/{len(verdicts)}",
+        verdict=verdict,
+        severity=SEVERITY.get(hypothesis.klass, "medium"),
+        detail=detail,
+        repro_path=str(repro.relative_to(REPO_ROOT)),
+    )
+
+
+async def health_ok(ctx: RunContext) -> bool:
+    try:
+        async with httpx.AsyncClient(base_url=ctx.base_url, timeout=10.0) as client:
+            response = await client.get("/health")
+    except httpx.HTTPError:
+        return False
+    return response.status_code == 200
+
+
+async def run(profile: str, area: str | None, only: str | None) -> int:
+    base_url = os.environ.get("RACE_BASE_URL", "http://localhost:3072")
+    _ensure_local(base_url)
+    ctx = RunContext(
+        base_url=base_url,
+        email=os.environ.get("RACE_EMAIL", "admin@upcp.dev"),
+        password=os.environ.get("RACE_PASSWORD", ""),
+        seed=int(os.environ.get("RACE_SEED", "1234")),
+        workers=int(os.environ.get("RACE_WORKERS", "8")),
+    )
+    run_id = f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-{profile}"
+    run_dir = RESULTS_ROOT / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+
+    if not await health_ok(ctx):
+        _write_report(run_dir, run_id, profile, [], 0.0)
+        print(f"env: stand {base_url} is not healthy; report written, nothing provoked")
+        return 2
+
+    allowed = PROFILE_CLASSES[profile]
+    selected = [
+        h
+        for h in load_hypotheses(area)
+        if h.enabled and (only is None or h.id == only) and (allowed is None or h.klass in allowed)
+    ]
+    if not selected:
+        print(f"no hypotheses selected for profile={profile} area={area} only={only}")
+        _write_report(run_dir, run_id, profile, [], 0.0)
+        return 0
+
+    findings: list[Finding] = []
+    for hypothesis in selected:
+        finding = await run_hypothesis(hypothesis, ctx, run_dir)
+        findings.append(finding)
+        print(f"{hypothesis.id}: {finding.verdict} ({finding.reproducibility}) — {finding.detail}")
+
+    duration = time.monotonic() - started
+    _write_report(run_dir, run_id, profile, findings, duration)
+    confirmed = [f for f in findings if f.verdict in CONFIRMED_VERDICTS]
+    return 1 if confirmed else 0
+
+
+def _write_report(
+    run_dir: Path, run_id: str, profile: str, findings: list[Finding], duration: float
+) -> None:
+    payload = {
+        "run_id": run_id,
+        "profile": profile,
+        "started_at": run_id.split("-")[0],
+        "duration_s": round(duration, 2),
+        "tokens_used": None,
+        "findings": [f.as_dict() for f in findings],
+    }
+    (run_dir / "findings.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Race-hunting contour executor (SPEC-0036)")
+    parser.add_argument("--profile", required=True, choices=sorted(PROFILE_CLASSES))
+    parser.add_argument("--area", default=None)
+    parser.add_argument("--only", default=None)
+    parser.add_argument("--report", action="store_true", help="write findings.json under results/")
+    args = parser.parse_args(argv)
+    return asyncio.run(run(args.profile, args.area, args.only))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

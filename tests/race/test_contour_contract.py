@@ -13,9 +13,10 @@ import inspect
 import sys
 from pathlib import Path
 
+TESTS_ROOT = Path(__file__).resolve().parents[1]
+if str(TESTS_ROOT) not in sys.path:
+    sys.path.insert(0, str(TESTS_ROOT))
 REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
 
 RACE_DIR = REPO_ROOT / "tests" / "race"
 
@@ -33,7 +34,7 @@ def test_oracle_registry_covers_visibility_uniqueness_and_claim() -> None:
     """TASK-0219/0220: verdicts come from code oracles, never from the model."""
     oracles = RACE_DIR / "oracles.py"
     assert oracles.exists(), "missing tests/race/oracles.py (TASK-0219)"
-    from tests.race.oracles import ORACLES
+    from race.oracles import ORACLES
 
     for name in ("O1", "O4", "O5"):
         assert name in ORACLES, f"oracle {name} is not registered"

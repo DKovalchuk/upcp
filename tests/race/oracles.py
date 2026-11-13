@@ -1,0 +1,82 @@
+"""Oracles for the race-hunting contour (SPEC-0036, DESIGN-0036 §2.2).
+
+An oracle is a pure function over observations collected by a scenario. The
+verdict is decided by code, never by the model (D6): the gate must not depend
+on non-determinism. Every oracle returns `Verdict`; a malformed observation
+set is an `env` problem, not a product bug.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from race.contract import Observation, Verdict  # noqa: E402
+
+Oracle = Callable[[Sequence[Observation]], Verdict]
+
+
+def o1_created_row_is_visible(observations: Sequence[Observation]) -> Verdict:
+    """O1: a 2xx create is visible to the very next request on another connection.
+
+    Expects exactly two observations: the create, then the dependent request
+    that needs the created row. A 404/5xx on the dependent request means the
+    write was not committed before the response (the TASK-0210 class).
+    """
+    if len(observations) != 2:
+        return Verdict(False, f"O1 needs 2 observations, got {len(observations)}", env=True)
+    create, dependent = observations
+    if not create.ok_status:
+        return Verdict(False, f"create answered {create.status} instead of 2xx", env=True)
+    if dependent.ok_status:
+        return Verdict(True, "created row is visible to the next request")
+    return Verdict(
+        False,
+        f"{dependent.method} {dependent.path} answered {dependent.status} after a "
+        f"successful create on {create.connection}",
+    )
+
+
+def o4_exactly_one_unique_create(observations: Sequence[Observation]) -> Verdict:
+    """O4: with a unique key, exactly one concurrent create wins; the rest 409."""
+    return _exactly_one_winner(observations, label="O4", losers=(409,))
+
+
+def o5_exactly_one_claim(observations: Sequence[Observation]) -> Verdict:
+    """O5: exactly one concurrent claim wins; the rest 409 or 403."""
+    return _exactly_one_winner(observations, label="O5", losers=(409, 403))
+
+
+def _exactly_one_winner(
+    observations: Sequence[Observation], *, label: str, losers: tuple[int, ...]
+) -> Verdict:
+    if len(observations) < 2:
+        return Verdict(False, f"{label} needs at least 2 observations", env=True)
+    winners = [o for o in observations if o.ok_status]
+    server_errors = [o for o in observations if o.status >= 500]
+    unexpected = [o for o in observations if not o.ok_status and o.status not in losers]
+    if server_errors:
+        return Verdict(
+            False,
+            f"{label}: {len(server_errors)} server error(s) instead of a conflict "
+            f"({sorted({o.status for o in server_errors})})",
+        )
+    if unexpected:
+        return Verdict(
+            False,
+            f"{label}: unexpected statuses {sorted({o.status for o in unexpected})} "
+            f"outside {losers}",
+        )
+    if len(winners) == 1:
+        return Verdict(True, f"{label}: exactly one winner among {len(observations)}")
+    return Verdict(False, f"{label}: {len(winners)} winners among {len(observations)}")
+
+
+ORACLES: dict[str, Oracle] = {
+    "O1": o1_created_row_is_visible,
+    "O4": o4_exactly_one_unique_create,
+    "O5": o5_exactly_one_claim,
+}
