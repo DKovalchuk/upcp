@@ -211,3 +211,25 @@ pipeline-schedules API. Trigger it on demand with
 `POST /api/v4/projects/:id/pipeline_schedules/1/play` (or the ▶ button
 in Settings → CI/CD → Schedules) — that manual trigger doubles as the
 "manual tier" of §1.
+
+## 8. Performance verdict (SPEC-0035 / TASK-0214)
+
+After `quality:gate`, the advisory `perf:verdict` job turns the perf artifacts
+into a per-merge assessment:
+
+- **Tier:** runs on `develop` (profile `verdict`, 20 users × 45 s × 3 repeats)
+  and on the nightly schedule (profile `load`, one 5-minute run).
+- **Inputs:** gate artifacts (`tests/performance/results/*_stats.csv`) via
+  `needs: quality:gate`; the newest successful `perf-history.json` on the
+  branch via the jobs-artifacts API (`JOB-TOKEN`, best-effort).
+- **Outputs:** `perf-verdict.{json,md}` (schema `upcp-perf-verdict/v1`,
+  verdict `improved|neutral|regressed|insufficient_data`), `perf-history.json`
+  (carry-forward, ≤5 entries per profile), 90-day retention.
+- **Gating:** `allow_failure: true`; not part of the gate RC expression —
+  advisory policy (§2 above, SPEC-0035 §9).
+- **Metrics:** `upcp_perf_*` gauges are pushed to the dev pushgateway
+  (best-effort; an unreachable contour never fails the job) and visualized in
+  the Grafana «Perf Trends» dashboard (dev-only).
+- **Baselines/budgets:** `docs/testing/performance-baselines.md`.
+- **Narrative:** the perf-review agent publishes assessments to the GitLab
+  journal issue and merged-MR notes (`docs/ops/perf-review-agent.md`).

@@ -7,6 +7,16 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Quality gate — performance assessment stage (SPEC-0035 / TASK-0212…0218)
+- `perf:verdict` (stage `quality`, advisory): deterministic per-merge verdict `improved|neutral|regressed|insufficient_data` from Locust repeats (median), a rolling reference (median of ≤5 prior runs, baseline fallback) and a noise guard `max(threshold, 2×MAD)`; nightly load runs through the same path with `profile=load`
+- History carry-forward via `perf-history.json` job artifact (no bot commits); `perf-verdict.{json,md}` retained 90 days
+- `verdict` profile (20 users × 45 s × 3 repeats); `runner.py` honors `repeats` and aggregates medians
+- Dev contour gains a `pushgateway` (`UPCP_PORT_PUSHGATEWAY`, 39098) + `upcp-pushgateway` scrape job; the CI job joins `upcp-dev_default` through the Docker Engine API and pushes `upcp_perf_*` gauges (best-effort)
+- Grafana «Perf Trends» dashboard (`upcp-perf-trends`) in a dev-only provider (7 zero-safe panels)
+- Perf-review agent: `.qwen/skills/perf-review`, `docs/templates/PERF-ASSESSMENT-template.md`, `scripts/perf_review.py` (`gate|prepare|publish`, template-validated, cursor-managed) publishing to a GitLab journal issue + merged-MR notes
+- Docs: `docs/testing/performance-baselines.md` (closes TASK-0163), `docs/ops/gitlab-tooling.md`, `docs/ops/perf-review-agent.md`, updated quality-gate/Grafana/observability docs
+- Tests: 16 verdict-engine, 5 CI-contract, 7 metrics/dashboard, 9 agent-script tests — red first (11 failed + 2 collection errors), green after implementation
+
 ### Frontend — Delivery accessibility (TASK-0204)
 - Task rows and board cards open from the keyboard: a real `<button>` with `aria-label` plus an explicit Enter/Space handler; mouse handlers and e2e selectors are preserved
 - Row and select-all checkboxes expose `role="checkbox"` + `aria-checked` (tri-state `mixed`); the task skeleton is `role="status"`/`aria-busy`, the bulk toolbar is `aria-live="polite"`, search is `type="search"` with an accessible name

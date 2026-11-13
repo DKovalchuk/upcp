@@ -24,9 +24,16 @@ load через тот же путь, LLM-агент (`.qwen/skills/perf-review`
 инвентаризирован (`docs/ops/gitlab-tooling.md`). Артефакты Phase 1:
 `specs/SPEC-0035-quality-gate-perf-assessment.md`,
 `design/DESIGN-0035-quality-gate-perf-assessment.md`, TASK-0212…0218.
-Red-кадр снят (11 failed + 2 collection error, `design/DESIGN-0035` §4.2);
-production-код не начат — ждём Design Gate approval. Baseline-документ
-(`docs/testing/performance-baselines.md`, TASK-0163) закрывается TASK-0218.
+Design Gate **approved** Dmitry 2026-11-13 — «Подтверждаю.»; реализация
+TASK-0213…0218 в ветке `feature/SPEC-0035-perf-assessment` (MR !153):
+движок вердикта (16 тестов), CI-джоб (5 контрактных), pushgateway dev +
+Engine-API join (3), дашборд (4), агент (9) — **47 passed** в
+`tests/quality_gate`, ruff clean; rc=0 на fixture-репетиции. Red-кадр:
+11 failed + 2 collection error (`design/DESIGN-0035` §4.2). Live-проверки
+(первый develop-пайплайн: история, артефакты, `upcp_perf_*` в dev
+Prometheus, headless-панели, dry-run агента) держат TASK-0214…0217 в
+`in_progress`. Baseline-документ `docs/testing/performance-baselines.md`
+готов, TASK-0163 закрыт.
 
 **Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут
 логическими батчами 2–5 одной спеки/области (≤ 48 ч) через
