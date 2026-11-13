@@ -13,6 +13,21 @@ reopen gate. Правила: `AGENTS.md` §4.1, `docs/04-spec-flow.md`, шабл
 TASK-0192 (bootstrap sync). TASK-0190/0191 DONE 2026-11-08; evidence —
 V1–V5 в `tasks/TASK-0190-design-gate-rules.md`.
 
+**Quality gate — SPEC-0035 performance assessment (2026-11-13, design
+review pending)**: этап `perf:verdict` в develop-пайплайне — детерминированный
+вердикт `improved/neutral/regressed/insufficient_data` на каждый мерж
+(advisory), история через carry-forward артефакта (`perf-history.json`, ≤5),
+Pushgateway в dev-контуре → Grafana «Perf Trends» (dev-only provider), ночной
+load через тот же путь, LLM-агент (`.qwen/skills/perf-review` +
+`scripts/perf_review.py`, durable Scheduled Task в `qwen serve`) публикует
+оценку в журнал-issue и заметки на слитых MR. Инструментарий GitLab
+инвентаризирован (`docs/ops/gitlab-tooling.md`). Артефакты Phase 1:
+`specs/SPEC-0035-quality-gate-perf-assessment.md`,
+`design/DESIGN-0035-quality-gate-perf-assessment.md`, TASK-0212…0218.
+Red-кадр снят (11 failed + 2 collection error, `design/DESIGN-0035` §4.2);
+production-код не начат — ждём Design Gate approval. Baseline-документ
+(`docs/testing/performance-baselines.md`, TASK-0163) закрывается TASK-0218.
+
 **Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут
 логическими батчами 2–5 одной спеки/области (≤ 48 ч) через
 `batch/<area>-<slug>` и один batch MR; member MR retarget; тяжёлый
