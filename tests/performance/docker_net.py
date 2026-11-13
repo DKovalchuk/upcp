@@ -44,23 +44,37 @@ def _request(
         connection.close()
 
 
+def pick_container_id(inspected: list[dict], hostname: str) -> str | None:
+    """Match an inspected container record by `Config.Hostname`."""
+    for item in inspected:
+        if (item.get("Config") or {}).get("Hostname") == hostname:
+            return item.get("Id")
+    return None
+
+
 def own_container_id(
     hostname: str | None = None, socket_path: str = DEFAULT_SOCKET
 ) -> str | None:
-    """Resolve the calling container by its hostname (CI sets a runner hash)."""
+    """Resolve the calling container by its hostname (CI sets a runner hash).
+
+    The list endpoint does not carry `Config.Hostname`, so every running
+    container is inspected — the same loop the quality gate runs with `docker
+    ps` + `docker inspect` (job containers cannot see their name any other way).
+    """
     target = hostname or socket.gethostname()
     try:
         status, body = _request("GET", "/containers/json", None, socket_path)
         if status != 200:
             return None
-        for container in json.loads(body):
-            if container.get("Config", {}).get("Hostname") == target:
-                return container.get("Id")
-            if container.get("Hostname") == target:
-                return container.get("Id")
+        ids = [c.get("Id") for c in json.loads(body) if c.get("Id")]
+        inspected = []
+        for cid in ids:
+            code, raw = _request("GET", f"/containers/{cid}/json", None, socket_path)
+            if code == 200:
+                inspected.append(json.loads(raw))
+        return pick_container_id(inspected, target)
     except (OSError, ValueError):
         return None
-    return None
 
 
 def connect_network(

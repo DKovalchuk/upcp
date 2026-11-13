@@ -1,0 +1,19 @@
+# Dev-only overrides on top of docker-compose.stage.yml (SPEC-0035 / TASK-0215).
+# deploy:dev layers this file over the stage compose; deploy:stage does not, so
+# the perf pushgateway and the dev-only dashboards never appear on stage
+# (TASK-0182 lesson: no permanently empty panels).
+services:
+  # Perf verdict metrics pushed by the CI `perf:verdict` job.
+  pushgateway:
+    image: prom/pushgateway:latest
+    restart: unless-stopped
+    profiles:
+      - observability
+    ports:
+      - "127.0.0.1:${UPCP_PORT_PUSHGATEWAY:-39098}:9091"
+
+  grafana:
+    volumes:
+      # dev-only provider + dashboard folder (folder "UPCP Dev")
+      - ./observability/grafana/provisioning/dashboards/dev.yaml:/etc/grafana/provisioning/dashboards/dev.yaml:ro
+      - ./observability/grafana/dashboards/dev:/etc/grafana/dashboards/dev:ro
