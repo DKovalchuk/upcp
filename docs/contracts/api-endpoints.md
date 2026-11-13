@@ -1,5 +1,5 @@
 ---
-last_verified: be1569fcd33d4b643c8aa467996183bc7cf12345
+last_verified: 4633de992b2a4ea6fbbc026746fffab682ca6367
 source: app.openapi() + app.api.registry surface groups (WEB/AGENT/PUBLIC)
 ---
 

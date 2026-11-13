@@ -7,6 +7,32 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Frontend — Delivery accessibility (TASK-0204)
+- Task rows and board cards open from the keyboard: a real `<button>` with `aria-label` plus an explicit Enter/Space handler; mouse handlers and e2e selectors are preserved
+- Row and select-all checkboxes expose `role="checkbox"` + `aria-checked` (tri-state `mixed`); the task skeleton is `role="status"`/`aria-busy`, the bulk toolbar is `aria-live="polite"`, search is `type="search"` with an accessible name
+- Mobile pointer targets ≥ 44×44 (`min-h-[44px] … sm:min-h-7`, `min-h-11 … sm:min-h-8`); the header wraps and the loading board collapses to one column below `sm`
+- Red 8 failed → green 9 a11y tests; full frontend 502 passed (was 493); `npm run build` (tsc -b) RC=0
+
+### Process — Bootstrap scaffold sync (TASK-0192)
+- `bootstrap_upcp.py` ships the four spec/design/task/batch templates and `docs/ops/merge-batches.md` as live copies read from the repo on every run — no second text that can drift
+- Embedded process docs gain §4.1 Design Gate (micro/standard/feature, P1–P17 planning gate) and §4.2 Batch merges in the generated `AGENTS.md`, `## Design gate` + P1–P17 in `docs/04`, `## Batch merges` in `docs/10`, and an approval preflight in `prompts/01`
+- Drift gate: `test_bootstrap_scaffold.py` generates a scaffold into a temp dir and asserts byte-identical templates plus the markers — red 4 failed at `d7a721f`, green 7 passed
+
+### Agents — Role catalog polish (TASK-0205)
+- One shared secret scanner (`tests/_secret_scan.py`, JWT included) and one shared `tests/_paths.py` replace two ad-hoc copies and repeated `parents[2]`
+- `git check-ignore` runs once per suite with `--stdin -z` instead of one spawn per role file
+- The fan-out contract (separator, `чисто`, verdict markers) is checked inside the header block only; `aspect-reviewer` now defines the sentinel inside its format block
+- `app_info` reads `app.version` — the fourth version copy in `main.py` is gone, guarded by a label-level test
+- Canonical commands pinned in `qa-engineer`; `lsp` stays privileged (recorded decision)
+- Red 7 failed → green 45 contract tests; full backend 1691 passed; catalog now has 21 checks (was 16)
+
+### Process — Promote gate hardening (DESIGN-0202, TASK-0202)
+- `track-sync.sh` ignores `TRACK_SYNC_NOW`/`TRACK_SYNC_MAX_AGE_HOURS` when `CI` is set (an MR can edit its own pipeline variables); the self-test opts in with `TRACK_SYNC_SELFTEST=1`
+- `--assert-sha` prints `sha=<HEAD> expected=<CI_COMMIT_SHA>` and fails the gate on mismatch; all three gate jobs run it
+- Gate images pinned to `python:3.12-slim@sha256:5e2bdb…` (all eight occurrences) and git installed with `--no-install-recommends`
+- `.gitlab/CODEOWNERS` records gate ownership; GitLab CE does not enforce CODEOWNERS approvals, so owner-only merge stays the compensating control
+- Server boundary applied 2026-11-12 with the owner credential: protected `develop`/`main` (push/merge = Maintainers, no force push), `only_allow_merge_if_pipeline_succeeds=true`, `only_allow_merge_if_all_discussions_are_resolved=true` — API snapshot in `docs/ops/branch-tracks.md`
+
 ### Data — Orphan notifications (TASK-0206)
 - All 39 dev notifications were undeliverable (`default` 21, `system` 17, one deleted account) — the whole table had no valid target; deleted in one transaction with a `/tmp` backup, then `VALIDATE CONSTRAINT fk_notification_user_id_user_account`
 - `scripts/check_schema_integrity.py` on dev: `OK (0 warning(s))`, exit 0; row counts of the other ten tables unchanged; stage was already valid

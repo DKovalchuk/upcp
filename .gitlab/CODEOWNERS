@@ -1,0 +1,9 @@
+# Ownership of the promotion gate (DESIGN-0202 H5).
+#
+# GitLab CE does not enforce CODEOWNERS approvals — that is a Premium
+# feature. This file records intent; the enforceable boundary is the
+# protected branch + "Pipelines must succeed" (DESIGN-0202 H1).
+.gitlab-ci.yml   @dmitry.kovalchuk
+scripts/ci/      @dmitry.kovalchuk
+specs/           @dmitry.kovalchuk
+design/          @dmitry.kovalchuk

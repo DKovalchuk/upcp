@@ -186,6 +186,6 @@ def metrics() -> Response:
 try:
     from app.shared.metrics import app_info
 
-    app_info.info({"version": "0.22.0", "environment": settings.env})
+    app_info.info({"version": app.version, "environment": settings.env})
 except Exception:
     pass

@@ -7,12 +7,15 @@ pin the YAML contract so a refactor cannot silently remove the gate.
 
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 from pathlib import Path
 
 import yaml
 
-_ROOT = Path(__file__).resolve().parents[2]
+from tests._paths import ROOT as _ROOT
+
 _CI = yaml.safe_load((_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))
 _TRACK = "/^track\\//"
 _SPIKE = "/^spike\\//"
@@ -126,3 +129,87 @@ def test_track_sync_self_test_passes() -> None:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "self-test: 3/3" in result.stdout
+
+
+# --- TASK-0202: hardening (DESIGN-0202 H2–H5) -------------------------------
+
+_GATE_JOBS = ("sync:check", "sync:check:track", "promote:slice")
+_SHA_RE = re.compile(r"^python:3\.12-slim@sha256:[0-9a-f]{64}$")
+
+
+def _run_script(
+    *args: str, env: dict[str, str] | None = None, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    script = _ROOT / "scripts" / "ci" / "track-sync.sh"
+    return subprocess.run(
+        ["bash", str(script), *args],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        env=env,
+        cwd=cwd,
+    )
+
+
+def test_env_overrides_are_ignored_in_ci() -> None:
+    """An MR can add `variables:` to rewind the clock; CI must ignore that."""
+    base = {**os.environ, "TRACK_SYNC_NOW": "1700000000", "TRACK_SYNC_MAX_AGE_HOURS": "1"}
+    base.pop("TRACK_SYNC_SELFTEST", None)
+
+    in_ci = _run_script("--effective-values", env={**base, "CI": "true"})
+    assert in_ci.returncode == 0, in_ci.stdout + in_ci.stderr
+    assert "max_drift_hours=48" in in_ci.stdout
+    assert "now=1700000000" not in in_ci.stdout
+
+    local = _run_script("--effective-values", env={**base, "CI": ""})
+    assert local.returncode == 0, local.stdout + local.stderr
+    assert "max_drift_hours=1" in local.stdout
+    assert "now=1700000000" in local.stdout
+
+
+def test_assert_sha_binds_the_gate_to_the_mr_commit(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+    }
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
+    subprocess.run(
+        ["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=repo, check=True, env=env
+    )
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+    ok = _run_script("--assert-sha", env={**env, "CI_COMMIT_SHA": head}, cwd=repo)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert f"sha={head}" in ok.stdout and f"expected={head}" in ok.stdout
+
+    bad = _run_script("--assert-sha", env={**env, "CI_COMMIT_SHA": "0" * 40}, cwd=repo)
+    assert bad.returncode == 1, bad.stdout + bad.stderr
+    output = bad.stdout + bad.stderr
+    assert f"sha={head}" in output and f"expected={'0' * 40}" in output
+
+
+def test_codeowners_declares_gate_ownership() -> None:
+    """CE does not enforce CODEOWNERS approvals; this records intent."""
+    owners = _ROOT / ".gitlab" / "CODEOWNERS"
+    assert owners.is_file(), ".gitlab/CODEOWNERS is missing"
+    text = owners.read_text(encoding="utf-8")
+    for path in (".gitlab-ci.yml", "scripts/ci/", "specs/", "design/"):
+        assert path in text, f"{path} is not declared in CODEOWNERS"
+
+
+def test_gate_images_are_digest_pinned() -> None:
+    for name in _GATE_JOBS:
+        image = str(_CI[name]["image"])
+        assert _SHA_RE.match(image), f"{name}: image is not digest-pinned: {image}"
+        before = "\n".join(str(line) for line in _CI[name].get("before_script", []))
+        assert "--no-install-recommends" in before, f"{name}: apt install is not minimal"
+    raw = (_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
+    assert "python:3.12-slim\n" not in raw, "every python:3.12-slim image must carry a digest"

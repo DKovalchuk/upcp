@@ -128,6 +128,62 @@ Evidence: 86 targeted backend tests, frontend `npm run build` RC=0 и
 **493 tests passed**, spot-checks в задаче. `docs/AUDIT_FOR_AGENTS.md`
 помечен историческим, M15 исправлен. TASK-0207 **DONE 2026-11-12**.
 
+**Process — promote-gate hardening (TASK-0202, 2026-11-12)**:
+DESIGN-0202 approved («Утверждаю.»), вариант **B′**. CI-часть сделана:
+`TRACK_SYNC_*` игнорируются при `CI` (self-test — `SELFTEST=1`),
+`--assert-sha` привязывает вердикт к `CI_COMMIT_SHA`, все 8 образов
+запинены digest'ом, git ставится с `--no-install-recommends`,
+`.gitlab/CODEOWNERS` фиксирует владение (в CE не enforced). Red: 4 новых
+контракт-чека падали; green — **13 passed**, CI Lint `valid`. **H1
+применён 2026-11-12** через `glab api` с `GITLAB_HOST=gitlab.local:8929`
+(владелец, не Developer-bot): protected `develop`/`main`
+(push/merge = Maintainers, без force-push),
+`only_allow_merge_if_pipeline_succeeds=true`,
+`only_allow_merge_if_all_discussions_are_resolved=true`; снимок —
+`docs/ops/branch-tracks.md`. AC1–AC5 закрыты, статус ready_for_review.
+Батч: `batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204), MR !147.
+
+**Agents — role catalog polish (TASK-0205, 2026-11-12)**: закрыты
+minor/nit fan-out-находки без изменения поведения ролей: общий
+`backend/tests/_secret_scan.py` (7 паттернов + JWT) вместо двух копий,
+общий `backend/tests/_paths.py` вместо `parents[2]`, один
+`git check-ignore --stdin -z` вместо ~10 спавнов, fan-out-контракт
+проверяется только внутри блока заголовка, канонические команды запинены
+в `qa-engineer` + `aspect-reviewer` получил сентинел `чисто` внутри блока
+формата. `app_info` теперь читает `app.version` (четвёртая копия версии
+убрана). Решения: роли остаются само-содержательными, `lsp` —
+privileged (D3), контракты остаются в `backend/tests` (D5). Red **7
+failed** → green **45 passed** по контрактам, **1691 passed** весь
+бэкенд; каталог — 21 тест (было 16). TASK-0205 **ready_for_review**.
+
+**Process — bootstrap sync (TASK-0192, 2026-11-12)**: `bootstrap_upcp.py`
+(35 → **40** ключей `FILES`) отдаёт `docs/templates/{SPEC,DESIGN,TASK,
+BATCH}-template.md` и `docs/ops/merge-batches.md` **копиями из живого
+репо при каждом запуске** — второго текста нет, дрейф исключён по
+построению. Встроенная генерика дополнена: §4.1 Design Gate
+(micro/standard/feature, P1–P17 как критерий планирования), §4.2 Batch
+merges (2–5 MR одной области ≤48 ч), `## Design gate` в `docs/04`,
+`## Batch merges` в `docs/10`, preflight-остановка без `APPROVED` в
+`prompts/01`. Дословного переноса живого `AGENTS.md` нет — скелет
+универсален. Red **4 failed** на `d7a721f` (проверено в чистом worktree)
+→ green **7 passed**; smoke-генерация: `Design Gate`/`P17`/`APPROVED`
+присутствуют, шаблоны побайтово идентичны. TASK-0192
+**ready_for_review**.
+
+**Frontend — Delivery accessibility (TASK-0204, 2026-11-12)**: открытие
+задачи доступно с клавиатуры — в названии строки списка и в заголовке
+карточки доски теперь настоящий `<button>` с `aria-label` и явным
+Enter/Space (мышной `onClick` и e2e-селекторы сохранены); чекбоксы строк
+и select-all получили `role=checkbox` + `aria-checked` (включая
+`mixed`); skeleton — `role=status`/`aria-busy` с именем, bulk-панель —
+`aria-live=polite`, поиск — `type=search` + `aria-label`; хит-зоны 44×44
+на мобиле (`min-h-[44px] … sm:min-h-7`, `min-h-11 … sm:min-h-8`),
+хедер `flex-wrap`, загрузочная доска `grid-cols-1 sm:2 lg:4`. Открытый
+вопрос закрыт: 44 обязательно на мобиле, на десктопе минимум 24 (WCAG
+2.2 SC 2.5.8). Red **8 failed** → green **9/9**; весь фронтенд **502
+passed** (было 493), `npm run build` RC=0. TASK-0204
+**ready_for_review**.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

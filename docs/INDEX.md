@@ -17,7 +17,7 @@ Read only what is needed for the current task.
 | `10-git-conventions.md` | Branches/commits: feature, batch, track/spike pointers | Committing work |
 | `11-docker-and-ports.md` | Docker ports and environments | Running locally |
 | `ENVIRONMENTS.md` | Login/passwords for stage/dev/test | Setting up or logging into environments |
-| `12-bootstrap-plan.md` | Milestones and first tasks | Planning implementation |
+| `12-bootstrap-plan.md` | Milestones and first tasks; the `bootstrap_upcp.py` scaffold now ships Design Gate, P1–P17, batch rules and the templates (TASK-0192) | Planning implementation |
 | `13-model-routing.md` | Routine vs Pro models, escalation, agent roles (inherit + leader-applied routing) | Choosing a model or delegating to a role |
 | `14-dev-infra-vision.md` | Dev infrastructure vision: AI agent teams, KB, branch tracks | Working on dev-infra or AI tooling |
 | `kb/README.md` | Knowledge base: retrieval map, conflict hierarchy, layer-2 triggers | Looking up knowledge or judging a KB change |
