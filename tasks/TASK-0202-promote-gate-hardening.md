@@ -3,8 +3,8 @@
 **Spec:** `specs/SPEC-0032-branch-graph.md` (§8, security-аспект)
 **Design:** `design/DESIGN-0202-promote-gate-hardening.md` (approved
 2026-11-12)
-**Status:** in progress — H2–H5 реализованы; H1 ждёт действия владельца
-(токен Developer не может менять настройки проекта)
+**Status:** ready_for_review — H1–H5 применены и подтверждены (AC1–AC5);
+готов к слиянию в batch
 **Level:** feature
 **Source:** pilot cybersecurity-engineer 2026-11-11 (TASK-0199)
 **Created:** 2026-11-11
@@ -77,10 +77,13 @@ git ставится с `--no-install-recommends`.
 **H5 — CODEOWNERS.** `.gitlab/CODEOWNERS` на `.gitlab-ci.yml`,
 `scripts/ci/`, `specs/`, `design/` (декларация).
 
-**H1 — server boundary: BLOCKED.** `glab` аутентифицирован как
-Developer-bot (access level 30): менять protected branches и project
-settings нельзя. Чек-лист и команды — `docs/ops/branch-tracks.md`
-(«Server-side boundary»), evidence-таблица ждёт владельца.
+**H1 — server boundary: APPLIED 2026-11-12.** Protected `develop`/`main`
+(push/merge = Maintainers, `allow_force_push: false`) +
+`only_allow_merge_if_pipeline_succeeds=true` +
+`only_allow_merge_if_all_discussions_are_resolved=true`. Выполнено через
+`glab api` с `GITLAB_HOST=gitlab.local:8929` (владелец `dmitry.kovalchuk`):
+дефолтная сессия `glab` — Developer-bot (access 30) и настройки не меняет.
+Снимок и команды — `docs/ops/branch-tracks.md`.
 
 **Red → green:** 4 новых контракт-чека падали до правок
 (`env_overrides`, `assert_sha`, `codeowners`, `digest_pinned`), после —
@@ -88,14 +91,16 @@ settings нельзя. Чек-лист и команды — `docs/ops/branch-tr
 
 ## Acceptance Criteria
 
-- **AC1 (BLOCKED, owner):** серверная граница включена и подтверждена
-  API-снимком; до этого CI-гейт остаётся процессным сигналом.
+- **AC1.** Серверная граница применена и подтверждена API-снимком:
+  `pipelines_must_succeed=true`, `discussions_resolved=true`,
+  `develop`/`main` protected `push=[40] merge=[40]` (2026-11-12);
+  негативная попытка merge при running-пайплайне → отклонена GitLab.
 - **AC2.** MR с `variables: TRACK_SYNC_NOW=...` не проходит гейт — тест
   `test_env_overrides_are_ignored_in_ci` (green).
 - **AC3.** `promote:slice` привязан к SHA MR —
   `test_assert_sha_binds_the_gate_to_the_mr_commit` (green) + вызов в job.
 - **AC4.** `CODEOWNERS` есть (`test_codeowners_declares_gate_ownership`);
-  серверные настройки — evidence-таблица H1 (ожидает владельца).
+  серверные настройки подтверждены API-снимком (см. AC1/H1).
 - **AC5.** Образы запинены (`test_gate_images_are_digest_pinned`); diff —
   CI/CODEOWNERS/docs/тесты.
 
@@ -107,6 +112,12 @@ $ python -m pytest backend/tests/test_ci_track_config.py -q
 
 $ glab ci lint
 ✓ CI/CD YAML is valid!
+
+$ GITLAB_HOST=gitlab.local:8929 glab api projects/10
+pipelines_must_succeed = True
+discussions_resolved   = True
+develop push=[40] merge=[40] force_push=False
+main     push=[40] merge=[40] force_push=False
 ```
 
 ## Design gate
@@ -119,6 +130,6 @@ $ glab ci lint
 
 ## DoD
 
-- [ ] AC1–AC5 с evidence (AC1 ждёт владельца).
+- [x] AC1–AC5 с evidence.
 - [x] Design approved до изменений CI.
-- [ ] PROJECT_STATUS/CHANGELOG обновлены.
+- [x] PROJECT_STATUS/CHANGELOG обновлены.

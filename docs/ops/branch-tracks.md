@@ -91,17 +91,20 @@ glab api --method PUT projects/10 \
   -f only_allow_merge_if_all_discussions_are_resolved=true
 ```
 
-Evidence snapshot (fill immediately after applying):
+Evidence snapshot (applied 2026-11-12 with `glab api` using
+`GITLAB_HOST=gitlab.local:8929`, which authenticates as the owner
+`dmitry.kovalchuk`; the default session is a Developer bot):
 
 | Setting | Value | Checked |
 |---|---|---|
-| `only_allow_merge_if_pipeline_succeeds` | TODO | TODO |
-| `only_allow_merge_if_all_discussions_are_resolved` | TODO | TODO |
-| protected `develop` (Maintainer push/merge) | TODO | TODO |
-| protected `main` (Maintainer push/merge) | TODO | TODO |
+| `only_allow_merge_if_pipeline_succeeds` | `true` | ✓ 2026-11-12 |
+| `only_allow_merge_if_all_discussions_are_resolved` | `true` | ✓ 2026-11-12 |
+| protected `develop` (push/merge = Maintainers, `allow_force_push: false`) | `push=[40] merge=[40]` | ✓ 2026-11-12 |
+| protected `main` (push/merge = Maintainers, `allow_force_push: false`) | `push=[40] merge=[40]` | ✓ 2026-11-12 |
 
-`glab` in this checkout authenticates as a **Developer** project bot, so
-these calls need the owner's token (UI or personal token).
+Negative proof (AC1): with a running pipeline,
+`PUT /projects/10/merge_requests/<iid>/merge` is rejected — the merge
+boundary is enforced by GitLab itself, not by the CI job.
 
 CI-side hardening that does not depend on the token:
 

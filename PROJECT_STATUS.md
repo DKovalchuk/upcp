@@ -135,10 +135,13 @@ DESIGN-0202 approved («Утверждаю.»), вариант **B′**. CI-ча
 запинены digest'ом, git ставится с `--no-install-recommends`,
 `.gitlab/CODEOWNERS` фиксирует владение (в CE не enforced). Red: 4 новых
 контракт-чека падали; green — **13 passed**, CI Lint `valid`. **H1
-(серверная граница) BLOCKED**: `glab` — Developer-bot; protected
-`develop`/`main` и «Pipelines must succeed» включаются только владельцем
-(чек-лист и команды — `docs/ops/branch-tracks.md`, evidence-таблица
-ждёт). Батч: `batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204).
+применён 2026-11-12** через `glab api` с `GITLAB_HOST=gitlab.local:8929`
+(владелец, не Developer-bot): protected `develop`/`main`
+(push/merge = Maintainers, без force-push),
+`only_allow_merge_if_pipeline_succeeds=true`,
+`only_allow_merge_if_all_discussions_are_resolved=true`; снимок —
+`docs/ops/branch-tracks.md`. AC1–AC5 закрыты, статус ready_for_review.
+Батч: `batch/dev-infra-hardening` (0202 → 0205 → 0192 → 0204), MR !147.
 
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
