@@ -31,10 +31,12 @@ export function FilterBar({
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            type="search"
             placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
             value={filters.search ?? ''}
             onChange={(e) => setFilter('search', e.target.value || undefined)}
-            className="h-8 w-48 pl-8"
+            className="min-h-11 w-48 pl-8 sm:min-h-8"
           />
         </div>
       )}
@@ -44,7 +46,7 @@ export function FilterBar({
           value={filters.status ?? 'all'}
           onValueChange={(v) => setFilter('status', v === 'all' ? undefined : v ?? undefined)}
         >
-          <SelectTrigger className="h-8 w-36">
+          <SelectTrigger className="min-h-11 w-36 sm:min-h-8">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -59,7 +61,12 @@ export function FilterBar({
       )}
 
       {hasActiveFilters && (
-        <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={clearFilters}
+          className="min-h-11 px-2 sm:min-h-8"
+        >
           <X className="h-3.5 w-3.5 mr-1" />
           Clear
         </Button>

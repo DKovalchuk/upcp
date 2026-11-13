@@ -67,7 +67,7 @@ function TaskCardMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="ghost" size="icon" />}
-        className="h-7 w-7 shrink-0 text-muted-foreground opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+        className="min-h-[44px] min-w-[44px] shrink-0 text-muted-foreground opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 sm:min-h-7 sm:min-w-7"
         aria-label={`Move "${task.title}"`}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
@@ -136,12 +136,25 @@ function DraggableTaskCard({
       }}
     >
       <div className="flex items-start justify-between gap-2">
-        <p
-          className="min-w-0 flex-1 text-sm font-medium leading-snug line-clamp-2"
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-left text-sm font-medium leading-snug line-clamp-2"
           title={task.title}
+          aria-label={`Open task "${task.title}"`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectTask(task.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.stopPropagation();
+              onSelectTask(task.id);
+            }
+          }}
         >
           {task.title}
-        </p>
+        </button>
         <TaskCardMenu task={task} onMove={onMove} disabled={movePending} />
       </div>
 
@@ -272,7 +285,7 @@ export function BoardView({ projectId, features, search, onSelectTask }: BoardVi
 
   if (isLoading && allTasksList.length === 0) {
     return (
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {BOARD_COLUMNS.map((col) => (
           <div key={col.key} className="space-y-2">
             <Skeleton className="h-8 w-full" />
