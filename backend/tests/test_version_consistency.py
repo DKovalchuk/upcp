@@ -7,12 +7,14 @@ and the frontend package. The `app_info` metric literal in
 """
 
 import json
+import re
 import tomllib
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests._paths import ROOT
+
 PYPROJECT = ROOT / "pyproject.toml"
 PACKAGE_JSON = ROOT / "frontend" / "package.json"
 
@@ -56,3 +58,29 @@ def test_parser_rejects_a_pyproject_without_version(tmp_path: Path) -> None:
     broken.write_text('[project]\nname = "x"\n', encoding="utf-8")
     with pytest.raises(KeyError):
         _read_pyproject_version(broken)
+
+
+# --- TASK-0205 D6: one runtime version source -------------------------------
+
+
+def test_app_info_metric_reads_the_single_version_source() -> None:
+    """The metric label must come from app.version, not from a fourth literal."""
+    source = (ROOT / "backend" / "app" / "main.py").read_text(encoding="utf-8")
+    assert re.search(r'app_info\.info\(\{\s*"version":\s*app\.version', source, re.S), (
+        "app_info must read app.version (TASK-0205 D6)"
+    )
+    assert not re.search(r'"version":\s*"\d+\.\d+\.\d+', source), (
+        "version literal outside the FastAPI constructor — TASK-0205 D6"
+    )
+
+
+def test_app_info_metric_label_matches_pyproject() -> None:
+    """Behavioural: the exported label really carries the packaged version."""
+    from app.main import app  # noqa: F401  production wiring — import after path resolution
+    from prometheus_client import REGISTRY, generate_latest
+
+    expected = _read_pyproject_version(PYPROJECT)
+    text = generate_latest(REGISTRY).decode(encoding="utf-8")
+    info_line = next((line for line in text.splitlines() if line.startswith("upcp_app_info")), None)
+    assert info_line is not None, "upcp_app_info metric not exported"
+    assert f'version="{expected}"' in info_line, info_line

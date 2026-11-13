@@ -14,7 +14,9 @@ from pathlib import Path
 
 import yaml
 
-_ROOT = Path(__file__).resolve().parents[2]
+import tests._secret_scan as _secret_scan
+from tests._paths import ROOT as _ROOT
+
 _AGENTS = _ROOT / ".qwen" / "agents"
 
 _READ_ONLY_ROLES = {
@@ -38,6 +40,8 @@ _READ_TOOLS = {
     "web_fetch",
     "todo_write",
 }
+# lsp stays privileged on purpose (TASK-0205 D3): it can start a language
+# server process, so the conservative side of the allowlist is the safe one.
 _PRIVILEGED_TOOLS = {"edit", "write_file", "run_shell_command", "lsp"}
 _FORBIDDEN_TOOLS = {"agent", "send_message", "cron_create", "cron_list", "cron_delete"}
 _ALLOWED_TOOLS = _READ_TOOLS | _PRIVILEGED_TOOLS
@@ -171,7 +175,7 @@ def test_role_contract_tables_cover_every_role() -> None:
     assert set(_ROLE_CONTRACT_FIELDS) == expected
 
 
-def _git(*args: str) -> subprocess.CompletedProcess[str]:
+def _git(*args: str, input: str | None = None) -> subprocess.CompletedProcess[str]:
     """Every git call carries safe.directory: the CI container UID differs."""
     return subprocess.run(
         ["git", "-c", "safe.directory=*", *args],
@@ -180,11 +184,21 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
         timeout=10,
+        input=input,
     )
 
 
 def _git_check_ignore(relative: str) -> int:
     return _git("check-ignore", "-q", relative).returncode
+
+
+def _check_ignore_many(paths: list[str]) -> set[str]:
+    """One `git check-ignore --stdin -z` call instead of one spawn per file."""
+    if not paths:
+        return set()
+    result = _git("check-ignore", "--stdin", "-z", input="\0".join(paths))
+    assert result.returncode in (0, 1), f"check-ignore failed: {result.stderr}"
+    return {path for path in result.stdout.split("\0") if path}
 
 
 def test_role_files_are_tracked_by_git() -> None:
@@ -222,19 +236,36 @@ def test_settings_are_still_ignored() -> None:
     assert returncode == 0, f".qwen/settings.json must stay ignored (rc={returncode})"
 
 
-_SECRET_PATTERNS = (
-    re.compile(r"\bsk-[A-Za-z0-9_-]{8,}"),
-    re.compile(r"\bghp_[A-Za-z0-9]{8,}"),
-    re.compile(r"\bglpat-[A-Za-z0-9_-]{8,}"),
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"(?i)[A-Za-z0-9_]*(?:token|password|passwd|secret|api[_-]?key|credential)\s*[:=]"),
-    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._-]{12,}"),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-)
+_FANOUT_HEADER = "| # | Аспект | Серьёзность | Файл:строка | Находка | Рекомендация |"
+_FANOUT_MARKERS = ("готово", "blocker", "major")
+
+
+def _fanout_block(body: str) -> str:
+    """Text from the fan-out header up to the next heading (item 7)."""
+    start = body.find(_FANOUT_HEADER)
+    if start == -1:
+        return ""
+    block = body[start:]
+    next_heading = block.find("\n## ")
+    return block if next_heading == -1 else block[:next_heading]
+
+
+def _fanout_problems(body: str) -> list[str]:
+    """Contract problems of the fan-out block only, not of the whole role."""
+    block = _fanout_block(body)
+    problems: list[str] = []
+    if not re.search(r"\|[\s:-]*-{3,}[\s:|-]*\|", block):
+        problems.append("fan-out table separator missing inside the block")
+    if "чисто" not in block:
+        problems.append("fan-out 'clean' sentinel missing inside the block")
+    for marker in _FANOUT_MARKERS:
+        if marker not in block:
+            problems.append(f"fan-out verdict marker missing inside the block: {marker}")
+    return problems
 
 
 def _secret_hits(line: str) -> list[str]:
-    return [pattern.pattern for pattern in _SECRET_PATTERNS if pattern.search(line)]
+    return _secret_scan.hits(line)
 
 
 def test_role_files_contain_no_secret_like_strings() -> None:
@@ -336,10 +367,7 @@ def test_aspect_reviewer_fanout_compatibility() -> None:
     assert data.get("approvalMode") == "plan"
     header = "| # | Аспект | Серьёзность | Файл:строка | Находка | Рекомендация |"
     assert header in body, "fan-out table header changed"
-    assert re.search(r"\|[\s:-]*-{3,}[\s:|-]*\|", body), "fan-out table separator missing"
-    assert "чисто" in body, "fan-out 'clean' sentinel missing"
-    for marker in ("готово", "blocker", "major"):
-        assert marker in body, f"fan-out verdict marker missing: {marker}"
+    assert not _fanout_problems(body), f"fan-out contract broken: {_fanout_problems(body)}"
 
 
 def test_roles_stay_small() -> None:
@@ -348,3 +376,93 @@ def test_roles_stay_small() -> None:
             continue
         lines = len(path.read_text(encoding="utf-8").splitlines())
         assert lines <= 120, f"{name}: {lines} lines > 120"
+
+
+# --- TASK-0205: shared test infrastructure (D1, items 2/7/9/10) ------------
+
+_CANONICAL_COMMANDS = ("python -m pytest", "ruff check backend", "mypy backend/app")
+_CONTRACT_TEST_FILES = (
+    "backend/tests/test_agent_role_catalog.py",
+    "backend/tests/test_public_export_contracts.py",
+    "backend/tests/test_version_consistency.py",
+    "backend/tests/test_ci_track_config.py",
+)
+
+
+def test_secret_scanner_is_shared_by_both_contract_tests() -> None:
+    """One pattern list (D1): the export contract must not carry its own copy."""
+    from tests import _secret_scan
+
+    assert any("eyJ" in pattern.pattern for pattern in _secret_scan.SECRET_PATTERNS), (
+        "JWT pattern must live in the shared scanner"
+    )
+    assert _secret_scan.scan_text("token = glpat-0123456789abcdef", origin="x"), (
+        "scanner must flag a pasted credential"
+    )
+    catalog_source = (_ROOT / "backend/tests/test_agent_role_catalog.py").read_text(
+        encoding="utf-8"
+    )
+    export_source = (_ROOT / "backend/tests/test_public_export_contracts.py").read_text(
+        encoding="utf-8"
+    )
+    assert "tests._secret_scan" in catalog_source, "catalog test must import the shared scanner"
+    assert "tests._secret_scan" in export_source, "export test must import the shared scanner"
+    assert "JWT_PATTERN = re.compile" not in export_source, "export test duplicates the scanner"
+
+
+def test_check_ignore_uses_one_batched_call() -> None:
+    """~10 git spawns per run became one `check-ignore --stdin -z` call."""
+    import inspect
+
+    paths = [path.relative_to(_ROOT).as_posix() for path in _roles().values() if path.is_file()]
+    paths.append(".qwen/settings.json")
+    assert paths, "no paths to check"
+    batched = _check_ignore_many(paths)
+    expected = {path for path in paths if _git_check_ignore(path) == 0}
+    assert batched == expected, f"batched result {batched} != per-file {expected}"
+    source = inspect.getsource(_check_ignore_many)
+    assert "--stdin" in source and "-z" in source, "helper must use a single NUL-separated call"
+
+
+def test_fanout_block_helper_is_scoped_to_the_header_block() -> None:
+    """Item 7: the separator/sentinel must be checked inside the fan-out block only."""
+    header = "| # | Аспект | Серьёзность | Файл:строка | Находка | Рекомендация |"
+    good_rows = "| 1 | a | чисто | — | готово | — |\n| 2 | b | major | — | blocker | — |\n"
+    verdict_rows = "| 1 | a | major | — | готово | — |\n| 2 | b | minor | — | blocker | — |\n"
+    in_block = f"{header}\n|---|---|---|---|---|---|\n{good_rows}## Другой раздел\n| х |\n"
+    assert _fanout_problems(in_block) == [], f"unexpected problems: {_fanout_problems(in_block)}"
+
+    separator_only_later = f"{header}\n{good_rows}## Другой раздел\n|---|---|---|---|---|---|\n"
+    assert _fanout_problems(separator_only_later), (
+        "a separator after the next heading must not satisfy the block"
+    )
+
+    sentinel_only_later = (
+        f"{header}\n|---|---|---|---|---|---|\n{verdict_rows}## Другой раздел\nчисто\n"
+    )
+    assert _fanout_problems(sentinel_only_later), (
+        "a sentinel after the next heading must not satisfy the block"
+    )
+
+
+def test_qa_engineer_pins_canonical_commands() -> None:
+    """Item 9: the roles that run checks name the same commands as CI."""
+    for name in ("backend-developer", "qa-engineer"):
+        path = _AGENTS / f"{name}.md"
+        assert path.is_file(), f"{name} role is missing"
+        _, body = _split(path)
+        for command in _CANONICAL_COMMANDS:
+            assert command in body, f"{name}: missing canonical command {command!r}"
+
+
+def test_contract_tests_share_one_paths_module() -> None:
+    """Item 10: `parents[2]` in several files is one move away from breaking."""
+    from tests._paths import ROOT as shared_root
+
+    assert shared_root == _ROOT, "shared ROOT disagrees with the local constant"
+    users = [
+        rel
+        for rel in _CONTRACT_TEST_FILES
+        if "tests._paths" in (_ROOT / rel).read_text(encoding="utf-8")
+    ]
+    assert len(users) >= 4, f"only {users} import tests._paths"
