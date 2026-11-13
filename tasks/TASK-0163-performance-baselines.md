@@ -5,7 +5,9 @@
 **Milestone:** Production hardening
 **Spec:** mini-spec (AC ниже)
 **Points:** 5
-**Status:** pending
+**Status:** pending — absorbed by SPEC-0035 / TASK-0218 (2026-11-13):
+the baseline/budget document is now `docs/testing/performance-baselines.md`,
+delivered and verified under TASK-0218 AC1–AC2 (closing this task there).
 
 ## Goals
 
