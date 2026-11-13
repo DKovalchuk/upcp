@@ -24,6 +24,10 @@ def create_project(body: ProjectCreate, session: Session = Depends(get_session))
     project = service.create(
         name=body.name, slug=body.slug, description=body.description, status=body.status
     )
+    # Commit BEFORE responding (same class as TASK-0140/TASK-0210): the
+    # get_session teardown commits after the 201 is sent, so a client that
+    # chains create-project → create-dependent-row hits FK 500.
+    session.commit()
     return ProjectResponse(
         id=project.id,
         name=project.name,
