@@ -14,6 +14,19 @@ profiles:
       p95_ms: 500
       p99_ms: 1000
 
+  verdict:
+    description: "Per-merge verdict — 20 users, 45s, 3 repeats; median per scenario (SPEC-0035)."
+    users: 20
+    spawn_rate: 10
+    run_time: "45s"
+    repeats: 3
+    scenarios:
+      - scenario_mixed
+    slos:
+      error_rate_pct: 2.0
+      p95_ms: 1000
+      p99_ms: 2000
+
   load:
     description: "Normal operational load — 50 users, 5min. Represents typical daily usage."
     users: 50
