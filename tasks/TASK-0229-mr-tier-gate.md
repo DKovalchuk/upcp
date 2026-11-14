@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0037-quality-gate-hardening.md` (R4, AC5–AC6)
 **Design:** `design/DESIGN-0037-quality-gate-hardening.md` (§2.2, D4–D5)
-**Status:** design (awaiting approval)
+**Status:** ready (approved, awaiting implementation)
 **Level:** standard (CI capability, 3 files)
 **Branch:** `feature/TASK-0229-gate-mr`
 **Created:** 2026-11-14
@@ -88,4 +88,5 @@ the MR blocks merge via `only_allow_merge_if_pipeline_succeeds`.
 
 ## Design gate
 
-Approved: — (only Dmitry)
+Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня есть замечание по
+графикам в Графана."

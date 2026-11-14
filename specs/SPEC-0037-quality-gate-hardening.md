@@ -1,13 +1,13 @@
 # SPEC-0037 — Quality gate hardening: trustworthy verdict, MR tier, gate telemetry
 
-**Status:** draft (design review pending)
+**Status:** approved — R7 (MR axis) pending re-approval
 **Created:** 2026-11-14
 **Owner:** Dmitry
 **Source:** Dmitry 2026-11-14: «Что у нас осталось по quality gate? … предложения»;
 selected items 1, 3, 4 (race contour is SPEC-0036, no duplicate)
 **Vision:** `docs/14-dev-infra-vision.md`
 **Design:** `design/DESIGN-0037-quality-gate-hardening.md`
-**Tasks:** TASK-0228, TASK-0229, TASK-0230
+**Tasks:** TASK-0228, TASK-0229, TASK-0230, TASK-0231
 
 > Reading guide: R = requirement, AC = acceptance criterion, TS = test in §8,
 > D = decision (design doc). Keep ≤ 250 lines.
@@ -33,10 +33,14 @@ oracles, harness) and tasks TASK-0222 (`race:hunt` job) / TASK-0223 (smoke in
   endpoint.
 - **G2.** A risky MR can run the full quick gate **before** merge, on demand,
   without slowing the default MR pipeline.
-- **G3.** A finished develop gate leaves metrics and a trend: duration, RC per
-  suite, red count, a Grafana panel and a two-consecutive-reds alert rule.
+- **G3.** A finished develop gate leaves metrics: duration, RC per suite, red
+  count, a two-consecutive-reds alert rule (the panel is TASK-0231).
 - **G4.** No new services, no new Python dependencies, no gate policy change
   (verdict stays advisory; gate stays hard).
+- **G5.** Periodic measurements are compared **per merge request**, not on a
+  calendar axis: the X axis is the MR IID, so consecutive merges sit next to
+  each other and the slope reads as the effect of one feature; runs without an
+  MR (nightly load, maintenance pushes) stay on a separate time view.
 
 ## 3. Non-goals
 
@@ -55,12 +59,19 @@ oracles, harness) and tasks TASK-0222 (`race:hunt` job) / TASK-0223 (smoke in
 - **M2 (P4):** a `gate:mr` job reuses the existing `quality:gate` script,
   triggered only by the `gate:full` label on an MR — opt-in, no default cost.
 - **M3 (P5):** `gate_metrics.py` reads `quality-report.json` + RCs and pushes
-  `upcp_gate_*` to the existing dev pushgateway; the dev Grafana provider gets
-  a «Quality Gate» dashboard; `alerts.yml` gets `GateRedTwice`.
+  `upcp_gate_*` to the existing dev pushgateway; `alerts.yml` gets
+  `GateRedTwice` (the gate panel is built in TASK-0231 on the MR axis).
+
+- **M4 (G5):** every periodic run is pushed as a point labelled with its MR
+  IID (parsed from the merge commit `See merge request …!N`, fallback
+  `CI_MERGE_REQUEST_IID`); dashboards plot X = IID on an XY chart, keep a
+  collapsed raw time row, and give nightly load its own time panel.
 
 Alternatives rejected: a second pipeline schedule for MRs (cost without a
 signal), making the label implicit for `backend/**` (silently doubles gate
-minutes), a separate metrics service (new infra for six gauges).
+minutes), a separate metrics service (new infra for six gauges), a run-index
+axis instead of the MR IID (correct but unreadable: the number does not map to
+a merge).
 
 ## 5. Architecture and design
 
@@ -90,6 +101,11 @@ panel and one alert rule. Nothing crosses a bounded context; no DB, no API.
   changes the gate RC).
 - **R6** Given two consecutive red develop gates, when Prometheus evaluates,
   then `GateRedTwice` is firing and visible in Grafana; one red is not.
+- **R7** Given a develop run whose merge commit carries
+  `See merge request …!N`, when the run is published, then the trend point is
+  labelled with `mr="N"` and the dashboard plots it on an X axis of MR IIDs;
+  a run without an MR (schedule, direct push) is excluded from that axis and
+  appears only in the raw time view / nightly panel.
 
 ## 7. Acceptance criteria
 
@@ -111,6 +127,10 @@ panel and one alert rule. Nothing crosses a bounded context; no DB, no API.
 - [ ] **AC9** Docs updated: `docs/ops/ci-quality-gates.md`,
   `docs/testing/performance-baselines.md`, `docs/ops/grafana-dashboards.md`,
   `CHANGELOG.md`.
+- [ ] **AC10** `upcp_perf_point` / `upcp_gate_point` carry `mr="<iid>"`; the
+  X axis of the main panels is the MR IID (XY chart), the raw time row stays
+  collapsed, nightly load has its own time panel, and only the last
+  `TREND_WINDOW = 100` MR groups are kept in the pushgateway.
 
 ## 8. Testing and verification
 
@@ -124,6 +144,10 @@ panel and one alert rule. Nothing crosses a bounded context; no DB, no API.
 | TS6 | `gate_metrics.py` gauges from a fixture report; no-push skip | unit |
 | TS7 | dashboard JSON parses; alert rule YAML has `GateRedTwice` | contract |
 | TS8 | existing `tests/quality_gate` suite stays green (67) | regression |
+| TS9 | MR IID parsed from `See merge request …!N`; absent → `None`; `CI_MERGE_REQUEST_IID` fallback | unit |
+| TS10 | trend push body: one point per `(scenario, metric)` with `mr` label; group path contains the IID | unit |
+| TS11 | retention: the group for `mr` older than the 100-entry window is DELETEd, best-effort | unit |
+| TS12 | dashboard JSON: main panels are `xychart` with `x = mr`, raw row collapsed, nightly panel time-based | contract |
 
 Live verification: one develop gate pushes `upcp_gate_*` visible in Prometheus
 (`upcp_gate_red`, `upcp_gate_duration_seconds`); one labelled MR shows
@@ -163,12 +187,17 @@ proves the metrics push; evidence in each task file.
 |------|-------|-------|
 | TASK-0228 | Verdict trust v2: baseline provenance, error_rate pp, key normalisation, `verdict_compare.py` extraction | standard |
 | TASK-0229 | `gate:mr` opt-in MR tier | standard |
-| TASK-0230 | `upcp_gate_*` metrics, «Quality Gate» dashboard, `GateRedTwice` | feature |
+| TASK-0230 | `upcp_gate_*` metrics and `GateRedTwice` (dashboard moved to 0231) | standard |
+| TASK-0231 | MR-axis trend series + «Perf Trends» / «Quality Gate» dashboards | feature |
 
 Order: 0228 (after TASK-0225 lands the delta shape), then 0229 and 0230 in
 parallel — they touch `.gitlab-ci.yml` in different jobs, so coordinate on one
-branch if done together.
+branch if done together. 0231 depends on 0230's gauges for the gate dashboard
+and on 0228's artifact for the perf points.
 
 ## Design gate
 
-Approved: — (only Dmitry)
+Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня есть замечание по графикам в Графана." (R1–R6, TASK-0228/0229/0230)
+
+REOPENED 2026-11-14 — R7 / TASK-0231 (X axis = MR IID, raw time row, nightly
+panel; TASK-0230 loses the dashboard). Re-approval pending.

@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0037-quality-gate-hardening.md` (R1–R3, AC1–AC4)
 **Design:** `design/DESIGN-0037-quality-gate-hardening.md` (§2.2, D1–D3, D8)
-**Status:** design (awaiting approval)
+**Status:** ready (approved, awaiting implementation)
 **Level:** standard (behaviour change, perf tooling, 4 files)
 **Branch:** `feature/TASK-0228-verdict-trust`
 **Created:** 2026-11-14
@@ -92,4 +92,5 @@ Live: the next develop `perf:verdict` shows `reference.kind=none` +
 
 ## Design gate
 
-Approved: — (only Dmitry)
+Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня есть замечание по
+графикам в Графана." (R1–R3; the dashboard remark reopens TASK-0230/0231 only)
