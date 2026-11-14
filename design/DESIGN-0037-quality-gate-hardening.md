@@ -61,9 +61,11 @@ or gate gauges.
 |-----------|----------------|
 | `tests/performance/verdict_compare.py` (new, ~170 lines) | `scenario_key`, `reference_for`, `compare_metric`, `compare_all`; owns provenance, pp rule, dedupe |
 | `tests/performance/verdict.py` (~340 lines after extraction) | orchestration, history, markdown, push, CLI |
+| `tests/performance/verdict_trend.py` (new, ~90 lines) | `mr_iid_from_message`, `build_trend_body`, `push_trend`, `evict_window`; owns the MR axis data |
 | `tests/quality_gate/gate_metrics.py` (new, ~90 lines) | read `quality-report.json` + RCs, emit/push `upcp_gate_*` |
 | `.gitlab-ci.yml` `gate:mr` | `extends: quality:gate`, rules on `gate:full` label |
-| `observability/grafana/dashboards/dev/quality-gate.json` | duration, RC per suite, red trend |
+| `observability/grafana/dashboards/dev/perf-trends.json` (rework) | main panels XY chart, X = MR IID; raw time row collapsed; nightly panel |
+| `observability/grafana/dashboards/dev/quality-gate.json` | gate RCs/duration on the same MR axis |
 | `observability/prometheus/alerts.yml` | `GateRedTwice` rule |
 
 ### 2.2 Interfaces and contracts
@@ -116,15 +118,35 @@ upcp_gate_timestamp_seconds{profile}
 **Alert rule:** `GateRedTwice`: `max_over_time(upcp_gate_red[2h]) == 1 and
 count_over_time(upcp_gate_red[2h] >= 1) >= 2` (for: 1m) — visible in Grafana.
 
+**MR-axis trend series** (TASK-0231, `upcp_perf_point` / `upcp_gate_point`):
+
+```text
+POST /metrics/job/upcp_perf_runs/profile/<profile>/mr/<iid>
+  upcp_perf_point{scenario="…",metric="p95_ms",mr="159"} 180.0
+```
+
+- `mr` = IID parsed from `CI_COMMIT_MESSAGE` (`See merge request …!N`),
+  fallback `CI_MERGE_REQUEST_IID`; `None` ⇒ no trend point (nightly, direct
+  push) — the run stays in the raw time view and the nightly panel.
+- one pushgateway group per MR; `perf-history.json` keeps
+  `mr_window: [<iid>, …]` (max `TREND_WINDOW = 100`); the evicted IID's group
+  is DELETEd best-effort before the new push.
+- curated points: aggregate (`p95/p99/rps/error_rate`) + every scenario whose
+  status is `regressed`/`improved` in this run (same rule as the assessment);
+  `$scenario` in Grafana queries the label values.
+- labels carry `mr` (numeric axis) and `pipeline` (table link); no commit label
+  (high cardinality, available in the artifact).
+
 ### 2.3 Data model and migrations
 
 None. No DB, no API, no schema migration. `baseline.json` gains fields
-(additive); `perf-history.json` unchanged.
+(additive); `perf-history.json` gains `mr_window` (additive, ≤100 IIDs).
 
 ### 2.4 Main and failure sequences
 
 Main (verdict): gate artifacts → `compare_all` → deltas with references or
-`insufficient_data` → markdown/push → history entry.
+`insufficient_data` → markdown/push → history entry → MR-axis trend push when
+the merge commit names an MR.
 Main (MR tier): label → MR pipeline → `gate:mr` quick stack → RC → merge gate.
 Main (telemetry): gate RC → `gate_metrics.py` → pushgateway → Prometheus →
 dashboard/alert.
@@ -154,6 +176,9 @@ pipeline has no backend jobs → gate still builds its own stack (`needs: []`).
 | D7 | Alert via Prometheus rule, not a new notifier | Infra already evaluates `alerts.yml`; delivery is a separate decision |
 | D8 | Extract `verdict_compare.py` in TASK-0228 | `verdict.py` is over budget and comparison is the part under change |
 | D9 | TASK-0228 lands after TASK-0225 | Same file/shape; avoids a rebase of the delta cap |
+| D10 | X axis = MR IID, parsed from the merge commit; no run counter | The number maps to a merge a human can open; gaps between IIDs are harmless on a numeric axis |
+| D11 | One pushgateway group per MR, window 100, evicted groups DELETEd | Bounded cardinality without a new store; keeps the last ~2 months of merges |
+| D12 | Raw time row stays (collapsed) and nightly load gets its own panel | MR axis answers "which merge", time axis answers "when did it start"; nightly has no MR |
 
 ### Alternatives considered
 
@@ -177,12 +202,14 @@ pipeline has no backend jobs → gate still builds its own stack (`needs: []`).
 | AC7 | TS6 gauges + no-push skip |
 | AC8 | TS7 dashboard/rule validity |
 | AC9 | docs diff review |
+| AC10 | TS9–TS12 MR axis, trend push, retention, dashboard contract |
 
 ### 4.2 Red evidence
 
-To be captured per task (TASK-0228/0229/0230) before implementation. Expected
-red: `ImportError: verdict_compare`, missing `gate:mr` key in the parsed YAML,
-missing `gate_metrics` module.
+To be captured per task (TASK-0228/0229/0230/0231) before implementation.
+Expected red: `ImportError: verdict_compare` / `verdict_trend`, missing
+`gate:mr` key in the parsed YAML, missing `gate_metrics` module, no `mr` field
+in the trend body.
 
 ### 4.3 Docs-only exception
 
@@ -191,10 +218,11 @@ red evidence exists.
 
 ## 5. Refactoring assessment
 
-`verdict.py` 501 lines → extract comparison (~170) into `verdict_compare.py`;
-target ~340. Remaining growth trigger: if `verdict.py` still exceeds 400 after
-TASK-0225 + 0228, split `render_markdown`/`build_push_body` into
-`verdict_report.py` in a follow-up. `perf_review.py` untouched.
+`verdict.py` 501 lines → extract comparison (~170) into `verdict_compare.py`
+and the trend push (~90) into `verdict_trend.py`; target ~250. Remaining growth
+trigger: if `verdict.py` still exceeds 400 after TASK-0225 + 0228 + 0231, split
+`render_markdown`/`build_push_body` into `verdict_report.py` in a follow-up.
+`perf_review.py` untouched.
 
 ## 6. Rollout and rollback
 
@@ -203,18 +231,28 @@ TASK-0225 + 0228, split `render_markdown`/`build_push_body` into
   accumulate. Rollback: revert; old artifact shape still readable.
 - 0229: no effect until a label is applied; rollback = revert the job block.
 - 0230: best-effort push; rollback = revert job step, gauges simply stop.
+- 0231: old time panels stay in the collapsed raw row, so a revert restores the
+  previous dashboard with no data loss; trend groups in the pushgateway age out
+  through the window/retention.
 
 ## 7. Task decomposition
 
-`TASK-0228` → `TASK-0229` → `TASK-0230`; 0229 and 0230 may run in parallel
-after 0228 if `.gitlab-ci.yml` edits are co-ordinated on one branch.
+`TASK-0228` → `TASK-0229` → `TASK-0230` → `TASK-0231`; 0229 and 0230 may run in
+parallel after 0228 if `.gitlab-ci.yml` edits are co-ordinated on one branch.
+0231 starts after 0230 (gate gauges) and 0228 (perf artifact fields).
 
 ## 8. Open questions
 
 - Gate alert delivery (Telegram/issue) — deliberately deferred; GitLab already
   notifies on a failed develop pipeline.
 - Whether `gate:full` should also be allowed on `spike/*` — not needed now.
+- Nightly load has no MR: resolved by D12 (own time panel, excluded from the
+  MR axis).
 
 ## 9. Approval log
 
-Pending: Dmitry (SPEC-0037 Design gate).
+Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня есть замечание по
+графикам в Графана." (R1–R6; TASK-0228/0229/0230)
+
+REOPENED 2026-11-14 — R7/D10–D12/TASK-0231 (X axis = MR IID; raw time row;
+nightly panel; 0230 loses the dashboard). Re-approval pending.
