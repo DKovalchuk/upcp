@@ -98,3 +98,12 @@ the next develop pipeline instead.
 | Gate policy | `docs/ops/ci-quality-gates.md` |
 | Agent operations | `docs/ops/perf-review-agent.md` |
 | GitLab capabilities | `docs/ops/gitlab-tooling.md` |
+
+`perf-verdict.json` keeps the full run in `scenarios[]` (per-scenario
+p50/p95/p99/rps/error_rate/total_requests) plus a `summary` block of counters.
+`deltas[]` carries every `regressed` and `improved` entry and at most
+`UNCHANGED_LIMIT = 20` unchanged movements (sorted by `|change_pct|` desc);
+`no_reference` entries are counted only. The markdown table therefore stays
+readable and ends with a footer naming the hidden counts — the numbers
+themselves are never dropped, they live in `scenarios[]` and
+`perf-history.json`.

@@ -57,17 +57,17 @@ history keep their complete series.
 
 ## Acceptance Criteria
 
-- [ ] **AC1** `deltas` contains all regressed and improved entries plus at most
+- [x] **AC1** `deltas` contains all regressed and improved entries plus at most
       20 unchanged (ordered by `|change_pct|` desc); `summary.truncated` is
       `true` iff entries were cut; counts add up to `deltas_total`.
-- [ ] **AC2** `scenarios` lists every scenario from the current run;
+- [x] **AC2** `scenarios` lists every scenario from the current run;
       `build_push_body` emits `upcp_perf_p95_ms|p99_ms|rps|error_rate_pct` for
       **all** of them, including scenarios whose deltas were truncated.
-- [ ] **AC3** `render_markdown` shows only `deltas` and a footer with the
+- [x] **AC3** `render_markdown` shows only `deltas` and a footer with the
       hidden counts; no table with thousands of rows.
-- [ ] **AC4** Backward compatibility: `build_push_body` on an artifact without
+- [x] **AC4** Backward compatibility: `build_push_body` on an artifact without
       `scenarios` (today's shape) still emits the delta scenarios.
-- [ ] **AC5** `perf-history.json` shape unchanged; CLI exit codes unchanged.
+- [x] **AC5** `perf-history.json` shape unchanged; CLI exit codes unchanged.
 
 ## Tests
 
@@ -82,6 +82,16 @@ history keep their complete series.
 
 Red evidence: the five new tests plus the adjusted cap expectation fail before
 the implementation (TDD red phase, attached to the implementation MR).
+
+## As-built (2026-11-14)
+
+- Red: 4 failed (`deltas` cap, boundary 20, push-from-`scenarios`, markdown
+  footer); green after implementation: `tests/quality_gate` — **73 passed**
+  (67 + 6 new).
+- `UNCHANGED_LIMIT = 20`, `summary` counters, `scenarios[]` (full run),
+  markdown footer, push body prefers `scenarios` and falls back to `deltas`
+  for pre-0225 artifacts.
+- No deviations from the design; `perf-history.json` shape untouched.
 
 ## Open questions
 
