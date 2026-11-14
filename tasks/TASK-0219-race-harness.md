@@ -32,7 +32,8 @@
 
 - [ ] **AC1** Прогон против сборки без фикса (`c1e7cdc^`, worktree + compose)
       даёт находку T1 с `repro.sh`; прогон против `develop` — 0 находок.
-      *(нужен стенд — следующий шаг)*
+      *Негативная половина подтверждена: прогон на dev-стенде (`develop`,
+      :38083) — T1 **clean 0/5**. Позитивная (pre-fix сборка) — открыта.*
 - [x] **AC2** Exit-коды проверены: `env` при недоступном стенде → **2** и
       `findings.json` пишется; внешний хост → отказ allowlist'ом;
       схема `findings.json` соответствует DESIGN §2.2 (код-путь bug даст
@@ -57,6 +58,13 @@
 - `tests/race/scenarios/delivery_t1.py`, `delivery_t4.py` — HTTP-провокации
   за `asyncio.Barrier`, без импортов `app.*`.
 - `pyproject.toml` — маркер `race`; `tests/race/results/` в `.gitignore`.
+- **Первый живой прогон (2026-11-14, dev-стенд :38083)**: T1 — `clean 0/5`;
+  T4 — **`probabilistic bug` 4/5**: 8 одновременных `POST /api/v1/projects`
+  с одним slug дали **500 вместо 409** (3 из 8). Находка вынесена в
+  **TASK-0227**; это и есть G1 спеки (метод ловит не только известный класс).
+- **Login rate limit**: по одному входу на прогон (`rate_limit.py:28` —
+  5/мин), иначе повторы топили пробу в `env`; закреплено
+  `tests/race/test_contract.py`.
 
 ## Tests
 
