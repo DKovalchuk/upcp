@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md` (R6 reporting)
 **Design:** this file (`## Design`) — standard level
-**Status:** in_progress
+**Status:** done (Telegram live send pending the 0600 credentials file)
 **Level:** standard (behaviour change, 1 context — perf tooling, 6 files)
 **Branch:** `feature/TASK-0226-perf-notify`
 **Created:** 2026-11-14
@@ -180,26 +180,26 @@ publish exit stays 0; credentials absent → `skipped`; verdict pack missing →
 
 ## Acceptance Criteria
 
-- [ ] **AC1** `evaluate` alerts on `verdict == "regressed"` even with no
+- [x] **AC1** `evaluate` alerts on `verdict == "regressed"` even with no
   history.
-- [ ] **AC2** `evaluate` alerts when a regression key is absent from the last
+- [x] **AC2** `evaluate` alerts when a regression key is absent from the last
   processed run; no alert when the same keys repeat and the verdict is
   `neutral`.
-- [ ] **AC3** A profile change makes all current regressions `new_regression`.
-- [ ] **AC4** On alert, `publish` posts one issue with labels `perf,perf-alert`
+- [x] **AC3** A profile change makes all current regressions `new_regression`.
+- [x] **AC4** On alert, `publish` posts one issue with labels `perf,perf-alert`
   and the configured assignee, and sends one Telegram `sendDocument` with the
   report file and a caption ≤1024 chars.
-- [ ] **AC5** Without alert, no issue and no Telegram message; notes are
+- [x] **AC5** Without alert, no issue and no Telegram message; notes are
   unchanged.
-- [ ] **AC6** Missing Telegram credentials skip only Telegram
+- [x] **AC6** Missing Telegram credentials skip only Telegram
   (`event=perf_notify skipped`), publish still exits 0.
-- [ ] **AC7** Telegram failure (4xx/5xx) keeps exit 0, notes published, state
+- [x] **AC7** Telegram failure (4xx/5xx) keeps exit 0, notes published, state
   records the failure.
-- [ ] **AC8** Re-running `publish` for the same pipeline sends nothing twice.
-- [ ] **AC9** The report file exists at
+- [x] **AC8** Re-running `publish` for the same pipeline sends nothing twice.
+- [x] **AC9** The report file exists at
   `.qwen/state/perf-review/pipeline-<id>.report.md` for every published
   pipeline.
-- [ ] **AC10** A free-form assessment (prose, no tables, humour) passes
+- [x] **AC10** A free-form assessment (prose, no tables, humour) passes
   validation as long as it starts with `### `; numbers still come only from
   the pack (skill rule).
 
@@ -236,6 +236,29 @@ python scripts/perf_review.py publish --state .qwen/state/perf-review.json \
 
 Live: next alerting pipeline produces one issue, one Telegram message with the
 `.md` file, and `alerts[<id>]` in the state file.
+
+## As-built (2026-11-14)
+
+- MR **!160** merged into `develop`, `merge_commit c5ec4330`, MR pipeline
+  #683 green.
+- Red: `ImportError: cannot import name 'perf_notify' from 'scripts'`.
+  Green: `tests/quality_gate` — **67 passed** (`-o pythonpath=`), ruff clean.
+- Live run on pipeline **#681** (commit `9922826992de`, verdict `regressed`,
+  reference `rolling_median`/2 samples): journal note + MR !159 note posted,
+  report file written, **alert issue #3**
+  (`Perf regression — pipeline #681`, labels `perf,perf-alert`, assignee
+  `dmitry.kovalchuk`) created; Telegram skipped —
+  `reason=telegram_not_configured`. State:
+  `alerts["681"] = {verdict: regressed, reasons: [verdict_regressed],
+  gitlab: issue:3, telegram: skipped}`.
+- AC4 is covered by T5 (mocked `sendDocument` with the report file and a
+  bounded caption); the live Telegram send happens on the next alerting
+  pipeline once `~/.config/upcp/perf-review.env` exists (0600).
+- Schedule: durable task `4eeyyzil`, `17 9,18 * * *`, gate
+  `scripts/perf_review_gate.sh` (worktree kept at `origin/develop`).
+- Deviation from the design: none. The publish hook lives in
+  `perf_notify.handle_publish` (D7) instead of inline in `perf_review.py`,
+  keeping both modules small.
 
 ## Design gate
 

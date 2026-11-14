@@ -44,7 +44,7 @@ publish) ждут первого develop-пайплайна после батч�
 
 **Perf review — алерты и отчётность (2026-11-14, TASK-0226, approved
 «Утверждаю.»)**: частота агентской задачи снижена с 48 до 2 запусков в сутки
-(durable `a41025qb`, `17 9,18 * * *`). `publish` теперь всегда пишет
+(durable `4eeyyzil`, `17 9,18 * * *`). `publish` теперь всегда пишет
 `.qwen/state/perf-review/pipeline-<id>.report.md` и **детерминированно** (код,
 не модель) поднимает алерт при `verdict=regressed` или регрессии, которой не
 было в прошлом обработанном прогоне: GitLab issue `perf regression` (метки
@@ -53,6 +53,8 @@ publish) ждут первого develop-пайплайна после батч�
 не блокирует публикацию). Оценка — свободная форма, юмор допустим; контракт:
 заголовок `### ` и цифры только из пака. 15 новых тестов,
 `tests/quality_gate` — **67 passed** (`-o pythonpath=`), ruff clean.
+Live: pipeline **#681** (`regressed`) → journal + MR !159 notes, report file,
+alert **issue #3**, `telegram=skipped` до появления файла кредов.
 
 **Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут
 логическими батчами 2–5 одной спеки/области (≤ 48 ч) через
