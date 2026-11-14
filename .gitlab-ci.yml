@@ -635,6 +635,19 @@ quality:gate:
       - tests/performance/reports/*.md
     expire_in: 30 days
 
+# ── MR tier (SPEC-0037 / TASK-0229): opt-in full quick gate on the MR ──
+# Same definition as quality:gate via `extends` (no copied script). Triggered
+# only by the `gate:full` label on a merge request, blocking, not cancelled by
+# a new push, and `needs: []` because the job builds its own ephemeral stack.
+gate:mr:
+  extends: quality:gate
+  needs: []
+  interruptible: false
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)\s*gate:full\s*(,|$)/'
+      variables:
+        QUALITY_PROFILE: "quick"
+
 # ── Perf verdict (SPEC-0035 / TASK-0214): ADVISORY, never gates ──────
 # Consumes the gate's perf artifacts, carries history forward through its own
 # artifact (perf-history.json, ≤5 entries per profile) and emits a

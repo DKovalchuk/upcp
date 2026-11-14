@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0037-quality-gate-hardening.md` (R4, AC5–AC6)
 **Design:** `design/DESIGN-0037-quality-gate-hardening.md` (§2.2, D4–D5)
-**Status:** ready (approved, awaiting implementation)
+**Status:** done
 **Level:** standard (CI capability, 3 files)
 **Branch:** `feature/TASK-0229-gate-mr`
 **Created:** 2026-11-14
@@ -50,16 +50,16 @@ e2e/chaos/security/perf quick tier on the MR commit.
 
 ## Acceptance Criteria
 
-- [ ] **AC1** `gate:mr` exists with the anchored `gate:full` label rule, quick
+- [x] **AC1** `gate:mr` exists with the anchored `gate:full` label rule, quick
   profile, `allow_failure: false`, `interruptible: false`.
-- [ ] **AC2** `gate:mr` runs the same script as `quality:gate` (asserted via
+- [x] **AC2** `gate:mr` runs the same script as `quality:gate` (asserted via
   the shared `.quality-gate` template, not by copying the text).
-- [ ] **AC3** A pipeline without the label contains no `gate:mr` job
+- [x] **AC3** A pipeline without the label contains no `gate:mr` job
   (contract assertion on the rendered YAML/rules).
-- [ ] **AC4** `quality:gate` behaviour and rules are byte-equivalent in intent:
+- [x] **AC4** `quality:gate` behaviour and rules are byte-equivalent in intent:
   still `develop` + schedule, still full profile on schedule.
-- [ ] **AC5** Docs explain how to trigger it and its cost.
-- [ ] **AC6** Existing `test_ci_*` contracts stay green.
+- [x] **AC5** Docs explain how to trigger it and its cost.
+- [x] **AC6** Existing `test_ci_*` contracts stay green.
 
 ## Tests (red first)
 
@@ -85,6 +85,18 @@ python -m pytest tests/quality_gate -q --no-cov -o pythonpath=
 Live: push an MR with label `gate:full` → the pipeline graph shows `gate:mr`,
 duration ~7–10 min; remove the label on the next push → job absent. Red gate on
 the MR blocks merge via `only_allow_merge_if_pipeline_succeeds`.
+
+## As-built (2026-11-14)
+
+- Red: 4 failed (`gate:mr` absent, rules, regex, blocking flags); green:
+  `tests/quality_gate` — **72 passed**, ruff clean.
+- GitLab CI lint: `valid: true`, `errors: []`, `warnings: []`.
+- **Deviation (implementation detail):** instead of extracting a hidden
+  `.quality-gate` template, `gate:mr` uses `extends: quality:gate` with
+  `needs: []`, `interruptible: false` and its own `rules`. Same single script,
+  no YAML move; behaviour identical to the approved design.
+- Label rule verified anchored: `gate:full`, `bug, gate:full` match;
+  `gate:full-ish`, `not-gate:full` do not.
 
 ## Design gate
 

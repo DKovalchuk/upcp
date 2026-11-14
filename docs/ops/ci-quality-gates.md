@@ -12,8 +12,8 @@ the first failed stage.
 
 | Tier | Trigger | Content |
 |------|---------|---------|
-| MR | `merge_request_event` | Unchanged: lint / typecheck / unit (pytest, vitest) / migrations / SAST (bandit, pip-audit, npm audit, trivy). No heavy stacks — `quality:gate` does **not** run on MRs (its rules are `develop` + `schedule` only). |
-| Batch MR | `merge_request_event` from `batch/*` | Same MR tier; `quality:gate` does **not** run. The heavy gate runs once on `develop` after the batch merges — see `ops/merge-batches.md`. |
+| MR | `merge_request_event` | Unchanged: lint / typecheck / unit (pytest, vitest) / migrations / SAST (bandit, pip-audit, npm audit, trivy). No heavy stacks by default — `quality:gate` does **not** run on MRs unless the `gate:full` label is present (§1.1). |
+| Batch MR | `merge_request_event` from `batch/*` | Same MR tier; `quality:gate` does **not** run unless labelled `gate:full`. The heavy gate runs once on `develop` after the batch merges — see `ops/merge-batches.md`. |
 | develop | push to `develop` | `quality:gate`, `QUALITY_PROFILE=quick`: e2e (root + frontend), chaos quick, security baseline, perf **verdict** profile (3×45 s, median) — ephemeral stack. Sits before `build`, so once Phase B makes it a hard gate it blocks deploys. |
 | Nightly | pipeline schedule on `develop` (~03:00) | `quality:gate`, `QUALITY_PROFILE=full`: chaos full, security full (ZAP + Kali), perf load, e2e. |
 | On demand | — | No dedicated manual job today: run the schedule from the GitLab UI, or run the suites locally (§6). |
@@ -25,6 +25,22 @@ the first failed stage.
 Job shape: `stage: quality`, image `python:3.12-slim` (docker CLI +
 compose plugin installed in `before_script`), `needs: backend:test,
 backend:migrations`, `timeout: 1h30`, `resource_group: quality-gate`.
+
+### 1.1 MR tier — `gate:mr` (opt-in)
+
+Attach the **`gate:full`** label to a merge request to run the same quick gate
+on the MR commit, **before** merge:
+
+- `gate:mr` `extends: quality:gate` — one script, no copy; the label rule is
+  `/gate:full/` on `CI_MERGE_REQUEST_LABELS` (anchored: `gate:full-ish` does
+  not match);
+- `allow_failure: false`, `interruptible: false` (a new push does not cancel
+  it), `needs: []` (it builds its own ephemeral stack, `QUALITY_PROFILE=quick`);
+- cost: ~7–10 minutes on the shared `quality-gate` resource group; without the
+  label the job does not exist in the pipeline at all.
+
+Use it for changes that touch auth, DB migrations, concurrency-sensitive
+paths, or a large diff — everything else stays on the fast MR tier.
 
 ## 2. Failure policy (two phases)
 
