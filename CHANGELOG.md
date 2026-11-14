@@ -17,6 +17,7 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 - Perf-review alerts (TASK-0226): every assessment is also written to `.qwen/state/perf-review/pipeline-<id>.report.md`; `publish` raises a deterministic alert on `verdict=regressed` or a regression not seen in the previous run — a `perf-alert` GitLab issue plus a Telegram `sendDocument` with the report file (credentials from env or a 0600 file outside the repo; best-effort, never blocks publication); free-form assessment with humour, heading contract kept; schedule is twice a day (`17 9,18 * * *`)
 - Verdict artifact (TASK-0225): `deltas` keeps every regressed/improved entry plus at most 20 unchanged (sorted by `|change_pct|`), new `summary` counters and `scenarios[]` with the full run as the push-body source; the markdown ends with a footer naming hidden counts, so the table stays readable without dropping data
 - Docs: `docs/testing/performance-baselines.md` (closes TASK-0163), `docs/ops/gitlab-tooling.md`, `docs/ops/perf-review-agent.md`, updated quality-gate/Grafana/observability docs
+- MR tier (TASK-0229): `gate:mr` extends `quality:gate` and runs the quick gate on an MR labelled `gate:full` — blocking, non-interruptible, own ephemeral stack; default MR pipelines are unchanged
 - Tests: 16 verdict-engine, 5 CI-contract, 7 metrics/dashboard, 9 agent-script, 15 alerting tests — red first (11 failed + 2 collection errors), green after implementation
 
 ### Frontend — Delivery accessibility (TASK-0204)
