@@ -42,6 +42,18 @@ TASK-0215/0216 — done; TASK-0214 (live история/артефакты) и T
 publish) ждут первого develop-пайплайна после батча. Baseline-документ `docs/testing/performance-baselines.md`
 готов, TASK-0163 закрыт.
 
+**Perf review — алерты и отчётность (2026-11-14, TASK-0226, approved
+«Утверждаю.»)**: частота агентской задачи снижена с 48 до 2 запусков в сутки
+(durable `a41025qb`, `17 9,18 * * *`). `publish` теперь всегда пишет
+`.qwen/state/perf-review/pipeline-<id>.report.md` и **детерминированно** (код,
+не модель) поднимает алерт при `verdict=regressed` или регрессии, которой не
+было в прошлом обработанном прогоне: GitLab issue `perf regression` (метки
+`perf,perf-alert`, assignee, mention) + Telegram `sendDocument` с файлом
+отчёта (токен из env или `~/.config/upcp/perf-review.env`, 0600; сбой доставки
+не блокирует публикацию). Оценка — свободная форма, юмор допустим; контракт:
+заголовок `### ` и цифры только из пака. 15 новых тестов,
+`tests/quality_gate` — **67 passed** (`-o pythonpath=`), ruff clean.
+
 **Process — Batch merges (SPEC-0031, 2026-11-08)**: MR в `develop` идут
 логическими батчами 2–5 одной спеки/области (≤ 48 ч) через
 `batch/<area>-<slug>` и один batch MR; member MR retarget; тяжёлый

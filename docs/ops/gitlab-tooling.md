@@ -26,7 +26,7 @@ one (issues, artifacts, notes, schedules, environments).
 | Capability | API | Current usage | Recommended usage |
 |------------|-----|---------------|-------------------|
 | Issues / work items | `GET /projects/:id/issues`; GraphQL `project { workItems }` | 1 open roadmap issue | Journal/assessment issues, backlog intents; GraphQL only when work-item typing is needed |
-| Labels | `GET /projects/:id/labels` (`devops`, `security` exist) | Ad-hoc | Standard label set per process (`perf`, `quality`, `infra`); automate via API in the agent |
+| Labels | `GET /projects/:id/labels` (`devops`, `security` exist) | Ad-hoc | Standard label set per process (`perf`, `perf-alert`, `quality`, `infra`); automate via API in the agent |
 | Milestones | `GET /projects/:id/milestones` | Empty | Optional grouping for roadmap/audit issues; not a replacement for `PROJECT_STATUS.md` |
 | Boards | `GET /projects/:id/boards` | None configured | Skip until issue volume justifies it; docs/planning stay authoritative |
 | Releases | `GET /projects/:id/releases` | Unused (0.x, no tags by policy) | Keep unused until 1.0; `CHANGELOG.md` remains the release record |
