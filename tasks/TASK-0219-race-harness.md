@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (§2, D5/D6)
-**Status:** ready
+**Status:** in_progress — каркас и оракулы готовы, калибровка на стенде в работе
 **Level:** standard
 **Branch:** `feature/TASK-0219-race-harness`
 **Created:** 2026-11-13
@@ -32,10 +32,31 @@
 
 - [ ] **AC1** Прогон против сборки без фикса (`c1e7cdc^`, worktree + compose)
       даёт находку T1 с `repro.sh`; прогон против `develop` — 0 находок.
-- [ ] **AC2** Exit-коды: 0 — чисто, 1 — подтверждённый баг, 2 — стенд/окружение;
-      `findings.json` соответствует схеме DESIGN §2.2.
-- [ ] **AC3** Контракт-тесты `tests/race/test_contour_contract.py` №1–4 зелёные
-      (№5 остаётся красным до TASK-0223).
+      *(нужен стенд — следующий шаг)*
+- [x] **AC2** Exit-коды проверены: `env` при недоступном стенде → **2** и
+      `findings.json` пишется; внешний хост → отказ allowlist'ом;
+      схема `findings.json` соответствует DESIGN §2.2 (код-путь bug даст
+      AC1-калибровка).
+- [x] **AC3** Контракт-тесты №1–4 зелёные: `tests/race` — **14 passed**;
+      №5 (`aggregates_the_race_suite`) остаётся красным до TASK-0223.
+
+## As-built (2026-11-13)
+
+- `tests/race/contract.py` — `Observation`, `Verdict`, `RunContext`.
+  Пакет импортируется как `race.*`: имя `tests` в этом репозитории уже
+  занято `backend/tests` (`pythonpath = ["backend"]`), поэтому `tests.race`
+  резолвился в чужой пакет.
+- `tests/race/oracles.py` — O1 (видимость после create), O4 (ровно один
+  уникальный create, остальные 409), O5 (ровно один claim), реестр `ORACLES`.
+- `tests/race/runner.py` — профили `smoke|nightly`, allowlist локальных
+  хостов, повторы, классификация `bug/probabilistic bug/flake/env/clean`,
+  `findings.json` + `repro.sh`, exit 0/1/2.
+- `tests/race/hypotheses/delivery.yaml` — T1/T4/T6; T6 помечен
+  `enabled: false` до TASK-0220 (claim требует agent-token, иначе оракул дал
+  бы ложную находку на 401).
+- `tests/race/scenarios/delivery_t1.py`, `delivery_t4.py` — HTTP-провокации
+  за `asyncio.Barrier`, без импортов `app.*`.
+- `pyproject.toml` — маркер `race`; `tests/race/results/` в `.gitignore`.
 
 ## Tests
 
