@@ -129,7 +129,7 @@ POST /metrics/job/upcp_perf_runs/profile/<profile>/mr/<iid>
   fallback `CI_MERGE_REQUEST_IID`; `None` ⇒ no trend point (nightly, direct
   push) — the run stays in the raw time view and the nightly panel.
 - one pushgateway group per MR; `perf-history.json` keeps
-  `mr_window: [<iid>, …]` (max `TREND_WINDOW = 100`); the evicted IID's group
+  `mr_window: [<iid>, …]` (max `TREND_WINDOW = 20`); the evicted IID's group
   is DELETEd best-effort before the new push.
 - curated points: aggregate (`p95/p99/rps/error_rate`) + every scenario whose
   status is `regressed`/`improved` in this run (same rule as the assessment);
@@ -177,7 +177,7 @@ pipeline has no backend jobs → gate still builds its own stack (`needs: []`).
 | D8 | Extract `verdict_compare.py` in TASK-0228 | `verdict.py` is over budget and comparison is the part under change |
 | D9 | TASK-0228 lands after TASK-0225 | Same file/shape; avoids a rebase of the delta cap |
 | D10 | X axis = MR IID, parsed from the merge commit; no run counter | The number maps to a merge a human can open; gaps between IIDs are harmless on a numeric axis |
-| D11 | One pushgateway group per MR, window 100, evicted groups DELETEd | Bounded cardinality without a new store; keeps the last ~2 months of merges |
+| D11 | One pushgateway group per MR, window 20, evicted groups DELETEd | Bounded cardinality without a new store; 20 MRs ≈ 4–10 working days, enough for a visible trend |
 | D12 | Raw time row stays (collapsed) and nightly load gets its own panel | MR axis answers "which merge", time axis answers "when did it start"; nightly has no MR |
 
 ### Alternatives considered
@@ -255,4 +255,7 @@ Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня е�
 графикам в Графана." (R1–R6; TASK-0228/0229/0230)
 
 REOPENED 2026-11-14 — R7/D10–D12/TASK-0231 (X axis = MR IID; raw time row;
-nightly panel; 0230 loses the dashboard). Re-approval pending.
+nightly panel; 0230 loses the dashboard).
+
+Re-approved: Dmitry 2026-11-14 — "я утверждаю рекомендуемый тобой вариант."
+(window 10–20 MRs → 20; TASK-0230 reduced; TASK-0231; TASK-0225).

@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0037-quality-gate-hardening.md` (R7, AC10)
 **Design:** `design/DESIGN-0037-quality-gate-hardening.md` (§2.2, D10–D12)
-**Status:** design (awaiting approval)
+**Status:** ready (approved, awaiting implementation)
 **Level:** feature (new capability, CI + observability, 6 files)
 **Branch:** `feature/TASK-0231-mr-axis-dashboards`
 **Created:** 2026-11-14
@@ -39,9 +39,9 @@ you exactly what that merge did to p95, rps and the verdict.
     (aggregate p95/p99/rps/error_rate + every `regressed`/`improved` scenario
     from `deltas`); `push_trend(body, url, profile, mr)` → `POST
     /metrics/job/upcp_perf_runs/profile/<p>/mr/<iid>`; `evict_window(window,
-    mr, limit=100)` → `(new_window, evicted)`; `delete_group(...)`
+    mr, limit=20)` → `(new_window, evicted)`; `delete_group(...)`
     best-effort.
-  - `perf-history.json` gains `mr_window` (≤100 IIDs). Runs without an MR
+  - `perf-history.json` gains `mr_window` (≤20 IIDs). Runs without an MR
     (nightly, direct push) get no trend point — no fake `mr=0`.
   - gate mirror: `gate-history.json` (carry-forward via jobs API) with its own
     `mr_window`; points `upcp_gate_point{profile,suite,metric,mr}`.
@@ -79,7 +79,7 @@ you exactly what that merge did to p95, rps and the verdict.
   improved scenarios, each with `mr` and `pipeline` labels.
 - [ ] **AC3** Push goes to `/job/upcp_perf_runs/profile/<p>/mr/<iid>`; a run
   without MR is skipped with `event=perf_trend skipped reason=no_mr`.
-- [ ] **AC4** Window: the 101st MR evicts the oldest IID and DELETEs its group
+- [ ] **AC4** Window: the 21st MR evicts the oldest IID and DELETEs its group
   best-effort; a failed DELETE never fails the job.
 - [ ] **AC5** Gate telemetry mirrors AC2–AC4 with `upcp_gate_point` and
   `gate-history.json`.
@@ -122,4 +122,5 @@ step; nightly row shows `profile="load"` only.
 
 ## Design gate
 
-Approved: — (only Dmitry)
+Approved: Dmitry 2026-11-14 — "я утверждаю рекомендуемый тобой вариант."
+(MR-axis dashboards; window 10–20 MRs → 20)

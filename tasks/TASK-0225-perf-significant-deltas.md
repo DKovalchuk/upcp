@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md` (R5, AC1)
 **Design:** `design/DESIGN-0035-quality-gate-perf-assessment.md` §2.2 (verdict contract)
-**Status:** design (awaiting approval)
+**Status:** ready (approved, awaiting implementation)
 **Level:** standard (behaviour change, 2 files, one context — test tooling)
 **Branch:** `feature/TASK-0225-perf-significant-deltas`
 **Created:** 2026-11-14
@@ -95,8 +95,8 @@ config surface until calibration shows a different number is needed.
 - Red evidence: pending implementation (tests T1–T6 written first)
 - Open questions: 0
 - Review: —
-- Approved: — (only Dmitry)
-- Approved scope: —
+- Approved: Dmitry 2026-11-14 — "я утверждаю рекомендуемый тобой вариант."
+- Approved scope: full task (AC1–AC5, tests T1–T6)
 - Reopen: material change → `REOPENED` + new approval
 
 ## DoD

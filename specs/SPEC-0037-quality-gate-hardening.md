@@ -1,6 +1,6 @@
 # SPEC-0037 — Quality gate hardening: trustworthy verdict, MR tier, gate telemetry
 
-**Status:** approved — R7 (MR axis) pending re-approval
+**Status:** approved
 **Created:** 2026-11-14
 **Owner:** Dmitry
 **Source:** Dmitry 2026-11-14: «Что у нас осталось по quality gate? … предложения»;
@@ -130,7 +130,7 @@ panel and one alert rule. Nothing crosses a bounded context; no DB, no API.
 - [ ] **AC10** `upcp_perf_point` / `upcp_gate_point` carry `mr="<iid>"`; the
   X axis of the main panels is the MR IID (XY chart), the raw time row stays
   collapsed, nightly load has its own time panel, and only the last
-  `TREND_WINDOW = 100` MR groups are kept in the pushgateway.
+  `TREND_WINDOW = 20` MR groups are kept in the pushgateway.
 
 ## 8. Testing and verification
 
@@ -200,4 +200,7 @@ and on 0228's artifact for the perf points.
 Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня есть замечание по графикам в Графана." (R1–R6, TASK-0228/0229/0230)
 
 REOPENED 2026-11-14 — R7 / TASK-0231 (X axis = MR IID, raw time row, nightly
-panel; TASK-0230 loses the dashboard). Re-approval pending.
+panel; TASK-0230 loses the dashboard).
+
+Re-approved: Dmitry 2026-11-14 — "я утверждаю рекомендуемый тобой вариант."
+(R7, TASK-0230 reduced, TASK-0231, TASK-0225; trend window 10–20 MRs → 20)
