@@ -263,6 +263,27 @@ TASK-0210 **DONE 2026-11-13** (MR **!154**, мерж `c1e7cdc`); AC3 подтв�
 develop-пайплайном **#664**: `SLO: 372/372 met`, `RCs: … perf=0`,
 `quality gate exit: 0` — против `362/363` + `scenario_mixed failed` в #661.
 
+**Quality — контур охоты за гонками (SPEC-0036, 2026-11-13, Phase 1)**:
+предложение владельца оформлено в `specs/SPEC-0036-race-hunting-contour.md`
++ `design/DESIGN-0036-race-hunting-contour.md` + задачи TASK-0219…0224.
+Решения владельца: ночной контур как основной + smoke-подмножество в
+`quality:gate`, отдельная роль `race-hunter` (чёрный ящик по allowlist),
+пилот без потолка токенов, пилот M0 — T1 (`POST /projects`) + T6 (`claim`).
+Диагноз: профиль `concurrency` существует (`profiles.yaml:113-123`), но
+гейт берёт `smoke|load` (`.gitlab-ci.yml:590-596`), а `race_claim` принимает
+любой `200/201/409/403` (`scenario_concurrency.py:57-69`) при
+`error_rate_pct: 15.0` — оракула нет. Red-кадр: `tests/race/` — **5 failed**
+(нет `runner.py`, `oracles.py`, гипотез, маркера, ключа `race` в
+`build_report`). **Design Gate пройден** 2026-11-13: «Согласен. Подтверждаю.»
+(SPEC-0036, DESIGN-0036 §9, TASK-0219…0224 → ready). **TASK-0219 сдан**
+(MR **!157** → ветка спеки, `6009c68`): `tests/race/` — contract/oracles
+(O1/O4/O5)/runner (`--profile smoke|nightly`, allowlist localhost,
+`findings.json` + `repro.sh`, exit 0/1/2), T1/T4-сценарии на
+`asyncio.Barrier`, маркер `race`; **14 passed, 1 failed** (агрегация в
+гейте — TASK-0223). Пакет импортируется как `race.*`, а не `tests.race`:
+имя `tests` занято `backend/tests`. Открыто: AC1 — калибровка против
+pre-fix сборки на стенде. CI не менялся.
+
 **TASK-0186/0187/0188/0189 DONE 2026-11-08 — обзор проекта, Delivery и
 наблюдаемость dev-деплоя**: (0186) виджеты обзора проекта запрашивают
 health/tasks/audit по UUID вместо slug — `/api/v1/projects/upcp/health`

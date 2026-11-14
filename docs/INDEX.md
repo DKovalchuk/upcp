@@ -33,7 +33,7 @@ Read only what is needed for the current task.
 | `templates/DESIGN-template.md` | Feature design: current state, target, decisions, tests | Designing a feature |
 | `templates/TASK-template.md` | Task with design/micro-design and design gate | Creating a task |
 | `templates/BATCH-template.md` | Batch MR description: members, order, risks, rollback | Opening a batch MR |
-| `design/DESIGN-XXXX-*.md` | Feature design docs (current: `DESIGN-0030-design-gate.md`) | Reviewing or implementing a feature |
+| `design/DESIGN-XXXX-*.md` | Feature design docs (current: `DESIGN-0030-design-gate.md`, `DESIGN-0036-race-hunting-contour.md`) | Reviewing or implementing a feature |
 
 ## UPCP v2 Planning (2026-07-27)
 

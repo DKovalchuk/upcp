@@ -1,0 +1,66 @@
+"""Red frame for SPEC-0036 — contracts the race-hunting contour must expose.
+
+Each test names the artifact an implementation task (TASK-0219…0223) must
+create. They are red until those artifacts exist; they are the design-time
+evidence for the feature Design Gate, not a behavioural test of the contour.
+
+Run from the repo root: `python -m pytest tests/race -q`
+"""
+
+from __future__ import annotations
+
+import inspect
+import sys
+from pathlib import Path
+
+TESTS_ROOT = Path(__file__).resolve().parents[1]
+if str(TESTS_ROOT) not in sys.path:
+    sys.path.insert(0, str(TESTS_ROOT))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+RACE_DIR = REPO_ROOT / "tests" / "race"
+
+
+def test_runner_exposes_smoke_and_nightly_profiles() -> None:
+    """TASK-0219: one executor serves the gate smoke subset and the night run."""
+    runner = RACE_DIR / "runner.py"
+    assert runner.exists(), "missing tests/race/runner.py (TASK-0219)"
+    text = runner.read_text(encoding="utf-8")
+    for token in ("--profile", "smoke", "nightly", "--report"):
+        assert token in text, f"runner.py does not expose {token!r}"
+
+
+def test_oracle_registry_covers_visibility_uniqueness_and_claim() -> None:
+    """TASK-0219/0220: verdicts come from code oracles, never from the model."""
+    oracles = RACE_DIR / "oracles.py"
+    assert oracles.exists(), "missing tests/race/oracles.py (TASK-0219)"
+    from race.oracles import ORACLES
+
+    for name in ("O1", "O4", "O5"):
+        assert name in ORACLES, f"oracle {name} is not registered"
+
+
+def test_delivery_hypotheses_are_declared_as_versioned_knowledge() -> None:
+    """TASK-0219/0220: hypotheses live in YAML, reviewable in git."""
+    hypotheses = RACE_DIR / "hypotheses" / "delivery.yaml"
+    assert hypotheses.exists(), "missing tests/race/hypotheses/delivery.yaml"
+    text = hypotheses.read_text(encoding="utf-8")
+    for class_id in ("T1", "T4", "T6"):
+        assert f"class: {class_id}" in text, f"hypothesis class {class_id} is not declared"
+
+
+def test_race_marker_is_registered_in_pytest() -> None:
+    """TASK-0219: probes must be selectable without running the whole suite."""
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"race:' in pyproject or "'race:" in pyproject, "pytest marker 'race' is not registered"
+
+
+def test_quality_gate_aggregates_the_race_suite() -> None:
+    """TASK-0223: the gate report must see the race suite like the other three."""
+    from tests.quality_gate import aggregate
+
+    assert hasattr(aggregate, "SUITES"), "aggregate.py does not declare SUITES (TASK-0223)"
+    assert "race" in aggregate.SUITES, "race suite is not part of the quality report"
+    assert "race" in inspect.getsource(aggregate.build_report), (
+        "build_report does not wire the race suite into the report"
+    )
