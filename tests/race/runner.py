@@ -36,6 +36,7 @@ sys.path.insert(0, str(RACE_ROOT.parent))
 
 from race.contract import Observation, RunContext, Verdict  # noqa: E402
 from race.oracles import ORACLES  # noqa: E402
+from race.scenarios._auth import authenticate  # noqa: E402
 
 PROFILE_CLASSES: dict[str, frozenset[str] | None] = {
     "smoke": frozenset({"T1", "T4", "T5"}),
@@ -219,6 +220,14 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
     if not await health_ok(ctx):
         _write_report(run_dir, run_id, profile, [], 0.0)
         print(f"env: stand {base_url} is not healthy; report written, nothing provoked")
+        return 2
+
+    try:
+        async with httpx.AsyncClient(base_url=ctx.base_url, timeout=30.0) as client:
+            await authenticate(client, ctx)
+    except (httpx.HTTPError, KeyError) as exc:
+        _write_report(run_dir, run_id, profile, [], 0.0)
+        print(f"env: authentication failed ({exc}); report written, nothing provoked")
         return 2
 
     allowed = PROFILE_CLASSES[profile]

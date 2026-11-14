@@ -47,6 +47,12 @@ class RunContext:
     password: str
     seed: int
     workers: int
+    token: str = ""
+
+    def auth_headers(self) -> dict[str, str]:
+        if not self.token:
+            raise RuntimeError("scenario ran before the runner authenticated")
+        return {"Authorization": f"Bearer {self.token}"}
 
     def retries_for(self, repeats: int, profile: str) -> int:
         """Smoke keeps the gate fast; the night run uses declared repeats."""

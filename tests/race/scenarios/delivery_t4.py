@@ -13,11 +13,10 @@ import uuid
 import httpx
 
 from race.contract import Observation, RunContext
-from race.scenarios._auth import login
 
 
 async def run(client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:
-    headers = await login(client, ctx)
+    headers = ctx.auth_headers()
     slug = f"race-t4-{ctx.seed}-{uuid.uuid4().hex[:8]}"
     workers = max(2, ctx.workers)
     barrier = asyncio.Barrier(workers)
