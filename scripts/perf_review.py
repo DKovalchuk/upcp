@@ -29,6 +29,11 @@ from pathlib import Path
 
 import httpx
 
+if __package__:
+    from . import perf_notify
+else:  # executed as a script: scripts/ is on sys.path
+    import perf_notify  # type: ignore[no-redef]
+
 STATE_SCHEMA = "upcp-perf-review-state/v1"
 PACK_SCHEMA = "upcp-perf-review-pack/v1"
 DEFAULT_URL = "http://gitlab.local:8929"
@@ -131,17 +136,13 @@ def _verdict_job(client: GitLabClient, project: str, pipeline_id: int) -> dict |
     return None
 
 
-def _pack(
-    client: GitLabClient, project: str, pipeline: dict, state: dict
-) -> dict | None:
+def _pack(client: GitLabClient, project: str, pipeline: dict, state: dict) -> dict | None:
     pipeline_id = int(pipeline["id"])
     try:
         job = _verdict_job(client, project, pipeline_id)
         if not job:
             return None
-        verdict = client.get_json(
-            f"{_base(project)}/jobs/{job['id']}/artifacts/perf-verdict.json"
-        )
+        verdict = client.get_json(f"{_base(project)}/jobs/{job['id']}/artifacts/perf-verdict.json")
         try:
             report = client.get_text(
                 f"{_base(project)}/jobs/{job['id']}/artifacts/perf-verdict.md"
@@ -150,13 +151,19 @@ def _pack(
             report = ""
         compare = client.get_json(
             f"{_base(project)}/repository/compare",
-            {"from": state.get("last_commit_sha") or pipeline.get("sha", ""),
-             "to": pipeline.get("sha", "")},
+            {
+                "from": state.get("last_commit_sha") or pipeline.get("sha", ""),
+                "to": pipeline.get("sha", ""),
+            },
         )
         mrs = client.get_json(
             f"{_base(project)}/merge_requests",
-            {"state": "merged", "target_branch": "develop", "per_page": 20,
-             "updated_after": pipeline.get("created_at", "")},
+            {
+                "state": "merged",
+                "target_branch": "develop",
+                "per_page": 20,
+                "updated_after": pipeline.get("created_at", ""),
+            },
         )
     except httpx.HTTPError as exc:
         print(f"event=perf_review skip pipeline={pipeline_id} reason={exc}")
@@ -170,12 +177,17 @@ def _pack(
         "verdict": verdict,
         "report_excerpt": report,
         "merged_mrs": [
-            {"iid": mr.get("iid"), "title": mr.get("title", ""),
-             "merge_commit_sha": mr.get("merge_commit_sha", "")}
+            {
+                "iid": mr.get("iid"),
+                "title": mr.get("title", ""),
+                "merge_commit_sha": mr.get("merge_commit_sha", ""),
+            }
             for mr in mrs
         ],
-        "diffstat": {"files": len(compare.get("diffs") or []),
-                     "commits": len(compare.get("commits") or [])},
+        "diffstat": {
+            "files": len(compare.get("diffs") or []),
+            "commits": len(compare.get("commits") or []),
+        },
     }
 
 
@@ -198,8 +210,7 @@ def _prompt(pack: dict) -> str:
         f"- Diffstat: {pack['diffstat']['files']} file(s), {pack['diffstat']['commits']} commit(s)",
         "",
         "Write the assessment to a file, then run:",
-        f"`python scripts/perf_review.py publish --pipeline {pack['pipeline_id']} "
-        "--text <file>`",
+        f"`python scripts/perf_review.py publish --pipeline {pack['pipeline_id']} --text <file>`",
     ]
     return "\n".join(lines) + "\n"
 
@@ -219,9 +230,7 @@ def cmd_prepare(args, client: GitLabClient) -> int:
         pack = _pack(client, project, pipeline, state)
         if not pack:
             continue
-        (out / f"pipeline-{pack['pipeline_id']}.json").write_text(
-            json.dumps(pack, indent=2) + "\n"
-        )
+        (out / f"pipeline-{pack['pipeline_id']}.json").write_text(json.dumps(pack, indent=2) + "\n")
         (out / f"pipeline-{pack['pipeline_id']}.prompt.md").write_text(_prompt(pack))
         prepared += 1
     if prepared:
@@ -271,15 +280,20 @@ def cmd_publish(args, client: GitLabClient) -> int:
     if not journal_iid and not args.dry_run:
         issue = client.post_json(
             f"{_base(project)}/issues",
-            {"title": "Performance journal", "labels": "perf", "description":
-             "Assessments published by the perf-review agent (SPEC-0035)."},
+            {
+                "title": "Performance journal",
+                "labels": "perf",
+                "description": "Assessments published by the perf-review agent (SPEC-0035).",
+            },
         )
         journal_iid = issue.get("iid")
         state["journal_issue_iid"] = journal_iid
 
     if args.dry_run:
-        print(f"dry-run pipeline={pipeline_id} journal={journal_iid} "
-              f"mrs={[mr.get('iid') for mr in mrs]} chars={len(text)}")
+        print(
+            f"dry-run pipeline={pipeline_id} journal={journal_iid} "
+            f"mrs={[mr.get('iid') for mr in mrs]} chars={len(text)}"
+        )
         return 0
 
     failures: list[str] = []
@@ -302,6 +316,16 @@ def cmd_publish(args, client: GitLabClient) -> int:
     if failures:
         print("ERROR: publish incomplete: " + "; ".join(failures), file=sys.stderr)
         return 2
+
+    perf_notify.handle_publish(
+        client,
+        project,
+        pipeline_id,
+        text,
+        state,
+        Path(args.state).parent / "perf-review",
+        Path(args.pack) if args.pack else None,
+    )
 
     state.setdefault("processed", []).append(pipeline_id)
     state["last_pipeline_id"] = max(int(state.get("last_pipeline_id") or 0), pipeline_id)
@@ -326,6 +350,9 @@ def main(argv: list[str] | None = None, client: GitLabClient | None = None) -> i
     publish.add_argument("--state", required=True)
     publish.add_argument("--pipeline", required=True)
     publish.add_argument("--text", required=True)
+    publish.add_argument(
+        "--pack", help="prepared pipeline pack (default .qwen/state/perf-review/pipeline-<id>.json)"
+    )
     publish.add_argument("--dry-run", action="store_true")
 
     args = parser.parse_args(argv)
