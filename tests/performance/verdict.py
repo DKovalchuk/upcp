@@ -40,6 +40,9 @@ from tests.performance.analyzer import ScenarioResult, parse_locust_csv  # noqa:
 SCHEMA = "upcp-perf-verdict/v1"
 HISTORY_SCHEMA = "upcp-perf-history/v1"
 HISTORY_LIMIT = 5
+# Deltas carry every regressed/improved entry plus a bounded tail of unchanged
+# ones; the full run stays in `scenarios` (TASK-0225).
+UNCHANGED_LIMIT = 20
 
 DEFAULT_THRESHOLDS = {
     "p95_pct": 20.0,
@@ -177,10 +180,7 @@ def _aggregate_view(results: list[ScenarioResult]) -> dict:
 
 def _slo_pass_ratio(results: list[ScenarioResult]) -> float:
     checks = [
-        all(
-            getattr(r, metric) <= target
-            for metric, target in SLO_TARGETS.items()
-        )
+        all(getattr(r, metric) <= target for metric, target in SLO_TARGETS.items())
         for r in results
         if r.name and r.name != "Aggregated"
     ]
@@ -233,11 +233,16 @@ def compute_verdict(
                 reference = float(base[row.name][metric])
                 kind = "baseline"
             if reference is None or reference == 0:
-                deltas.append({
-                    "scenario": row.name, "metric": metric, "reference": None,
-                    "current": getattr(row, metric), "change_pct": None,
-                    "status": "no_reference",
-                })
+                deltas.append(
+                    {
+                        "scenario": row.name,
+                        "metric": metric,
+                        "reference": None,
+                        "current": getattr(row, metric),
+                        "change_pct": None,
+                        "status": "no_reference",
+                    }
+                )
                 continue
 
             kinds.append(kind)
@@ -251,16 +256,39 @@ def compute_verdict(
             worse = change_pct > guard if direction == "up" else change_pct < -guard
             better = change_pct < -guard if direction == "up" else change_pct > guard
             status = "regressed" if worse else ("improved" if better else "unchanged")
-            deltas.append({
-                "scenario": row.name, "metric": metric,
-                "reference": round(reference, 2),
-                "current": round(current_value, 2),
-                "change_pct": round(change_pct, 2),
-                "status": status,
-            })
+            deltas.append(
+                {
+                    "scenario": row.name,
+                    "metric": metric,
+                    "reference": round(reference, 2),
+                    "current": round(current_value, 2),
+                    "change_pct": round(change_pct, 2),
+                    "status": status,
+                }
+            )
 
     regressions = [d for d in deltas if d["status"] == "regressed"]
     improvements = [d for d in deltas if d["status"] == "improved"]
+    unchanged = [d for d in deltas if d["status"] == "unchanged"]
+    no_reference = [d for d in deltas if d["status"] == "no_reference"]
+    kept_unchanged = sorted(unchanged, key=lambda d: abs(d.get("change_pct") or 0.0), reverse=True)[
+        :UNCHANGED_LIMIT
+    ]
+    visible = regressions + improvements + kept_unchanged
+    summary = {
+        "scenarios": len({r.name for r in current if r.name and r.name != "Aggregated"}),
+        "deltas_total": len(deltas),
+        "regressed": len(regressions),
+        "improved": len(improvements),
+        "unchanged": len(unchanged),
+        "no_reference": len(no_reference),
+        "truncated": len(visible) < len(deltas),
+    }
+    scenarios = [
+        {"scenario": name, **metrics}
+        for name, metrics in _rows(current).items()
+        if name != "Aggregated"
+    ]
     if regressions:
         verdict = "regressed"
     elif improvements:
@@ -278,10 +306,10 @@ def compute_verdict(
         "verdict": verdict,
         "reference": {"kind": reference_kind, "samples": samples},
         "meta": dict(meta),
-        "aggregate": {
-            k: round(float(v), 2) for k, v in _aggregate_view(current).items()
-        },
-        "deltas": deltas,
+        "aggregate": {k: round(float(v), 2) for k, v in _aggregate_view(current).items()},
+        "summary": summary,
+        "scenarios": scenarios,
+        "deltas": visible,
         "regressions": regressions,
         "improvements": improvements,
         "slo_pass_ratio": _slo_pass_ratio(current),
@@ -313,6 +341,15 @@ def render_markdown(verdict: dict) -> str:
         )
     if not verdict.get("deltas"):
         lines.append("| — | — | — | — | — | no data |")
+    summary = verdict.get("summary") or {}
+    hidden_unchanged = max(0, int(summary.get("unchanged") or 0) - UNCHANGED_LIMIT)
+    hidden_noref = int(summary.get("no_reference") or 0)
+    if summary.get("truncated") or hidden_noref:
+        lines.append("")
+        lines.append(
+            f"_{hidden_unchanged} unchanged and {hidden_noref} without reference "
+            "not shown; full metrics in perf-history.json_"
+        )
     lines += [
         "",
         f"SLO pass ratio: {verdict.get('slo_pass_ratio')}",
@@ -347,31 +384,46 @@ def build_push_body(verdict: dict) -> str:
     ):
         lines.append(f"# TYPE {name} gauge")
         emitted.add(name)
-    for d in verdict.get("deltas", []):
-        key = (d["scenario"], d["metric"])
-        if key in seen or d["current"] is None:
-            continue
-        seen.add(key)
-        name = f"upcp_perf_{d['metric']}"
-        if name not in emitted:
-            lines.append(f"# TYPE {name} gauge")
-            emitted.add(name)
-        lines.append(
-            f'{name}{{profile="{profile}",scenario="{_lbl(d["scenario"])}"}} '
-            f"{float(d['current']):g}"
-        )
+    scenarios = verdict.get("scenarios") or []
+    if scenarios:
+        # Full current run: the dashboard keeps every series even when the
+        # delta list was capped (TASK-0225).
+        for item in scenarios:
+            scenario = item.get("scenario")
+            if not scenario:
+                continue
+            for metric in ("p95_ms", "p99_ms", "rps", "error_rate_pct"):
+                value = item.get(metric)
+                if value is None:
+                    continue
+                name = f"upcp_perf_{metric}"
+                lines.append(
+                    f'{name}{{profile="{profile}",scenario="{_lbl(scenario)}"}} {float(value):g}'
+                )
+    else:
+        for d in verdict.get("deltas", []):
+            key = (d["scenario"], d["metric"])
+            if key in seen or d["current"] is None:
+                continue
+            seen.add(key)
+            name = f"upcp_perf_{d['metric']}"
+            if name not in emitted:
+                lines.append(f"# TYPE {name} gauge")
+                emitted.add(name)
+            lines.append(
+                f'{name}{{profile="{profile}",scenario="{_lbl(d["scenario"])}"}} '
+                f"{float(d['current']):g}"
+            )
     agg = verdict.get("aggregate") or {}
     lines += [
         "# TYPE upcp_perf_requests_total gauge",
-        f'upcp_perf_requests_total{{profile="{profile}"}} '
-        f"{int(agg.get('total_requests') or 0)}",
+        f'upcp_perf_requests_total{{profile="{profile}"}} {int(agg.get("total_requests") or 0)}',
         "# TYPE upcp_perf_run_info gauge",
         f'upcp_perf_run_info{{profile="{profile}",'
         f'commit_sha="{_lbl(str(meta.get("commit_sha") or ""))}",'
         f'pipeline_id="{_lbl(meta.get("pipeline_id") or "")}"}} 1',
         "# TYPE upcp_perf_timestamp_seconds gauge",
-        f'upcp_perf_timestamp_seconds{{profile="{profile}"}} '
-        f"{int(datetime.now(UTC).timestamp())}",
+        f'upcp_perf_timestamp_seconds{{profile="{profile}"}} {int(datetime.now(UTC).timestamp())}',
     ]
     return "\n".join(lines) + "\n"
 
@@ -447,7 +499,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", default="verdict")
     parser.add_argument("--history-in")
     parser.add_argument("--history-out")
-    parser.add_argument("--baseline", default=str(Path(__file__).parent / "results" / "baseline.json"))
+    parser.add_argument(
+        "--baseline", default=str(Path(__file__).parent / "results" / "baseline.json")
+    )
     parser.add_argument("--out-dir", default=".")
     parser.add_argument("--commit-sha", default="")
     parser.add_argument("--pipeline-id", default="")
@@ -471,8 +525,12 @@ def main(argv: list[str] | None = None) -> int:
             "pipeline_source": os.environ.get("CI_PIPELINE_SOURCE", "local"),
         }
         verdict = compute_verdict(
-            current, history, _load_thresholds(), profile=args.profile,
-            meta=meta, baseline=baseline,
+            current,
+            history,
+            _load_thresholds(),
+            profile=args.profile,
+            meta=meta,
+            baseline=baseline,
         )
     except Exception as exc:  # malformed input must not leave partial artifacts
         print(f"ERROR: perf verdict failed: {exc}", file=sys.stderr)
