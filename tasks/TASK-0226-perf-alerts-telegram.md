@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md` (R6 reporting)
 **Design:** this file (`## Design`) — standard level
-**Status:** design (awaiting approval)
+**Status:** in_progress
 **Level:** standard (behaviour change, 1 context — perf tooling, 6 files)
 **Branch:** `feature/TASK-0226-perf-notify`
 **Created:** 2026-11-14
@@ -239,4 +239,4 @@ Live: next alerting pipeline produces one issue, one Telegram message with the
 
 ## Design gate
 
-Approved: — (only Dmitry)
+Approved: Dmitry 2026-11-14 — "Утверждаю." (Telegram: personal chat with the bot)
