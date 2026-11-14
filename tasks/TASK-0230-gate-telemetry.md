@@ -100,5 +100,7 @@ Live: the next develop gate pushes `upcp_gate_*`; Prometheus shows
 Approved: Dmitry 2026-11-14 — "Утверждаю все, но у меня есть замечание по
 графикам в Графана." (metrics + alert rule)
 
-REOPENED 2026-11-14 — dashboard scope moved to TASK-0231 (MR axis). Re-approval
-pending for the reduced scope (R5–R6 without charts).
+REOPENED 2026-11-14 — dashboard scope moved to TASK-0231 (MR axis).
+
+Re-approved: Dmitry 2026-11-14 — "я утверждаю рекомендуемый тобой вариант."
+(metrics + GateRedTwice; charts in TASK-0231)
