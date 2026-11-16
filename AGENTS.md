@@ -210,6 +210,9 @@ Rules:
 
 Details: `docs/ops/merge-batches.md`, `docs/10-git-conventions.md`.
 
+**Parallel lanes (TASK-0300)**: work only inside your lane from `parallel/lanes.yaml`
+and run `python scripts/lane.py check` before pushing — `docs/ops/parallel-work.md`.
+
 ## 5. DDD Rules
 
 UPCP is a modular monolith organized by bounded contexts.

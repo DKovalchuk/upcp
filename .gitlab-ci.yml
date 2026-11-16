@@ -122,6 +122,29 @@ docs:contracts:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
 
+# ── CI: PARALLEL LANES — work must stay inside its lane (TASK-0300) ──
+lane:check:
+  stage: lint
+  extends:
+    - .python-base
+    - .retry-on-system-failure
+  variables:
+    # the diff base is a merge-base commit; depth 1 would not have it
+    GIT_DEPTH: "0"
+  before_script:
+    # python:3.12-slim ships no git, and the check diffs against the MR base
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - pip install --quiet -r backend/requirements.txt
+  script:
+    - |
+      BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+      if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+      python scripts/lane.py check --base "$BASE"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
 # ── CI: KB EVAL — retrieval quality is a gate, not a feeling ──
 kb:eval:
   stage: test
