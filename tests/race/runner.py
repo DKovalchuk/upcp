@@ -126,18 +126,24 @@ def load_hypotheses(area: str | None = None) -> list[Hypothesis]:
 
 
 def classify(verdicts: list[Verdict]) -> str:
+    """A confirmed violation outranks environment noise.
+
+    One flaky repeat must not turn a reproduced 500 into `env` (observed
+    2026-11-16 during the T1 calibration); env wins only when nothing was
+    violated.
+    """
     if not verdicts:
         return "env"
+    violated = [v for v in verdicts if not v.ok and not v.env]
+    if violated:
+        if len(violated) == len(verdicts):
+            return "bug"
+        if len(violated) * 5 >= len(verdicts):
+            return "probabilistic bug"
+        return "flake"
     if any(v.env for v in verdicts):
         return "env"
-    violated = [v for v in verdicts if not v.ok]
-    if not violated:
-        return "clean"
-    if len(violated) == len(verdicts):
-        return "bug"
-    if len(violated) * 5 >= len(verdicts):
-        return "probabilistic bug"
-    return "flake"
+    return "clean"
 
 
 async def _scenario_run(name: str, client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:

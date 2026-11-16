@@ -15,6 +15,7 @@ __pycache__/
 .env.dev
 .env.test
 .env.ci
+.env.race
 
 # Docker
 docker-compose.override.yml
