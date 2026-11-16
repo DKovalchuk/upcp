@@ -31,10 +31,25 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY = REPO_ROOT / "parallel" / "lanes.yaml"
 BRANCH_TASK_RE = re.compile(r"TASK-(\d{3,4})")
+SPEC_RE = re.compile(r"SPEC-\d{4}")
+SLOT_SIZE = 10
 
 
 class LaneError(Exception):
     """Registry or configuration problem — not a policy violation."""
+
+
+@dataclass(frozen=True)
+class Slot:
+    """A reserved number block for one spec (or a lane's tail for non-spec work)."""
+
+    reserved: tuple[int, int]
+    spec: str | None = None
+    tail: bool = False
+
+    def owns(self, task_id: int) -> bool:
+        low, high = self.reserved
+        return low <= task_id <= high
 
 
 @dataclass(frozen=True)
@@ -48,6 +63,7 @@ class Lane:
     stand: str
     branches: tuple[str, ...] = ()
     excluded: frozenset[int] = frozenset()
+    slots: tuple[Slot, ...] = ()
 
     def owns_task(self, task_id: int) -> bool:
         low, high = self.reserved
@@ -101,6 +117,7 @@ def load_registry(path: Path | str = DEFAULT_REGISTRY) -> Registry:
             stand=item.get("stand", "none"),
             branches=tuple(item.get("branches") or ()),
             excluded=frozenset(int(t) for t in item.get("exclude") or ()),
+            slots=tuple(_parse_deslot(entry, name) for entry in item.get("slots") or ()),
         )
         if not lane.paths:
             raise LaneError(f"lane '{name}': no paths declared")
@@ -108,7 +125,91 @@ def load_registry(path: Path | str = DEFAULT_REGISTRY) -> Registry:
 
     neutral = frozenset(raw.get("neutral") or ())
     _reject_overlaps(lanes)
+    _validate_slots(lanes)
     return Registry(lanes=lanes, shared=frozenset(shared), neutral=neutral)
+
+
+def _parse_deslot(entry: dict, lane_name: str) -> Slot:
+    if "range" not in entry:
+        raise LaneError(f"lane '{lane_name}': slot without 'range'")
+    low, high = entry["range"]
+    spec = entry.get("spec")
+    tail = bool(entry.get("tail"))
+    if not tail and not spec:
+        raise LaneError(f"lane '{lane_name}': slot [{low}, {high}] needs 'spec' or 'tail: true'")
+    if tail and spec:
+        raise LaneError(f"lane '{lane_name}': slot [{low}, {high}] cannot be both spec and tail")
+    return Slot(reserved=(int(low), int(high)), spec=spec, tail=tail)
+
+
+def _validate_slots(lanes: dict[str, Lane]) -> None:
+    for name, lane in lanes.items():
+        low, high = lane.reserved
+        for slot in lane.slots:
+            s_low, s_high = slot.reserved
+            if s_low > s_high:
+                raise LaneError(f"lane '{name}': slot [{s_low}, {s_high}] is inverted")
+            if s_low < low or s_high > high:
+                raise LaneError(
+                    f"lane '{name}': slot [{s_low}, {s_high}] is outside the lane range [{low}, {high}]"
+                )
+            for task_id in lane.excluded:
+                if slot.owns(task_id):
+                    raise LaneError(
+                        f"lane '{name}': slot [{s_low}, {s_high}] contains excluded TASK-{task_id:04d}"
+                    )
+        for index, first in enumerate(lane.slots):
+            for second in lane.slots[index + 1 :]:
+                if not (
+                    first.reserved[1] < second.reserved[0] or second.reserved[1] < first.reserved[0]
+                ):
+                    raise LaneError(
+                        f"lane '{name}': slots {list(first.reserved)} and {list(second.reserved)} overlap"
+                    )
+
+
+def find_slot(registry: Registry, lane: str, task_id: int) -> Slot | None:
+    lane_obj = registry.lanes.get(lane)
+    if lane_obj is None:
+        return None
+    return next((slot for slot in lane_obj.slots if slot.owns(task_id)), None)
+
+
+def allocate_slot(
+    registry: Registry, lane: str, spec: str, size: int = SLOT_SIZE
+) -> tuple[int, int]:
+    """First free block of `size` inside the lane range, aligned to its start."""
+    lane_obj = registry.lanes.get(lane)
+    if lane_obj is None:
+        raise LaneError(f"unknown lane '{lane}'; known lanes: {sorted(registry.lanes)}")
+    low, high = lane_obj.reserved
+    taken = set(lane_obj.extra_tasks) | set(lane_obj.excluded)
+    for other in registry.lanes.values():
+        taken |= set(other.extra_tasks)
+    for start in range(low, high - size + 2, size):
+        block = range(start, start + size)
+        end = start + size - 1
+        if any(not (slot.reserved[1] < start or end < slot.reserved[0]) for slot in lane_obj.slots):
+            continue
+        if taken & set(block):
+            continue
+        return (start, start + size - 1)
+    raise LaneError(f"lane '{lane}': no free slot of {size} numbers for {spec}")
+
+
+def next_free_number(
+    registry: Registry, lane: str, spec: str, used: set[int] | frozenset[int] = frozenset()
+) -> int:
+    lane_obj = registry.lanes.get(lane)
+    if lane_obj is None:
+        raise LaneError(f"unknown lane '{lane}'; known lanes: {sorted(registry.lanes)}")
+    slot = next((item for item in lane_obj.slots if item.spec == spec), None)
+    if slot is None:
+        raise LaneError(f"lane '{lane}': no slot allocated for {spec}")
+    for number in range(slot.reserved[0], slot.reserved[1] + 1):
+        if number not in used:
+            return number
+    raise LaneError(f"lane '{lane}': slot {list(slot.reserved)} for {spec} is full")
 
 
 def _reject_overlaps(lanes: dict[str, Lane]) -> None:
@@ -185,7 +286,14 @@ def which_owns(registry: Registry, path: str) -> list[str]:
     )
 
 
-def classify(registry: Registry, *, lane: str, task_id: int | None, changed: list[str]) -> Result:
+def classify(
+    registry: Registry,
+    *,
+    lane: str,
+    task_id: int | None,
+    changed: list[str],
+    task_spec: str | None = None,
+) -> Result:
     if lane not in registry.lanes:
         raise LaneError(f"unknown lane '{lane}'; known lanes: {sorted(registry.lanes)}")
     result = Result()
@@ -203,6 +311,21 @@ def classify(registry: Registry, *, lane: str, task_id: int | None, changed: lis
                 f"TASK-{task_id:04d} is outside lane '{lane}' range {list(reserved)} "
                 f"(it belongs to '{owner}')"
             )
+
+    if task_id is not None:
+        slot = find_slot(registry, lane, task_id)
+        if slot is not None:
+            if slot.tail:
+                pass  # the tail is the designated home for non-spec work
+            elif slot.spec and task_spec and slot.spec != task_spec:
+                result.errors.append(
+                    f"TASK-{task_id:04d} declares {task_spec} but its slot {list(slot.reserved)} "
+                    f"belongs to {slot.spec}"
+                )
+            elif slot.spec and not task_spec:
+                result.warnings.append(
+                    f"TASK-{task_id:04d} has no '**Spec:**' line — cannot verify slot {slot.spec}"
+                )
 
     for path in changed:
         if any(_matches(path, pattern) for pattern in registry.neutral):
@@ -225,6 +348,26 @@ def _git(*args: str) -> str:
     if completed.returncode != 0:
         raise LaneError(f"git {' '.join(args)} failed: {completed.stderr.strip()}")
     return completed.stdout.strip()
+
+
+def _used_task_ids() -> set[int]:
+    used: set[int] = set()
+    for path in (REPO_ROOT / "tasks").glob("TASK-*.md"):
+        task_id = parse_task_id(path.name)
+        if task_id is not None:
+            used.add(task_id)
+    return used
+
+
+def _task_spec(task_id: int) -> str | None:
+    matches = sorted((REPO_ROOT / "tasks").glob(f"TASK-{task_id:04d}-*.md"))
+    if not matches:
+        return None
+    for line in matches[0].read_text(encoding="utf-8").splitlines():
+        if line.startswith("**Spec:**"):
+            found = SPEC_RE.search(line)
+            return found.group(0) if found else None
+    return None
 
 
 def _changed_files(base: str) -> list[str]:
@@ -252,6 +395,38 @@ def cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _slot_row(lane: Lane) -> str:
+    if not lane.slots:
+        return "—"
+    parts = []
+    for slot in lane.slots:
+        low, high = slot.reserved
+        label = "tail" if slot.tail else (slot.spec or "?")
+        parts.append(f"{low}-{high}:{label}")
+    return ", ".join(parts)
+
+
+def cmd_slot(args: argparse.Namespace) -> int:
+    registry = load_registry(args.registry)
+    if args.action == "list":
+        for name, lane in registry.lanes.items():
+            print(f"{name:10} {_slot_row(lane)}")
+        return 0
+    block = allocate_slot(registry, args.lane, args.spec)
+    print(f"lane {args.lane}: slot {block[0]}-{block[1]} for {args.spec}")
+    print("add it to parallel/lanes.yaml:")
+    print(f"      - {{range: [{block[0]}, {block[1]}], spec: {args.spec}}}")
+    return 0
+
+
+def cmd_seat(args: argparse.Namespace) -> int:
+    registry = load_registry(args.registry)
+    used = _used_task_ids()
+    number = next_free_number(registry, args.lane, args.spec, used)
+    print(f"next free: TASK-{number:04d} ({args.spec}, lane {args.lane})")
+    return 0
+
+
 def cmd_which(args: argparse.Namespace) -> int:
     registry = load_registry(args.registry)
     owners = which_owns(registry, args.path)
@@ -269,7 +444,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         return 0
 
     changed = args.files if args.files else _changed_files(args.base)
-    result = classify(registry, lane=lane, task_id=task_id, changed=changed)
+    task_spec = _task_spec(task_id) if task_id is not None else None
+    result = classify(registry, lane=lane, task_id=task_id, changed=changed, task_spec=task_spec)
     stale = _stale_base_warning(args.base)
     if stale:
         result.warnings.append(stale)
@@ -348,6 +524,15 @@ def main(argv: list[str] | None = None) -> int:
     worktree.add_argument("--type", default="feature")
     worktree.add_argument("--base", default="origin/develop")
 
+    slot = sub.add_parser("slot", help="allocate and list task-number slots")
+    slot.add_argument("action", choices=["new", "list"])
+    slot.add_argument("lane", nargs="?", default=None)
+    slot.add_argument("spec", nargs="?", default=None)
+
+    seat = sub.add_parser("seat", help="next free task number inside a spec slot")
+    seat.add_argument("lane")
+    seat.add_argument("spec")
+
     journal = sub.add_parser("journal", help="append a line to the lane journal")
     journal.add_argument("action", choices=["add"])
     journal.add_argument("lane")
@@ -358,6 +543,8 @@ def main(argv: list[str] | None = None) -> int:
         "list": cmd_list,
         "which": cmd_which,
         "check": cmd_check,
+        "slot": cmd_slot,
+        "seat": cmd_seat,
         "worktree": cmd_worktree,
         "journal": cmd_journal,
     }
