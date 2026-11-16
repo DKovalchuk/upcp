@@ -2,8 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (§2, D5/D6)
-**Status:** in_progress — каркас и оракулы готовы; калибровка AC1 вскрыла
-расхождение с G1 и ждёт решения по спеке
+**Status:** done — каркас, оракулы и калибровка по G1 (мутационной) выполнены
 **Level:** standard
 **Branch:** `feature/TASK-0219-race-harness`
 **Created:** 2026-11-13
@@ -31,10 +30,11 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** ~~Прогон против сборки без фикса даёт находку T1~~ —
-      **не подтверждён**: на pre-fix сборке дефект не воспроизводится
-      (см. Finding ниже). Нужно решение по SPEC-0036 G1.
-      Негативная половина подтверждена: `develop` — T1 **clean 0/5**.
+- [x] **AC1** (G1 переформулирован 2026-11-16 на мутационную калибровку):
+      мутант «201 без записи» → **`probabilistic bug 5/5`, exit 1**; честная
+      сборка → **`clean 0/5`**. Pre-fix сборка TASK-0210 тоже чиста — дефект
+      там не воспроизводится, поэтому старая формулировка G1 невыполнима
+      (см. Finding).
 - [x] **AC2** Exit-коды проверены: `env` при недоступном стенде → **2** и
       `findings.json` пишется; внешний хост → отказ allowlist'ом;
       схема `findings.json` соответствует DESIGN §2.2 (код-путь bug даст
@@ -75,10 +75,38 @@ Locust-сценарии), а фикс TASK-0210 корректен, но не б
 3. оставить G1 как есть и считать AC1 заблокированным до появления
    воспроизводимого дефекта.
 
+**Решение владельца (2026-11-16):** «1 + 2» — мутационная калибровка
+становится нормой (G1 обновлён), плюс отдельная задача TASK-0270 на поиск
+истинного корня 500 в gate #661.
+
+**Ресурсы:** стенд `upcp-race` погашен (`docker compose down`), worktree
+`~/sources/upcp-prefix-0210` удалён, `/tmp/upcp-race-*` и образ
+`upcp-race-app` удалены. Рецепт восстановления — раздел «Калибровка» ниже;
+поднимать только под конкретную проверку и гасить сразу после.
+
 **Побочно найден и исправлен дефект классификатора:** один `env`-повтор из
 пяти превращал подтверждённый 500 в `env` («O1 needs 2 observations» на
 первом прогоне). Теперь нарушение старше env; закреплено
 `test_one_env_repeat_does_not_bury_a_confirmed_violation`.
+
+## Калибровка — как воспроизвести
+
+```bash
+git worktree add ../upcp-prefix-0210 239f7e8
+cp .env.race ../upcp-prefix-0210/.env.race      # :3220 nginx, :38084 app, свои /tmp
+(cd ../upcp-prefix-0210 && set -a && . ./.env.race && set +a && \
+  docker compose -f docker-compose.test.yml --env-file .env.race -p upcp-race \
+  up -d --build db redis app && \
+  docker compose -f docker-compose.test.yml --env-file .env.race -p upcp-race \
+  --profile tools run --rm seeder)
+RACE_BASE_URL=http://localhost:38084 RACE_EMAIL=admin@example.com \
+  RACE_PASSWORD=TestAdmin123! python tests/race/runner.py --profile smoke --report
+```
+
+Мутант для проверки чувствительности: `create_project` отвечает 201, ничего
+не записывая (см. MR !170); ожидается `probabilistic bug`, после возврата
+кода — `clean`. **После проверки** — `docker compose … down --remove-orphans`,
+`git worktree remove`, удалить `/tmp/upcp-race-*`.
 
 ## As-built (2026-11-13)
 
