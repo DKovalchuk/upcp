@@ -19,9 +19,12 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.lane import (  # noqa: E402
     LaneError,
+    allocate_slot,
     classify,
+    find_slot,
     lane_for_branch,
     load_registry,
+    next_free_number,
     parse_task_id,
     resolve_lane,
     which_owns,
@@ -153,6 +156,110 @@ def test_neutral_paths_are_silent(tmp_path: Path) -> None:
     )
     assert result.ok
     assert result.warnings == []
+
+
+SLOT_REGISTRY = """\
+version: 1
+lanes:
+  demo:
+    title: demo
+    reserved: [10, 39]
+    extra_tasks: [10, 11]
+    paths:
+      - demo/**
+    slots:
+      - {range: [12, 21], spec: SPEC-0001}
+"""
+
+
+def test_slots_must_live_inside_the_lane_range(tmp_path: Path) -> None:
+    text = SLOT_REGISTRY.replace(
+        "{range: [12, 21], spec: SPEC-0001}", "{range: [12, 41], spec: SPEC-0001}"
+    )
+    with pytest.raises(LaneError, match="outside"):
+        _registry(tmp_path, text)
+
+
+def test_slots_must_not_overlap_each_other(tmp_path: Path) -> None:
+    text = SLOT_REGISTRY.replace(
+        "      - {range: [12, 21], spec: SPEC-0001}",
+        "      - {range: [12, 21], spec: SPEC-0001}\n      - {range: [20, 29], spec: SPEC-0002}",
+    )
+    with pytest.raises(LaneError, match="overlap"):
+        _registry(tmp_path, text)
+
+
+def test_allocate_slot_skips_spent_numbers_and_existing_slots(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, SLOT_REGISTRY)
+    assert allocate_slot(registry, "demo", "SPEC-0002") == (30, 39)
+
+
+def test_allocate_slot_fails_when_the_lane_is_full(tmp_path: Path) -> None:
+    text = SLOT_REGISTRY.replace(
+        "      - {range: [12, 21], spec: SPEC-0001}",
+        "      - {range: [12, 21], spec: SPEC-0001}\n      - {range: [22, 39], spec: SPEC-0002}",
+    )
+    registry = _registry(tmp_path, text)
+    with pytest.raises(LaneError, match="no free slot"):
+        allocate_slot(registry, "demo", "SPEC-0003")
+
+
+def test_next_free_number_inside_a_slot(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, SLOT_REGISTRY)
+    assert next_free_number(registry, "demo", "SPEC-0001", used={12, 13, 14}) == 15
+    assert next_free_number(registry, "demo", "SPEC-0001", used=set()) == 12
+
+
+def test_find_slot_and_tail_flag(tmp_path: Path) -> None:
+    text = SLOT_REGISTRY.replace(
+        "      - {range: [12, 21], spec: SPEC-0001}",
+        "      - {range: [12, 21], spec: SPEC-0001}\n      - {range: [30, 39], tail: true}",
+    )
+    registry = _registry(tmp_path, text)
+    assert find_slot(registry, "demo", 15).spec == "SPEC-0001"
+    assert find_slot(registry, "demo", 35).tail is True
+    assert find_slot(registry, "demo", 25) is None
+
+
+def test_task_spec_must_match_its_slot(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, SLOT_REGISTRY)
+    result = classify(registry, lane="demo", task_id=15, task_spec="SPEC-0007", changed=[])
+    assert not result.ok
+    assert any("SPEC-0001" in error and "SPEC-0007" in error for error in result.errors)
+
+
+def test_allocate_slot_skips_a_slot_inside_the_block(tmp_path: Path) -> None:
+    text = """\
+version: 1
+lanes:
+  demo:
+    title: demo
+    reserved: [10, 29]
+    paths:
+      - demo/**
+    slots:
+      - {range: [15, 16], spec: SPEC-0001}
+"""
+    registry = _registry(tmp_path, text)
+    assert allocate_slot(registry, "demo", "SPEC-0002") == (20, 29)
+
+
+def test_tail_slot_accepts_any_spec_silently(tmp_path: Path) -> None:
+    text = SLOT_REGISTRY.replace(
+        "      - {range: [12, 21], spec: SPEC-0001}",
+        "      - {range: [12, 21], spec: SPEC-0001}\n      - {range: [30, 39], tail: true}",
+    )
+    registry = _registry(tmp_path, text)
+    result = classify(registry, lane="demo", task_id=35, task_spec="SPEC-0009", changed=[])
+    assert result.ok
+    assert result.warnings == []
+
+
+def test_a_task_inside_a_slot_without_a_spec_is_a_warning(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, SLOT_REGISTRY)
+    result = classify(registry, lane="demo", task_id=15, task_spec=None, changed=[])
+    assert result.ok
+    assert any("Spec:" in warning for warning in result.warnings)
 
 
 def test_task_outside_the_lane_range_is_an_error(tmp_path: Path) -> None:
