@@ -35,6 +35,16 @@ def test_the_token_is_shared_by_every_scenario_in_the_run() -> None:
     assert ctx.auth_headers() == {"Authorization": "Bearer issued-once"}
 
 
+def test_one_env_repeat_does_not_bury_a_confirmed_violation() -> None:
+    from race.contract import Verdict
+    from race.runner import classify
+
+    verdicts = [Verdict(False, "500 after create"), Verdict(False, "transport", env=True)]
+    assert classify(verdicts) == "probabilistic bug"
+    assert classify([Verdict(False, "lost", env=True)]) == "env"
+    assert classify([Verdict(True, "ok"), Verdict(True, "ok")]) == "clean"
+
+
 def test_smoke_profile_caps_repeats_but_nightly_keeps_them() -> None:
     ctx = _ctx()
     assert ctx.retries_for(repeats=20, profile="smoke") == 5
