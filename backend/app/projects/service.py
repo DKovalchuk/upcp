@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.projects.models import Project
@@ -23,7 +24,16 @@ class ProjectService:
             raise Conflict(f"slug '{final_slug}' already exists")
         project = Project(name=name, slug=final_slug, description=description, status=status)
         self._session.add(project)
-        self._session.flush()
+        try:
+            self._session.flush()
+        except IntegrityError as exc:
+            # The pre-check above cannot see a row another request is still
+            # committing (TOCTOU, TASK-0227): the unique index is the real
+            # guard, and its rejection is the same conflict, not a 500.
+            self._session.rollback()
+            if "unique" not in str(exc.orig).lower():
+                raise  # an FK or CHECK failure is not "slug already exists"
+            raise Conflict(f"slug '{final_slug}' already exists") from exc
         return project
 
     def get(self, project_id: str) -> Project:

@@ -2,6 +2,7 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.delivery.models import (
@@ -50,7 +51,16 @@ class FeatureService:
             component_id=component_id,
         )
         self._session.add(f)
-        self._session.flush()
+        try:
+            self._session.flush()
+        except IntegrityError as exc:
+            # Same TOCTOU as ProjectService.create (TASK-0227): the
+            # (project_id, slug) unique index is the real guard. Note the
+            # project_id FK failure is NOT a conflict — only "unique" maps.
+            self._session.rollback()
+            if "unique" not in str(exc.orig).lower():
+                raise
+            raise Conflict(f"slug '{final_slug}' already exists in project") from exc
         return f
 
     def get(self, feature_id: str) -> Feature:
