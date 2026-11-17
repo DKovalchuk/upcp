@@ -33,6 +33,20 @@ hypotheses:
     repeats: 5
     profile: nightly
 
+  - id: delivery-t4-feature-slug
+    class: T4
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects/{project_id}/features
+    provocation: >-
+      N clients post a feature with the same slug into one project behind an
+      asyncio barrier
+    oracle: O4
+    expected: exactly one 201 and the rest 409 (never a 500)
+    scenario: delivery_t4_features
+    repeats: 5
+    profile: nightly
+
   - id: delivery-t6-task-claim
     class: T6
     area: delivery
