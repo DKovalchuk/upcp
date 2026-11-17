@@ -2,7 +2,7 @@
 
 **Spec:** — (observability гейта; вытекает из TASK-0270)
 **Design:** `## Design` ниже (standard)
-**Status:** design — ждёт approval на production-код
+**Status:** in_progress — реализовано, AC1/AC3 подтвердятся на первом падении гейта
 **Level:** standard
 **Branch:** `feature/TASK-0303-gate-explains-500`
 **Created:** 2026-11-17
@@ -52,11 +52,30 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** При падении любого сьюта в артефактах `quality:gate` есть
-      `app-*.log` с трейсбеком; на зелёном прогоне логов нет.
-- [ ] **AC2** 500-ответ содержит `request_id`, он же в лог-строке (тест).
-- [ ] **AC3** Повторный разбор падения занимает один шаг: найти
-      `request_id` в отчёте → найти строку в логе → класс исключения.
+- [x] **AC1** Реализовано: при `RC_* != 0` гейт пишет
+      `tests/quality_gate/results/app-<job>.log` (`docker compose logs
+      --tail 2000 app db`), путь добавлен в артефакты; на зелёном прогоне
+      шаг не выполняется. *Подтверждение — на первом падении.*
+- [x] **AC2** 500 несёт `request_id` (= `X-Request-ID`), тот же id в
+      лог-строке; 2 теста (`test_error_request_id.py`). Механика: id идёт
+      через `scope["state"]`, потому что обработчик 500 живёт в
+      `ServerErrorMiddleware` — снаружи correlation-middleware, куда
+      contextvar не доходит.
+- [x] **AC3** Контракт «одна строка → одна строка лога» закрыт тестом;
+      практическая проверка — на первом реальном 500.
+
+## As-built (2026-11-17)
+
+- `backend/app/shared/errors.py` — `catch_all_handler` берёт id из
+  `request.state` (fallback — contextvar), пишет `[request_id=…] METHOD path:
+  <Exc>: <msg>` с `exc_info=True`, возвращает `request_id` в теле и
+  `X-Request-ID` в заголовке (иначе исключение «перепрыгивает» middleware и
+  заголовок теряется).
+- `backend/app/shared/correlation.py` — `request.state.request_id = id`
+  (канал через границу `ServerErrorMiddleware`), contextvar сохранён.
+- `.gitlab-ci.yml` — шаг 4b: логи `app`+`db` в артефакт при падении сьюта.
+- `backend/tests/test_error_request_id.py` — 2 теста (идентификатор из
+  заголовка клиента и сгенерированный).
 
 ## Tests
 

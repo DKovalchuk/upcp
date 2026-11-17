@@ -65,6 +65,10 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
     ) -> Response:
         # Use an existing (sanitized) X-Request-ID header or generate new one
         request_id = sanitize_request_id(request.headers.get("x-request-id"))
+        # The unhandled-exception handler runs in ServerErrorMiddleware, outside
+        # this middleware's context — scope["state"] is the channel that
+        # survives that boundary (TASK-0303).
+        request.state.request_id = request_id
         token = request_id_var.set(request_id)
 
         try:
