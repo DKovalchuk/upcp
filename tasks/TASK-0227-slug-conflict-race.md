@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (первая находка контура)
 **Design:** `## Design` ниже (standard)
-**Status:** design — ждёт approval на production-код
+**Status:** done — AC1–AC4 закрыты 2026-11-17 (evidence ниже)
 **Level:** standard
 **Branch:** `feature/TASK-0227-slug-conflict-race`
 **Created:** 2026-11-14
@@ -76,13 +76,25 @@ domain-`Conflict` (409) после `session.rollback()`:
 
 ## Acceptance criteria
 
-- [ ] **AC1** При `IntegrityError` на `flush` эндпоинт возвращает 409 с
+- [x] **AC1** При `IntegrityError` на `flush` эндпоинт возвращает 409 с
       доменным сообщением; 500 не наблюдается (unit-тест, red до фикса).
-- [ ] **AC2** T4-проба контура на стенде — `clean` вместо
+- [x] **AC2** T4-проба контура на стенде — `clean` вместо
       `probabilistic bug` (до/после).
-- [ ] **AC3** То же для features (slug) — сценарий и фикс.
-- [ ] **AC4** Бэкенд-сьют зелёный; после 409 сессия пригодна (следующий
+- [x] **AC3** То же для features (slug) — сценарий и фикс.
+- [x] **AC4** Бэкенд-сьют зелёный; после 409 сессия пригодна (следующий
       create — 201).
+
+## Evidence (2026-11-17)
+
+| AC | Доказательство |
+|----|----------------|
+| AC1 | red: `assert 500 == 409` на `test_project_slug_conflict_returns_409_on_integrity_error`; green после фикса — 5 тестов файла. Сообщение совпадает с последовательным путём (отдельный тест). |
+| AC2 | стенд `upcp-race` из этой ветки: до фикса (файл из `HEAD` через `docker cp` + restart) — `delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) instead of a conflict ([500])`; после — `clean (0/5) — O4: exactly one winner among 8`. |
+| AC3 | новая гипотеза `delivery-t4-feature-slug` + `scenarios/delivery_t4_features.py`: до фикса — `probabilistic bug (2/5) — 4 server error(s)`; после — `clean (0/5)`. |
+| AC4 | `test_create_after_conflict_succeeds` (409 → 201 тем же клиентом); полный бэкенд-сьют `1725 passed`. |
+
+Стенд погашен в том же заходе: 0 контейнеров `upcp-race`, 0 каталогов
+`/tmp/upcp-race-*`, образ удалён, `.env.race` убран.
 
 ## Tests
 
@@ -92,6 +104,29 @@ domain-`Conflict` (409) после `session.rollback()`:
 | T2 | `test_feature_slug_conflict_returns_409_on_integrity_error` | unit | AC3 |
 | T3 | `tests/race` T4 на стенде | integration | AC2 |
 | T4 | `test_create_after_conflict_succeeds` | unit | AC4 |
+| T5 | `test_project_conflict_message_matches_the_sequential_path` | unit | AC1 |
+| T6 | `test_non_unique_integrity_error_is_not_masked_as_a_conflict` | unit (negative) | AC1 |
+
+## As-built (2026-11-17)
+
+- `app/projects/service.py`, `app/delivery/service.py` — `except
+  IntegrityError` вокруг `flush`: `rollback()`, затем `Conflict` с тем же
+  сообщением, что у pre-check.
+- **Отклонение от буквы дизайна:** в `Conflict` превращается только
+  нарушение уникальности (`"unique"` в тексте драйвера), иначе исключение
+  пробрасывается дальше. Причина — та же, по которой в дизайне отклонён
+  глобальный handler: `IntegrityError` от FK (например, feature на
+  несуществующий проект) не должен отвечать «slug already exists».
+  Закреплено негативным тестом T6.
+- `tests/race/scenarios/delivery_t4_features.py` + гипотеза
+  `delivery-t4-feature-slug` (AC3).
+- Pre-check оставлен: последовательный дубль по-прежнему 409 без исключения.
+
+## Follow-ups
+
+- TASK-0290 — те же 500 на `update()` с slug и на create component/module.
+- TASK-0291 — модели не объявляют три slug-уникальности, которые создаёт
+  миграция 0011 (поэтому герметичный тест подменяет `flush`).
 
 ## Design gate
 
@@ -100,4 +135,4 @@ domain-`Conflict` (409) после `session.rollback()`:
 - Red evidence: ожидается — unit-тест T1 красный до фикса; живое
   доказательство гонки уже есть (`20261114T064055Z-smoke`)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-17 — "Бери 0227, я его утверждаю."
