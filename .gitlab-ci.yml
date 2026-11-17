@@ -632,6 +632,17 @@ quality:gate:
     # and tail it; CSV/markdown results still land in the artifact paths
     - python tests/performance/runner.py --profile "$PERF_P" --report > /tmp/perf_run.log 2>&1 || RC_PERF=$?
     - tail -n 40 /tmp/perf_run.log
+    # ── 4b. app logs when a suite failed (TASK-0303) ──
+    # #661 lost its traceback: the app logs it, but the gate kept app logs
+    # only when the stack never came up, and the 500 carried no request id.
+    # Capture on failure only — green runs stay small.
+    - |
+      if [ "$RC_E2E$RC_E2E_FE$RC_CHAOS$RC_SEC$RC_PERF" != "00000" ]; then
+        mkdir -p tests/quality_gate/results
+        docker compose --env-file .env.ci logs --no-color --tail 2000 app db \
+          > "tests/quality_gate/results/app-${CI_JOB_ID}.log" 2>&1 || true
+        echo "app logs captured: tests/quality_gate/results/app-${CI_JOB_ID}.log"
+      fi
     # ── 5. aggregate report (artifact) + gate verdict ──
     - python tests/quality_gate/aggregate.py --results-root tests --out-dir . --profile "$QUALITY_PROFILE"
     - |
@@ -653,6 +664,7 @@ quality:gate:
       - tests/chaos/results/
       - tests/security/results/
       - tests/performance/results/
+      - tests/quality_gate/results/
       - tests/chaos/reports/*.md
       - tests/security/reports/*.md
       - tests/performance/reports/*.md

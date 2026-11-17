@@ -80,3 +80,6 @@ tests/e2e/.auth/
 
 # race-hunting contour artifacts (SPEC-0036)
 tests/race/results/
+
+# gate app logs on failure (TASK-0303)
+tests/quality_gate/results/

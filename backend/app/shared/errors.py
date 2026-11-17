@@ -3,6 +3,9 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.shared.correlation import resolve_surface
+from app.shared.logging import request_id_var
+
 logger = logging.getLogger(__name__)
 
 
@@ -46,13 +49,28 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def catch_all_handler(request: Request, exc: Exception) -> JSONResponse:
+        # The same id the client sees, so a report line maps to one log line
+        # (TASK-0303: gate #661 had a 500 with no trace to follow).
+        request_id = getattr(request.state, "request_id", None) or request_id_var.get()
         logger.error(
-            "Unhandled exception: %s: %s",
+            "Unhandled exception [request_id=%s] %s %s: %s: %s",
+            request_id,
+            request.method,
+            request.url.path,
             type(exc).__name__,
             exc,
             exc_info=True,
         )
-        return JSONResponse(
+        response = JSONResponse(
             status_code=500,
-            content={"error": "internal_error", "detail": "An unexpected error occurred"},
+            content={
+                "error": "internal_error",
+                "detail": "An unexpected error occurred",
+                "request_id": request_id,
+            },
         )
+        if request_id:
+            # The exception unwinds past CorrelationMiddleware, so the header
+            # that normally carries the id never gets set (TASK-0303).
+            response.headers["X-Request-ID"] = f"{resolve_surface(request)}:{request_id}"
+        return response
