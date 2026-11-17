@@ -13,6 +13,9 @@ shared:
   - .gitlab-ci.yml
   - pyproject.toml
   - README.md
+  # Every lane may edit the registry — but only its own entry: declaring a new
+  # slot/extra task is part of taking work (lane.py slot new prints the line).
+  - parallel/lanes.yaml
 
 # Paths any lane may touch: task files are unique by name, drafts are free.
 neutral:
@@ -30,6 +33,12 @@ lanes:
       - {range: [290, 299], tail: true}
     paths:
       - tests/race/**
+      # The race suite's reporting/CI wiring (TASK-0223) lives in the perf
+      # lane's gate directory; both lanes own the files they actually change.
+      - tests/quality_gate/aggregate.py
+      - tests/quality_gate/markdown_report.py
+      - tests/quality_gate/test_aggregate.py
+      - tests/quality_gate/test_ci_gate_race_contract.py
       - specs/SPEC-0036*
       - design/DESIGN-0036*
       - docs/ops/journal/race.md

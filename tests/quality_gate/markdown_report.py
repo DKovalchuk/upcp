@@ -7,7 +7,7 @@ bullets → regression-vs-baseline (human review, NO automatic thresholds)
 
 from __future__ import annotations
 
-SUITE_NAMES = ("performance", "chaos", "security")
+SUITE_NAMES = ("performance", "chaos", "security", "race")
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 MAX_DETAIL = 200
 
@@ -49,6 +49,14 @@ def _findings_lines(suites: dict) -> list[str]:
         out.append(
             f"- **performance:** {n} deviation(s) vs baseline — see *Regression vs baseline* below"
         )
+
+    race = suites["race"]
+    for fail in race.get("failures", []):
+        out.append(
+            f"- **race: {fail.get('class')} {fail.get('endpoint')}** — {fail.get('verdict')}"
+        )
+        if fail.get("detail"):
+            out.append(f"  - {_truncate(fail['detail'])} ({fail.get('reproducibility')})")
     return out or ["- none."]
 
 

@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D2, `AC8`, §2.2)
-**Status:** ready
+**Status:** in_progress — AC1–AC4 закрыты, AC5 ждёт двух develop-прогонов
 **Level:** standard
 **Branch:** `feature/TASK-0223-race-gate-smoke`
 **Created:** 2026-11-13
@@ -30,12 +30,12 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** `tests/race/test_contour_contract.py::test_quality_gate_aggregates_the_race_suite`
+- [x] **AC1** `tests/race/test_contour_contract.py::test_quality_gate_aggregates_the_race_suite`
       зелёный (сейчас красный — это его red-кадр).
-- [ ] **AC2** `quality-report.json` содержит `suites.race` с `status`,
+- [x] **AC2** `quality-report.json` содержит `suites.race` с `status`,
       `findings`, `subsuites`; markdown-отчёт показывает строку race.
-- [ ] **AC3** Строка вердикта гейта: `RCs: e2e=… chaos=… security=… perf=… race=…`.
-- [ ] **AC4** `flake` и `probabilistic bug` ниже порога не влияют на `GATE`.
+- [x] **AC3** Строка вердикта гейта: `RCs: e2e=… chaos=… security=… perf=… race=…`.
+- [x] **AC4** `flake` и `probabilistic bug` ниже порога не влияют на `GATE`.
 - [ ] **AC5** Два develop-прогона подряд зелёные без ручных ретраев (журнал).
 
 ## Tests
@@ -46,6 +46,30 @@
 | T2 | `test_aggregate.py` — race-фикстура | unit | AC2 |
 | T3 | развилка классификатора (bug/flake/порог) | unit | AC4 |
 | T4 | два develop-прогона | CI-check | AC5 |
+| T5 | `test_ci_gate_race_contract.py` (5 контрактов CI) | contract | AC3, AC4 |
+
+## As-built (2026-11-17)
+
+- `tests/quality_gate/markdown_report.py` — `SUITE_NAMES` + `race`;
+  `_findings_lines` печатает подтверждённые находки гонок отдельным блоком.
+- `tests/quality_gate/aggregate.py` — `SUITES = SUITE_NAMES` (один кортеж на
+  два потребителя), `_load_race()` читает newest
+  `race/results/*/findings.json`; находка = `bug` / `probabilistic bug`,
+  `flake` и `env` считаются, но не гейтят; `suites.race` в отчёте.
+- `.gitlab-ci.yml` — `RACE_*` в variables, `RC_RACE`, прогон
+  `tests/race/runner.py --profile smoke --report` рядом с другими сьютами,
+  `RC_RACE` в строке вердикта и в условии сбора app-логов, `tests/race/results/`
+  в артефактах. Гейтит **только** `RC_RACE=1` (подтверждённая гонка);
+  `RC_RACE=2` (env: стенд/логин) даёт WARN и в `GATE` не идёт.
+- `parallel/lanes.yaml` — `parallel/lanes.yaml` переведён в `shared`
+  (объявление слота/`extra_tasks` — часть взятия работы), файлы отчёта гейта
+  добавлены в `paths` дорожки race (ими владеет и perf).
+- **Дрейф, отдан владельцу:** `docs/ops/parallel-work.md` перечисляет
+  `shared` без `parallel/lanes.yaml` — правка докой принадлежит дорожке
+  platform (файл её), внесена в объём TASK-0304.
+- **Порядок:** сделано до TASK-0222 (ночной `race:hunt`) — гейт-подмножество
+  не от него зависит, а наоборот: ночному прогону нужен тот же исполняемый
+  контур, который здесь подключён к CI.
 
 ## Design gate
 

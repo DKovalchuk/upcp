@@ -1,9 +1,9 @@
 """Aggregate quality-gate suite results into one Markdown + JSON report.
 
 SPEC-0024 Phase 5 / TASK-0143. Discovers the newest run result of each
-suite under <results-root>/{performance,chaos,security}/results/, reuses
-tests/performance/analyzer.py for stats parsing and baseline comparison,
-and writes quality-report.md + quality-report.json.
+suite under <results-root>/{performance,chaos,security,race}/results/,
+reuses tests/performance/analyzer.py for stats parsing and baseline
+comparison, and writes quality-report.md + quality-report.json.
 
 Usage:
     python tests/quality_gate/aggregate.py --results-root tests --out-dir . [--profile quick|full]
@@ -27,11 +27,14 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tests.performance import analyzer  # noqa: E402
-from tests.quality_gate.markdown_report import render_markdown  # noqa: E402
+from tests.quality_gate.markdown_report import SUITE_NAMES, render_markdown  # noqa: E402
 
 SCHEMA = "upcp-quality-report/v1"
 SECURITY_SUITES = ("authz", "fuzz", "zap", "kali")
-SUITE_NAMES = ("performance", "chaos", "security")
+# One tuple for both consumers: the markdown renderer walks it and this alias
+# is what the race contract test looks for (TASK-0223).
+SUITES = SUITE_NAMES
+CONFIRMED_RACE_VERDICTS = ("bug", "probabilistic bug")
 
 
 def _newest(paths: list[Path]) -> Path | None:
@@ -171,11 +174,64 @@ def _load_security(results_root: Path) -> tuple[dict, list[dict]]:
     return entry, []
 
 
+def _load_race(results_root: Path) -> tuple[dict, list[dict]]:
+    """One race run writes one findings.json with a verdict per hypothesis.
+
+    Only a *confirmed* verdict (`bug` / `probabilistic bug`) is a finding: the
+    design says the gate is red on a reproduced race, never on a flake and
+    never on `env` (stand unreachable, login failed) — TASK-0223 AC4.
+    """
+    res_dir = results_root / "race" / "results"
+    newest = _newest(list(res_dir.glob("*/findings.json")))
+    if newest is None:
+        return _missing("race", results_root), []
+    data = json.loads(newest.read_text())
+    judged = data.get("findings", [])
+    confirmed = [f for f in judged if f.get("verdict") in CONFIRMED_RACE_VERDICTS]
+    failures = [
+        {
+            "class": f.get("class", ""),
+            "endpoint": f.get("endpoint", ""),
+            "oracle": f.get("oracle", ""),
+            "verdict": f.get("verdict", ""),
+            "reproducibility": f.get("reproducibility", ""),
+            "detail": f.get("detail", ""),
+            "severity": f.get("severity", ""),
+            "repro_path": f.get("repro_path", ""),
+        }
+        for f in confirmed
+    ]
+    entry = {
+        "status": "ok",
+        "source_file": _rel(newest, results_root),
+        "summary": {
+            "results_dir": _rel(res_dir, results_root),
+            "run_id": data.get("run_id"),
+            "profile": data.get("profile"),
+            "checks": len(judged),
+            "passed": len(judged) - len(confirmed),
+            "failed": len(confirmed),
+            "findings": len(confirmed),
+            "flakes": sum(1 for f in judged if f.get("verdict") == "flake"),
+            "env": sum(1 for f in judged if f.get("verdict") == "env"),
+        },
+        "passed": not confirmed,
+        "failures": failures,
+    }
+    return entry, []
+
+
 def build_report(results_root: Path, profile: str) -> dict:
     perf_entry, regressions = _load_performance(results_root)
     chaos_entry, _ = _load_chaos(results_root)
     sec_entry, _ = _load_security(results_root)
-    suites = {"performance": perf_entry, "chaos": chaos_entry, "security": sec_entry}
+    race_entry, _ = _load_race(results_root)
+    suites = {
+        "performance": perf_entry,
+        "chaos": chaos_entry,
+        "security": sec_entry,
+        "race": race_entry,
+    }
     summaries = [e["summary"] for e in suites.values()]
     counts = {
         "suites_ok": sum(1 for e in suites.values() if e["status"] == "ok"),

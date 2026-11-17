@@ -519,6 +519,12 @@ quality:gate:
     CHAOS_BASE_URL: "http://app:8080"
     CHAOS_COMPOSE_PROJECT: "upcp-test-ci"
     SECURITY_BASE_URL: "http://app:8080"
+    # race contour smoke subset (SPEC-0036 D2 / TASK-0223): probes run inside
+    # the gate network against the stack this job just built. "app" is on the
+    # runner's localhost allowlist, so the guard against remote stands holds.
+    RACE_BASE_URL: "http://app:8080"
+    RACE_EMAIL: "admin@example.com"
+    RACE_PASSWORD: "TestAdmin123!"
     # authz RBAC fixtures discover the second user via a direct DB lookup:
     # in-network the gate db is `db:5432` — localhost:35436 is a HOST port
     # unreachable from the job container, so the localhost default made
@@ -610,7 +616,7 @@ quality:gate:
     # tests/e2e/.auth storageState and root test-results — chown every dir
     # it writes into (TASK-0143)
     - chown 1000:1000 . frontend tests || true
-    - RC_E2E=0 RC_E2E_FE=0 RC_CHAOS=0 RC_SEC=0 RC_PERF=0
+    - RC_E2E=0 RC_E2E_FE=0 RC_CHAOS=0 RC_SEC=0 RC_PERF=0 RC_RACE=0
     - |
       if [ "$QUALITY_PROFILE" = "full" ]; then
         CHAOS_P=full; SEC_P=full; PERF_P=load
@@ -632,12 +638,16 @@ quality:gate:
     # and tail it; CSV/markdown results still land in the artifact paths
     - python tests/performance/runner.py --profile "$PERF_P" --report > /tmp/perf_run.log 2>&1 || RC_PERF=$?
     - tail -n 40 /tmp/perf_run.log
+    # race smoke subset: exit 1 = confirmed race, exit 2 = env (stand/login) —
+    # both land in RC_RACE and are told apart in the verdict step below.
+    - python tests/race/runner.py --profile smoke --report > /tmp/race_run.log 2>&1 || RC_RACE=$?
+    - tail -n 30 /tmp/race_run.log
     # ── 4b. app logs when a suite failed (TASK-0303) ──
     # #661 lost its traceback: the app logs it, but the gate kept app logs
     # only when the stack never came up, and the 500 carried no request id.
     # Capture on failure only — green runs stay small.
     - |
-      if [ "$RC_E2E$RC_E2E_FE$RC_CHAOS$RC_SEC$RC_PERF" != "00000" ]; then
+      if [ "$RC_E2E$RC_E2E_FE$RC_CHAOS$RC_SEC$RC_PERF$RC_RACE" != "000000" ]; then
         mkdir -p tests/quality_gate/results
         docker compose --env-file .env.ci logs --no-color --tail 2000 app db \
           > "tests/quality_gate/results/app-${CI_JOB_ID}.log" 2>&1 || true
@@ -646,12 +656,18 @@ quality:gate:
     # ── 5. aggregate report (artifact) + gate verdict ──
     - python tests/quality_gate/aggregate.py --results-root tests --out-dir . --profile "$QUALITY_PROFILE"
     - |
-      echo "RCs: e2e=$RC_E2E e2e_fe=$RC_E2E_FE chaos=$RC_CHAOS security=$RC_SEC perf=$RC_PERF"
+      echo "RCs: e2e=$RC_E2E e2e_fe=$RC_E2E_FE chaos=$RC_CHAOS security=$RC_SEC perf=$RC_PERF race=$RC_RACE"
       GATE=$RC_E2E
       for rc in $RC_E2E_FE $RC_CHAOS $RC_SEC; do [ "$rc" -gt "$GATE" ] && GATE=$rc; done
       # perf gates only on quick (the verdict profile must pass); the nightly
       # load profile is the known-honest-red SLO run (TASK-0140) → report-only
       if [ "$QUALITY_PROFILE" = "quick" ] && [ "$RC_PERF" -gt "$GATE" ]; then GATE=$RC_PERF; fi
+      # race: only a confirmed race (exit 1) blocks. exit 2 = the probes could
+      # not run (health/login) — reported loudly, never a red merge (AC4).
+      if [ "$RC_RACE" -eq 1 ] && [ "$RC_RACE" -gt "$GATE" ]; then GATE=$RC_RACE; fi
+      if [ "$RC_RACE" -eq 2 ]; then
+        echo "WARN: race contour could not run (env) — report only, see tests/race/results/"
+      fi
       echo "quality gate exit: $GATE"
       exit $GATE
   after_script:
@@ -664,6 +680,7 @@ quality:gate:
       - tests/chaos/results/
       - tests/security/results/
       - tests/performance/results/
+      - tests/race/results/
       - tests/quality_gate/results/
       - tests/chaos/reports/*.md
       - tests/security/reports/*.md
