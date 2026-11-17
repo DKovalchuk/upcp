@@ -162,7 +162,7 @@ def test_missing_suites_reported_exit_zero(tmp_path: Path) -> None:
     assert all(s["status"] == "missing" for s in data["suites"].values())
     assert data["counts"] == {
         "suites_ok": 0,
-        "suites_missing": 3,
+        "suites_missing": 4,
         "findings_total": 0,
         "checks_passed": 0,
         "checks_total": 0,
@@ -181,7 +181,7 @@ def test_findings_and_counts_aggregated(tmp_path: Path) -> None:
     assert rc == 0, "findings/failures must not change the exit code"
     assert data["counts"] == {
         "suites_ok": 3,
-        "suites_missing": 0,
+        "suites_missing": 1,  # the fixture declares no race run
         "findings_total": 4,  # 2 security + 1 chaos assertion + 1 perf regression
         "checks_passed": 8,  # 4 SLO + 1 experiment + 3 checks
         "checks_total": 13,  # 6 SLO + 2 experiments + 5 checks
@@ -240,6 +240,105 @@ def test_json_schema_contract(tmp_path: Path) -> None:
     }
 
 
+def _race(results_root: Path, run_id: str, findings: list[dict], mtime: int = T_NEW) -> Path:
+    """One race run: tests/race/results/<run_id>/findings.json (TASK-0223)."""
+    path = results_root / "race" / "results" / run_id / "findings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {
+        "run_id": run_id,
+        "profile": "smoke",
+        "started_at": run_id.split("-")[0],
+        "duration_s": 1.5,
+        "tokens_used": None,
+        "findings": findings,
+    }
+    path.write_text(json.dumps(data))
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+# The race runner's per-hypothesis verdict (runner.Finding.as_dict).
+RACE_CLEAN = {
+    "fingerprint": "f1",
+    "class": "T1",
+    "area": "delivery",
+    "endpoint": "/api/v1/projects",
+    "oracle": "O1",
+    "reproducibility": "0/5",
+    "verdict": "clean",
+    "severity": "high",
+    "detail": "created row is visible to the next request",
+    "repro_path": "",
+    "suspected_layer": "unknown",
+}
+RACE_BUG = {
+    **RACE_CLEAN,
+    "fingerprint": "f2",
+    "class": "T4",
+    "endpoint": "/api/v1/projects",
+    "oracle": "O4",
+    "reproducibility": "3/5",
+    "verdict": "probabilistic bug",
+    "detail": "O4: 2 server error(s) instead of a conflict ([500])",
+}
+RACE_FLAKE = {**RACE_CLEAN, "fingerprint": "f3", "verdict": "flake", "reproducibility": "1/5"}
+
+
+def test_race_suite_is_aggregated_and_a_flake_is_not_a_finding(tmp_path: Path) -> None:
+    _race(tmp_path, "20260101T000000Z-smoke", [RACE_CLEAN, RACE_FLAKE])
+
+    rc, data, md = _run(tmp_path, tmp_path / "out")
+
+    assert rc == 0
+    race = data["suites"]["race"]
+    assert race["status"] == "ok"
+    assert race["passed"] is True
+    assert race["summary"]["checks"] == 2
+    assert race["summary"]["findings"] == 0, "a flake must not become a gate finding"
+    assert race["source_file"].endswith("race/results/20260101T000000Z-smoke/findings.json")
+    assert "| race |" in md
+
+
+def test_race_confirmed_bug_fails_the_suite_and_names_it(tmp_path: Path) -> None:
+    _race(tmp_path, "20260101T000000Z-smoke", [RACE_CLEAN, RACE_BUG])
+
+    _, data, md = _run(tmp_path, tmp_path / "out")
+
+    race = data["suites"]["race"]
+    assert race["status"] == "ok"
+    assert race["passed"] is False
+    assert race["summary"]["findings"] == 1
+    assert race["failures"][0]["class"] == "T4"
+    assert "race: T4" in md and "probabilistic bug" in md
+
+
+def test_race_newest_run_wins_by_mtime(tmp_path: Path) -> None:
+    _race(tmp_path, "20261231T000000Z-smoke", [RACE_BUG], mtime=T_OLD)
+    _race(tmp_path, "20260101T000000Z-smoke", [RACE_CLEAN], mtime=T_NEW)
+
+    _, data, _ = _run(tmp_path, tmp_path / "out")
+
+    assert data["suites"]["race"]["passed"] is True
+
+
+def test_race_suite_missing_is_reported(tmp_path: Path) -> None:
+    _full_fixture(tmp_path)
+
+    rc, data, md = _run(tmp_path, tmp_path / "out")
+
+    assert rc == 0
+    assert data["suites"]["race"]["status"] == "missing"
+    assert "**race**" in md, "a missing race suite must be named in the report"
+
+
+def test_suite_names_are_declared_once() -> None:
+    """aggregate.SUITES and markdown_report.SUITE_NAMES must not drift apart."""
+    from tests.quality_gate import aggregate, markdown_report
+
+    assert aggregate.SUITES == markdown_report.SUITE_NAMES
+    assert "race" in aggregate.SUITES
+
+
 def test_markdown_summary_table(tmp_path: Path) -> None:
     _full_fixture(tmp_path)
 
@@ -248,7 +347,7 @@ def test_markdown_summary_table(tmp_path: Path) -> None:
     assert md.startswith("# Quality Gate Report")
     assert "**Profile:** quick" in md  # default profile label
     assert "| Suite | Checks | Passed | Failed | Findings | Status |" in md
-    assert all(f"| {s} |" in md for s in ("performance", "chaos", "security"))
+    assert all(f"| {s} |" in md for s in ("performance", "chaos", "security", "race"))
     assert "| ok |" in md
 
 
