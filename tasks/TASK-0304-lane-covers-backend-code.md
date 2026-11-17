@@ -34,3 +34,12 @@ add it to a lane or to shared` — предупреждение, а не оши�
 `shared` даёт «edit only your lane's entry» и конфликты ожидаемы — верно
 для кода? Если да, отдельная дорожка не нужна; если нет — `core` с
 `paths: backend/app/**` и своим диапазоном номеров.
+
+## Дополнено 2026-11-17 (из TASK-0223)
+
+- `parallel/lanes.yaml` уже переведён в `shared` (TASK-0223: объявление
+  слота/`extra_tasks` — часть взятия работы), но
+  `docs/ops/parallel-work.md` §2 всё ещё перечисляет `shared` без него.
+  Доки — этой дорожки: дописать `parallel/lanes.yaml` в список и строку про
+  файл, которым владеют две дорожки (`tests/quality_gate/aggregate.py`
+  объявлен и в race, и в perf).
