@@ -1,5 +1,5 @@
 ---
-last_verified: ffb980193e707d1f98f40c6c0c83a35cd185e5c0
+last_verified: 8686ebe4ed3b627b6bd2b091c1669ca96166b092
 source: SQLAlchemy metadata of app.main (authoritative over alembic/env.py)
 ---
 
