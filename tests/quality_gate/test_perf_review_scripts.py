@@ -1,16 +1,12 @@
-"""Tests for the perf-review agent projection/publish layer (SPEC-0035 /
-TASK-0217).
+"""Tests for the event-only perf review CLI (TASK-0305).
 
-RED PHASE: `scripts/perf_review.py` does not exist — import fails.
-
-The model only writes prose; every number and every GitLab mutation goes
-through this tested CLI. HTTP is mocked with `httpx.MockTransport`.
+Quiet gate = no stdout, no model turn; event gate = one pack + one line.
+Publish delivers to Telegram only and never writes to GitLab.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -20,273 +16,262 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from scripts import perf_notify as PN  # noqa: E402
 from scripts import perf_review as PR  # noqa: E402
 
 PROJECT_ID = 10
-VERDICT = {
-    "schema": "upcp-perf-verdict/v1",
-    "generated_at": "2026-11-13T08:00:00Z",
-    "profile": "verdict",
-    "verdict": "regressed",
-    "reference": {"kind": "rolling_median", "samples": 3},
-    "meta": {
-        "commit_sha": "abc123",
-        "pipeline_id": 510,
-        "pipeline_url": "http://gitlab.local:8929/p/510",
-    },
-    "aggregate": {"p95_ms": 320.0, "p99_ms": 400.0, "rps": 45.0, "error_rate_pct": 0.0},
-    "deltas": [
-        {
-            "scenario": "GET /api/v1/projects",
-            "metric": "p95_ms",
-            "reference": 200.0,
-            "current": 320.0,
-            "change_pct": 60.0,
-            "status": "regressed",
-        }
-    ],
-    "thresholds": {"p95_pct": 20.0},
-    "history": {"available": True, "entries_used": 3},
-    "gate_policy": "advisory",
-}
+BASE = f"/api/v4/projects/{PROJECT_ID}"
 
 
-def state_file(tmp_path: Path, **overrides) -> Path:
-    state = {
-        "schema": "upcp-perf-review-state/v1",
-        "journal_issue_iid": 321,
-        "last_pipeline_id": 0,
-        "processed": [],
+def verdict(*, status: str = "regressed", deltas: list[dict] | None = None) -> dict:
+    return {
+        "schema": "upcp-perf-verdict/v1",
+        "profile": "verdict",
+        "verdict": status,
+        "reference": {"kind": "rolling_median", "samples": 3},
+        "aggregate": {"p95_ms": 200.0, "p99_ms": 400.0, "rps": 20.0, "error_rate_pct": 0.0},
+        "deltas": deltas
+        if deltas is not None
+        else [
+            {
+                "scenario": "GET /api/v1/projects",
+                "metric": "p95_ms",
+                "reference": 100.0,
+                "current": 140.0,
+                "change_pct": 40.0,
+                "status": "regressed",
+            }
+        ],
+        "scenarios": [{"scenario": "GET /api/v1/projects", "total_requests": 50}],
+        "slo_pass_ratio": 1.0,
     }
-    state.update(overrides)
-    path = tmp_path / "state.json"
-    path.write_text(json.dumps(state))
-    return path
 
 
 class FakeGitLab:
-    """Records requests; responds from a per-path table."""
-
-    def __init__(self, responses: dict[tuple[str, str], tuple[int, object]] | None = None):
-        self.responses = responses or {}
-        self.requests: list[tuple[str, str, dict | None]] = []
+    def __init__(self, payload: dict):
+        self.payload = payload
+        self.requests: list[tuple[str, str]] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        payload = None
-        if request.content:
-            try:
-                payload = json.loads(request.content)
-            except json.JSONDecodeError:
-                payload = None
-        self.requests.append((request.method, request.url.path, payload))
-        key = (request.method, request.url.path)
-        if key not in self.responses:
-            return httpx.Response(404, json={"message": "404 Not Found"})
-        status, body = self.responses[key]
-        if isinstance(body, (dict, list)):
-            return httpx.Response(status, json=body)
-        return httpx.Response(status, text=str(body))
+        self.requests.append((request.method, request.url.path))
+        path = request.url.path
+        if path == f"{BASE}/pipelines":
+            return httpx.Response(
+                200,
+                json=[{"id": 700, "sha": "abc123", "created_at": "2026-11-18T10:00:00Z"}],
+            )
+        if path == f"{BASE}/pipelines/700/jobs":
+            return httpx.Response(
+                200, json=[{"id": 900, "name": "perf:verdict", "status": "success"}]
+            )
+        if path == f"{BASE}/jobs/900/artifacts/perf-verdict.json":
+            return httpx.Response(200, json=self.payload)
+        if path == f"{BASE}/repository/compare":
+            return httpx.Response(
+                200, json={"diffs": [{"new_path": "backend/app/x.py"}], "commits": [{}]}
+            )
+        if path == f"{BASE}/merge_requests":
+            return httpx.Response(200, json=[{"iid": 160, "title": "feat: x"}])
+        return httpx.Response(404, json={"message": "404"})
 
     def client(self) -> PR.GitLabClient:
-        transport = httpx.MockTransport(self.handler)
-        return PR.GitLabClient("http://gitlab.local:8929", "test-token", transport=transport)
+        return PR.GitLabClient(
+            "http://gitlab.local:8929", "test-token", transport=httpx.MockTransport(self.handler)
+        )
 
 
-def pipeline_responses() -> dict[tuple[str, str], tuple[int, object]]:
-    base = f"/api/v4/projects/{PROJECT_ID}"
-    return {
-        ("GET", f"{base}/pipelines"): (
-            200,
-            [
-                {
-                    "id": 510,
-                    "sha": "abc123",
-                    "source": "push",
-                    "created_at": "2026-11-13T08:00:00Z",
-                    "ref": "develop",
-                },
-            ],
-        ),
-        ("GET", f"{base}/pipelines/510/jobs"): (
-            200,
-            [
-                {"id": 7777, "name": "perf:verdict", "status": "success"},
-            ],
-        ),
-        ("GET", f"{base}/jobs/7777/artifacts/perf-verdict.json"): (200, VERDICT),
-        ("GET", f"{base}/jobs/7777/artifacts/perf-verdict.md"): (200, "# Perf report\n"),
-        ("GET", f"{base}/repository/compare"): (
-            200,
+class FakeTelegram:
+    def __init__(self, status: int = 200):
+        self.status = status
+        self.requests: list[dict] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(
             {
-                "commits": [{"id": "abc123", "title": "feat: something"}],
-                "diffs": [{"new_path": "backend/app/x.py", "new_file": False}],
-            },
-        ),
-        ("GET", f"{base}/merge_requests"): (
-            200,
-            [
-                {
-                    "iid": 148,
-                    "title": "feat: something",
-                    "state": "merged",
-                    "merge_commit_sha": "abc123",
-                    "merged_at": "2026-11-13T07:50:00Z",
-                },
-            ],
-        ),
-        ("POST", f"{base}/issues/321/notes"): (201, {"id": 9001}),
-        ("POST", f"{base}/merge_requests/148/notes"): (201, {"id": 9002}),
-    }
-
-
-def test_gate_is_silent_when_idle(tmp_path: Path, capsys):
-    fake = FakeGitLab({("GET", f"/api/v4/projects/{PROJECT_ID}/pipelines"): (200, [])})
-    rc = PR.main(["gate", "--state", str(state_file(tmp_path))], client=fake.client())
-    captured = capsys.readouterr()
-    assert rc == 0
-    assert captured.out.strip() == "", "idle gate must print nothing"
-
-
-def test_gate_reports_due_pipelines(tmp_path: Path, capsys):
-    fake = FakeGitLab(pipeline_responses())
-    rc = PR.main(["gate", "--state", str(state_file(tmp_path))], client=fake.client())
-    captured = capsys.readouterr()
-    assert rc == 0
-    assert "due:" in captured.out
-
-
-def test_prepare_writes_bounded_pack(tmp_path: Path):
-    fake = FakeGitLab(pipeline_responses())
-    rc = PR.main(
-        ["prepare", "--state", str(state_file(tmp_path)), "--out", str(tmp_path / "out")],
-        client=fake.client(),
-    )
-    assert rc == 0
-    pack_path = tmp_path / "out" / "pipeline-510.json"
-    prompt_path = tmp_path / "out" / "pipeline-510.prompt.md"
-    assert pack_path.exists() and prompt_path.exists()
-    pack = json.loads(pack_path.read_text())
-    assert pack["schema"] == "upcp-perf-review-pack/v1"
-    assert pack["pipeline_id"] == 510
-    assert pack["verdict"]["verdict"] == "regressed"
-    assert pack["merged_mrs"][0]["iid"] == 148
-    assert pack["diffstat"]["files"] == 1
-    prompt = prompt_path.read_text()
-    assert "PERF-ASSESSMENT-template.md" in prompt
-    assert "regressed" in prompt
-
-
-def test_prepare_caps_backlog(tmp_path: Path):
-    base = f"/api/v4/projects/{PROJECT_ID}"
-    responses = pipeline_responses()
-    responses[("GET", f"{base}/pipelines")] = (
-        200,
-        [
-            {
-                "id": 510 + i,
-                "sha": f"sha{i}",
-                "source": "push",
-                "created_at": "2026-11-13T08:00:00Z",
-                "ref": "develop",
+                "url": str(request.url),
+                "body": request.content.decode("utf-8", errors="replace"),
             }
-            for i in range(9)
-        ],
+        )
+        return httpx.Response(self.status, json={"ok": self.status < 400})
+
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.handler)
+
+
+def state_file(tmp_path: Path) -> Path:
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": "upcp-perf-review-state/v1",
+                "last_pipeline_id": 0,
+                "last_commit_sha": "",
+                "processed": [],
+                "events": {},
+                "slo_streak": {},
+            }
+        )
     )
-    fake = FakeGitLab(responses)
-    PR.main(
-        ["prepare", "--state", str(state_file(tmp_path)), "--out", str(tmp_path / "out")],
+    return path
+
+
+def run_gate(state_path: Path, pack_dir: Path, fake: FakeGitLab) -> int:
+    return PR.main(
+        ["gate", "--state", str(state_path), "--pack-dir", str(pack_dir)],
         client=fake.client(),
     )
-    packs = sorted((tmp_path / "out").glob("pipeline-*.json"))
-    assert 0 < len(packs) <= 5, "backlog must be capped at 5 pipelines"
 
 
-def test_publish_dry_run_makes_no_writes(tmp_path: Path, capsys):
-    fake = FakeGitLab(pipeline_responses())
-    text = tmp_path / "assessment.md"
-    text.write_text("### verdict\n\nBody with numbers from verdict.json.\n")
+def telegram_env(monkeypatch, fake: FakeTelegram) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "TEST")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    monkeypatch.setattr(PN, "TELEGRAM_TRANSPORT", fake.transport())
+
+
+def publish(state_path: Path, pack: Path, text: Path) -> int:
+    return PR.main(
+        [
+            "publish",
+            "--state",
+            str(state_path),
+            "--pipeline",
+            "700",
+            "--text",
+            str(text),
+            "--pack",
+            str(pack),
+        ],
+        client=PR.GitLabClient("http://gitlab.local:8929", "test-token"),
+    )
+
+
+REPORT = "### Perf assessment — verdict · pipeline #700\n\np95 вырос на 40.0 % до 140.0 мс.\n"
+
+
+def test_quiet_gate_is_silent_and_advances_the_cursor(tmp_path: Path, capsys):
+    fake = FakeGitLab(verdict(status="neutral", deltas=[]))
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+
+    assert run_gate(state_path, pack_dir, fake) == 0
+
+    assert capsys.readouterr().out.strip() == "", "quiet gate must print nothing"
+    state = json.loads(state_path.read_text())
+    assert state["last_pipeline_id"] == 700
+    assert state["processed"] == [700]
+    assert list(pack_dir.glob("event-*.json")) == []
+
+
+def test_event_gate_emits_one_pack_and_keeps_the_cursor(tmp_path: Path, capsys):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+
+    assert run_gate(state_path, pack_dir, fake) == 0
+
+    out = capsys.readouterr().out.strip()
+    assert out.startswith("event: pipeline=700")
+    pack_file = pack_dir / "event-700.json"
+    assert pack_file.is_file()
+    assert (pack_dir / "event-700.prompt.md").is_file()
+    pack = json.loads(pack_file.read_text())
+    assert pack["events"][0]["detector"] == "sharp_drop"
+    state = json.loads(state_path.read_text())
+    assert state["last_pipeline_id"] == 0, "cursor waits for delivery"
+    assert state["pending_pipeline_id"] == 700
+
+
+def test_publish_sends_telegram_only(tmp_path: Path, monkeypatch):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+    run_gate(state_path, pack_dir, fake)
+    text = tmp_path / "report.md"
+    text.write_text(REPORT)
+    tg = FakeTelegram()
+    telegram_env(monkeypatch, tg)
+
+    fake_requests_before = len(fake.requests)
+    assert publish(state_path, pack_dir / "event-700.json", text) == 0
+
+    assert len(tg.requests) == 1
+    assert "/botTEST/sendDocument" in tg.requests[0]["url"]
+    assert "pipeline #700" in tg.requests[0]["body"]
+    assert len(fake.requests) == fake_requests_before, "publish must not touch GitLab"
+    assert (pack_dir / "event-700.report.md").read_text() == REPORT
+    state = json.loads(state_path.read_text())
+    assert 700 in state["processed"]
+    assert state["last_pipeline_id"] == 700
+    assert state["events"]
+
+
+def test_publish_without_credentials_fails_and_keeps_the_event(tmp_path: Path, monkeypatch):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+    run_gate(state_path, pack_dir, fake)
+    text = tmp_path / "report.md"
+    text.write_text(REPORT)
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    monkeypatch.setattr(PN, "CREDENTIALS_FILE", tmp_path / "absent.env")
+
+    assert publish(state_path, pack_dir / "event-700.json", text) == 2
+    state = json.loads(state_path.read_text())
+    assert state["processed"] == []
+    assert not (pack_dir / "event-700.report.md").exists()
+
+
+def test_publish_rejects_numbers_not_in_the_pack(tmp_path: Path, monkeypatch):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+    run_gate(state_path, pack_dir, fake)
+    text = tmp_path / "report.md"
+    text.write_text("### Perf assessment — verdict · pipeline #700\n\np95 вырос на 900.0 %.\n")
+    telegram_env(monkeypatch, FakeTelegram())
+
+    assert publish(state_path, pack_dir / "event-700.json", text) == 2
+
+
+def test_publish_rejects_a_report_without_heading(tmp_path: Path, monkeypatch):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+    run_gate(state_path, pack_dir, fake)
+    text = tmp_path / "report.md"
+    text.write_text("просто проза\n")
+    telegram_env(monkeypatch, FakeTelegram())
+
+    assert publish(state_path, pack_dir / "event-700.json", text) == 2
+
+
+def test_publish_dry_run_writes_nothing(tmp_path: Path, monkeypatch):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+    run_gate(state_path, pack_dir, fake)
+    text = tmp_path / "report.md"
+    text.write_text(REPORT)
+    tg = FakeTelegram()
+    telegram_env(monkeypatch, tg)
+
     rc = PR.main(
         [
             "publish",
             "--state",
-            str(state_file(tmp_path)),
+            str(state_path),
             "--pipeline",
-            "510",
+            "700",
             "--text",
             str(text),
+            "--pack",
+            str(pack_dir / "event-700.json"),
             "--dry-run",
         ],
-        client=fake.client(),
+        client=PR.GitLabClient("http://gitlab.local:8929", "test-token"),
     )
+
     assert rc == 0
-    assert not [r for r in fake.requests if r[0] == "POST"], "dry-run must not POST"
-    assert "510" in capsys.readouterr().out
-
-
-def test_publish_posts_journal_and_mr_notes_and_marks_processed(tmp_path: Path):
-    fake = FakeGitLab(pipeline_responses())
-    text = tmp_path / "assessment.md"
-    text.write_text("### verdict\n\nBody.\n")
-    state_path = state_file(tmp_path)
-    rc = PR.main(
-        ["publish", "--state", str(state_path), "--pipeline", "510", "--text", str(text)],
-        client=fake.client(),
-    )
-    assert rc == 0
-    posted = [r for r in fake.requests if r[0] == "POST"]
-    paths = {r[1] for r in posted}
-    assert f"/api/v4/projects/{PROJECT_ID}/issues/321/notes" in paths
-    assert f"/api/v4/projects/{PROJECT_ID}/merge_requests/148/notes" in paths
-    state = json.loads(state_path.read_text())
-    assert 510 in state["processed"]
-
-
-def test_publish_dedups_already_processed_pipeline(tmp_path: Path):
-    fake = FakeGitLab(pipeline_responses())
-    text = tmp_path / "assessment.md"
-    text.write_text("### verdict\n\nBody.\n")
-    state_path = state_file(tmp_path, processed=[510])
-    rc = PR.main(
-        ["publish", "--state", str(state_path), "--pipeline", "510", "--text", str(text)],
-        client=fake.client(),
-    )
-    assert rc == 0
-    assert not [r for r in fake.requests if r[0] == "POST"]
-
-
-def test_publish_partial_failure_keeps_pipeline_unprocessed(tmp_path: Path):
-    responses = pipeline_responses()
-    # MR note fails, journal note succeeds
-    responses[("POST", f"/api/v4/projects/{PROJECT_ID}/merge_requests/148/notes")] = (
-        500,
-        {"message": "boom"},
-    )
-    fake = FakeGitLab(responses)
-    text = tmp_path / "assessment.md"
-    text.write_text("### verdict\n\nBody.\n")
-    state_path = state_file(tmp_path)
-    rc = PR.main(
-        ["publish", "--state", str(state_path), "--pipeline", "510", "--text", str(text)],
-        client=fake.client(),
-    )
-    assert rc != 0, "partial publish must be reported"
-    state = json.loads(state_path.read_text())
-    assert 510 not in state["processed"]
-
-
-def test_publish_rejects_text_without_required_sections(tmp_path: Path):
-    fake = FakeGitLab(pipeline_responses())
-    text = tmp_path / "assessment.md"
-    text.write_text("model returned prose without the template\n")
-    rc = PR.main(
-        ["publish", "--state", str(state_file(tmp_path)), "--pipeline", "510", "--text", str(text)],
-        client=fake.client(),
-    )
-    assert rc == 2
-    assert not [r for r in fake.requests if r[0] == "POST"]
-
-
-def test_gate_wrapper_is_executable():
-    script = REPO_ROOT / "scripts" / "perf_review_gate.sh"
-    assert script.is_file(), "gate wrapper is missing"
-    assert os.access(script, os.X_OK), "gate wrapper must be executable"
+    assert tg.requests == []
+    assert not (pack_dir / "event-700.report.md").exists()
