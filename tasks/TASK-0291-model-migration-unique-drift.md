@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (находка при закрытии TASK-0227)
 **Design:** `## Design` ниже (standard)
-**Status:** design — ждёт approval на production-код
+**Status:** done — AC1–AC4 закрыты 2026-11-18
 **Level:** standard
 **Branch:** `feature/TASK-0291-model-unique-parity`
 **Created:** 2026-11-17
@@ -109,14 +109,14 @@ feature/component/module → `IntegrityError`; тот же slug в другом 
 
 ## Acceptance criteria
 
-- [ ] **AC1** `Base.metadata` объявляет `uq_feature_project_slug`,
+- [x] **AC1** `Base.metadata` объявляет `uq_feature_project_slug`,
       `uq_component_project_slug`, `uq_module_component_slug` с теми же
       таблицами и колонками, что миграция 0011.
-- [ ] **AC2** На схеме из моделей дубль `(родитель, slug)` даёт
+- [x] **AC2** На схеме из моделей дубль `(родитель, slug)` даёт
       `IntegrityError`, а тот же slug в другом родителе — вставляется.
-- [ ] **AC3** Обратная проверка: в моделях нет slug-уникальностей, которых
+- [x] **AC3** Обратная проверка: в моделях нет slug-уникальностей, которых
       нет в миграции (дрейф в обе стороны ловится).
-- [ ] **AC4** Полный бэкенд-сьют зелёный; `backend:migrations` в CI зелёный.
+- [x] **AC4** Полный бэкенд-сьют зелёный; `backend:migrations` в CI зелёный.
 
 ## Tests
 
@@ -126,6 +126,27 @@ feature/component/module → `IntegrityError`; тот же slug в другом 
 | T2 | `test_models_declare_no_extra_unique_constraints` | contract | AC3 |
 | T3 | `test_feature_slug_is_unique_per_project` | unit | AC2 |
 | T4 | `test_component_and_module_slug_are_unique_per_parent` | unit | AC2 |
+
+## As-built (2026-11-18)
+
+- `app/delivery/models.py` — `Feature.__table_args__` с
+  `uq_feature_project_slug`.
+- `app/structure/models.py` — `Component.__table_args__` с
+  `uq_component_project_slug`, `Module.__table_args__` с
+  `uq_module_component_slug`; имена и колонки взяты из миграции 0011
+  (решение D1), новых миграций нет.
+- `backend/tests/test_schema_unique_parity.py` — 4 теста: паритет в обе
+  стороны (парсинг `op.create_unique_constraint` из `0011`, без дублирования
+  списка) и поведение на схеме из моделей, включая «тот же slug в другом
+  родителе проходит» и «сессия жива после нарушения» (savepoint).
+- Докстринг `test_slug_conflict_race.py` поправлен: сентинел `flush` в
+  TASK-0227 остаётся не из-за отсутствующего индекса (его больше нет), а
+  потому что однопоточный SQLite не даёт открыть окно TOCTOU.
+- **Полный сьют: 1731 passed** — ни одна фикстура не сеяла дубли
+  `(родитель, slug)`; риск из дизайна не реализовался.
+- Замечание для TASK-0290: теперь поведение «дубль → `IntegrityError`»
+  воспроизводится на герметичной схеме, поэтому guard'ы в сервисах можно
+  тестировать без подмены `flush` (в TASK-0227 подмена была вынужденной).
 
 ## Design gate
 
@@ -138,4 +159,4 @@ feature/component/module → `IntegrityError`; тот же slug в другом 
   теста — `Failed: DID NOT RAISE IntegrityError` (герметичная схема дубль
   пропускает).
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-18 — «Утверждаю»

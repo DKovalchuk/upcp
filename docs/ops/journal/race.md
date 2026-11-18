@@ -4,3 +4,4 @@
 - 2026-11-17T10:47Z — TASK-0303: request_id в 500 через scope state + app-логи в артефакты гейта при падении; 1722 passed, ruff/mypy чисто
 - 2026-11-17T11:49Z — TASK-0270 AC2: 1200 запросов, 2 chaos-паттерна (db+redis, полный restart) — 0 отказов; H4 недоказана; стенд погашен, /tmp и образ удалены
 - 2026-11-17T12:10Z — TASK-0227 закрыт: IntegrityError на slug → 409 (projects+features), не-unique пробрасывается; стенд upcp-race: T4 projects 3/5 (2×500) → clean 0/5, новая проба T4 features 2/5 (4×500) → clean 0/5; стенд погашен, follow-up 0290 (update/component/module) и 0291 (дрейф моделей vs 0011)
+- 2026-11-18T11:35Z — TASK-0291: Feature/Component/Module объявляют slug-уникальности из миграции 0011 (имена 1:1), паритет-тест парсит миграцию, полный сьют 1731 passed; TASK-0227-сентинел flush оставлен (окно TOCTOU, не индекс)
