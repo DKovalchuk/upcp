@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (находка при закрытии TASK-0227)
 **Design:** `## Design` ниже (standard)
-**Status:** design — ждёт approval на production-код
+**Status:** done — AC1–AC5 закрыты 2026-11-18
 **Level:** standard
 **Branch:** `feature/TASK-0290-integrity-guard`
 **Created:** 2026-11-17
@@ -118,16 +118,16 @@ pre-check в features update; helper можно оставить неиспол�
 
 ## Acceptance criteria
 
-- [ ] **AC1** Дубль slug на любом пишущем пути (projects/features/components/
+- [x] **AC1** Дубль slug на любом пишущем пути (projects/features/components/
       modules × create/update) даёт 409, а не 500 — включая гонку
       (`IntegrityError` на `flush`).
-- [ ] **AC2** Сообщение guard'а совпадает с сообщением pre-check того же
+- [x] **AC2** Сообщение guard'а совпадает с сообщением pre-check того же
       ресурса; `FeatureService.update` проверяет slug так же, как create.
-- [ ] **AC3** Не-unique `IntegrityError` (FK/CHECK) по-прежнему 500 —
+- [x] **AC3** Не-unique `IntegrityError` (FK/CHECK) по-прежнему 500 —
       guard не маскирует чужие нарушения.
-- [ ] **AC4** T4-проба на update (`delivery-t4-project-slug-update`) —
+- [x] **AC4** T4-проба на update (`delivery-t4-project-slug-update`) —
       `clean` на стенде: ровно один 200, остальные 409.
-- [ ] **AC5** Полный бэкенд-сьют зелёный; сессия пригодна после 409.
+- [x] **AC5** Полный бэкенд-сьют зелёный; сессия пригодна после 409.
 
 ## Tests
 
@@ -141,6 +141,41 @@ pre-check в features update; helper можно оставить неиспол�
 | T6 | `tests/race` `delivery-t4-project-slug-update` на стенде | integration | AC4 |
 | T7 | полный бэкенд-сьют | CI | AC5 |
 
+## As-built (2026-11-18)
+
+- `app/shared/integrity.py` — `conflict_on_unique(session, message)`:
+  `rollback()` + `Conflict` только когда текст драйвера содержит «unique»
+  (SQLite `UNIQUE constraint failed`, Postgres `duplicate key value violates
+  unique constraint`), иначе исключение пробрасывается.
+- Guard стоит на всех восьми точках записи: `ProjectService.create/update`,
+  `FeatureService.create/update`, `ComponentService.create/update`,
+  `ModuleService.create/update`. Блоки TASK-0227 переведены на helper
+  (поведение то же, предикат один).
+- `FeatureService.update` получил pre-check по slug (родитель `project_id`,
+  исключая себя) — до этого переименование на slug соседа давало 500 без
+  всякой гонки.
+- `tests/race/scenarios/delivery_t4_update.py` + гипотеза
+  `delivery-t4-project-slug-update` (класс T4 → попадает и в smoke-набор
+  гейта, и в ночной профиль).
+
+## Evidence (2026-11-18)
+
+| AC | Доказательство |
+|----|----------------|
+| AC1 | red 9 failed / 5 passed (`assert 500 == 409` на create component/module и update всех четырёх) → green: 14 тестов `test_duplicate_slug_write_paths.py`. |
+| AC2 | `test_conflict_message_matches_the_pre_check[4 ресурса]` — тела 409 совпадают байт в байт; `test_feature_update_duplicate_slug_is_409_without_a_db_error` — последовательный дубль без ошибки драйвера. |
+| AC3 | `test_foreign_key_violation_is_not_masked_as_a_conflict` → 500; 5 юнит-тестов helper'а (`test_conflict_on_unique.py`), включая постгресовый текст. |
+| AC4 | стенд `upcp-race` из этой ветки: до фикса (файл projects из `origin/develop` через `docker cp`) — `delivery-t4-project-slug-update: probabilistic bug (3/5) — O4: 3 server error(s) ([500])`; после — `clean (0/5) — exactly one winner among 8`. |
+| AC5 | полный бэкенд-сьют **1750 passed**; сессия пригодна после 409 — `test_create_after_conflict_succeeds` (TASK-0227) остаётся зелёным. |
+
+Стенд погашен в том же заходе: 0 контейнеров `upcp-race`, 0 каталогов
+`/tmp/upcp-race-*`, образ и `.env.race` удалены.
+
+## Follow-ups
+
+- Component/module живой пробы не получили: сервисы — копия projects, guard
+  покрыт параметризованным тестом. Проба добавляется, если дефект всплывёт.
+
 ## Design gate
 
 - Level: standard
@@ -152,4 +187,4 @@ pre-check в features update; helper можно оставить неиспол�
   Зелёными (как и ожидалось) остались create project/feature (guard из
   TASK-0227), негативный FK-тест и два уже существующих 409 pre-check.
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-11-18 — «Утверждаю»

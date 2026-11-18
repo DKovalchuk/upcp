@@ -5,3 +5,4 @@
 - 2026-11-17T11:49Z — TASK-0270 AC2: 1200 запросов, 2 chaos-паттерна (db+redis, полный restart) — 0 отказов; H4 недоказана; стенд погашен, /tmp и образ удалены
 - 2026-11-17T12:10Z — TASK-0227 закрыт: IntegrityError на slug → 409 (projects+features), не-unique пробрасывается; стенд upcp-race: T4 projects 3/5 (2×500) → clean 0/5, новая проба T4 features 2/5 (4×500) → clean 0/5; стенд погашен, follow-up 0290 (update/component/module) и 0291 (дрейф моделей vs 0011)
 - 2026-11-18T11:35Z — TASK-0291: Feature/Component/Module объявляют slug-уникальности из миграции 0011 (имена 1:1), паритет-тест парсит миграцию, полный сьют 1731 passed; TASK-0227-сентинел flush оставлен (окно TOCTOU, не индекс)
+- 2026-11-18T12:20Z — TASK-0290 закрыт: conflict_on_unique на 8 точках записи, features update получил pre-check; проба delivery-t4-project-slug-update 3/5 (3×500) → clean 0/5; сьют 1750 passed; TASK-0223 AC5 закрыт пайплайнами 728/731
