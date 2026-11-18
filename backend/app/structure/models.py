@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.database import Base
@@ -22,6 +22,9 @@ class Component(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+    # Enforced by the DB since migration 0011; declared here so the metadata
+    # (test schema, autogenerate) matches it (TASK-0291).
+    __table_args__ = (UniqueConstraint("project_id", "slug", name="uq_component_project_slug"),)
 
 
 class Module(Base):
@@ -39,3 +42,5 @@ class Module(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+    # See Component: same drift, same fix (TASK-0291).
+    __table_args__ = (UniqueConstraint("component_id", "slug", name="uq_module_component_slug"),)

@@ -97,9 +97,14 @@ def test_feature_slug_is_unique_per_project(db_session: Session) -> None:
     db_session.add(Feature(project_id=second.id, name="Two", slug="shared-slug"))
     db_session.flush()  # the same slug under a different project is fine
 
-    db_session.add(Feature(project_id=first.id, name="Three", slug="shared-slug"))
-    with pytest.raises(IntegrityError):
+    # A savepoint keeps the parents alive after the expected violation, which
+    # also proves the session survives it (as TASK-0227's 409 path relies on).
+    with pytest.raises(IntegrityError), db_session.begin_nested():
+        db_session.add(Feature(project_id=first.id, name="Three", slug="shared-slug"))
         db_session.flush()
+
+    db_session.add(Feature(project_id=first.id, name="Four", slug="fresh-slug"))
+    db_session.flush()
 
 
 def test_component_and_module_slug_are_unique_per_parent(db_session: Session) -> None:
@@ -112,17 +117,19 @@ def test_component_and_module_slug_are_unique_per_parent(db_session: Session) ->
     component = Component(project_id=project.id, name="C", slug="core")
     other_component = Component(project_id=other_project.id, name="C2", slug="core")
     db_session.add_all([component, other_component])
-    db_session.flush()
+    db_session.flush()  # same slug, different project
 
-    db_session.add(Component(project_id=project.id, name="C3", slug="core"))
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError), db_session.begin_nested():
+        db_session.add(Component(project_id=project.id, name="C3", slug="core"))
         db_session.flush()
-    db_session.rollback()
 
-    component = Component(project_id=project.id, name="C", slug="core")
     module = Module(component_id=component.id, name="M", slug="api")
-    db_session.add_all([component, module])
+    db_session.add(module)
     db_session.flush()
-    db_session.add(Module(component_id=component.id, name="M2", slug="api"))
-    with pytest.raises(IntegrityError):
+
+    with pytest.raises(IntegrityError), db_session.begin_nested():
+        db_session.add(Module(component_id=component.id, name="M2", slug="api"))
         db_session.flush()
+
+    db_session.add(Module(component_id=other_component.id, name="M3", slug="api"))
+    db_session.flush()  # same slug under a different component is fine

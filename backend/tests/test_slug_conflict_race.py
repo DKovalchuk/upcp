@@ -7,9 +7,12 @@ index. ``IntegrityError`` had no handler anywhere in ``backend/app``, so the
 database rejection reached the client as an internal error.
 
 The pre-check window cannot be opened deterministically from a hermetic test
-(SQLite is built from the models and serialises writers), so ``Session.flush``
-is replaced by a one-shot that raises the same ``IntegrityError`` the unique
-index raises — exactly what the racing request does at that line.
+(SQLite serialises writers: the racing flush would block or land after the
+other commit), so ``Session.flush`` is replaced by a one-shot that raises the
+same ``IntegrityError`` the unique index raises — exactly what the racing
+request does at that line. Since TASK-0291 the index itself also exists in the
+model-built schema (``test_schema_unique_parity.py``); the sentinel stays
+because the timing, not the constraint, is what a single-threaded test lacks.
 """
 
 from __future__ import annotations
