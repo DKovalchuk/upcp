@@ -1,8 +1,8 @@
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.projects.models import Project
 from app.shared.errors import Conflict, NotFound
+from app.shared.integrity import conflict_on_unique
 from app.shared.text import slugify
 
 
@@ -24,16 +24,10 @@ class ProjectService:
             raise Conflict(f"slug '{final_slug}' already exists")
         project = Project(name=name, slug=final_slug, description=description, status=status)
         self._session.add(project)
-        try:
+        # The pre-check above cannot see a row another request is still
+        # committing (TOCTOU); the unique index is the real guard.
+        with conflict_on_unique(self._session, f"slug '{final_slug}' already exists"):
             self._session.flush()
-        except IntegrityError as exc:
-            # The pre-check above cannot see a row another request is still
-            # committing (TOCTOU, TASK-0227): the unique index is the real
-            # guard, and its rejection is the same conflict, not a 500.
-            self._session.rollback()
-            if "unique" not in str(exc.orig).lower():
-                raise  # an FK or CHECK failure is not "slug already exists"
-            raise Conflict(f"slug '{final_slug}' already exists") from exc
         return project
 
     def get(self, project_id: str) -> Project:
@@ -44,18 +38,23 @@ class ProjectService:
 
     def update(self, project_id: str, **fields: str | None) -> Project:
         project = self.get(project_id)
-        if "slug" in fields and fields["slug"] is not None:
+        new_slug = fields.get("slug")
+        if new_slug is not None:
             existing = (
                 self._session.query(Project)
-                .filter(Project.slug == fields["slug"], Project.id != project_id)
+                .filter(Project.slug == new_slug, Project.id != project_id)
                 .first()
             )
             if existing:
-                raise Conflict(f"slug '{fields['slug']}' already exists")
+                raise Conflict(f"slug '{new_slug}' already exists")
         for key, value in fields.items():
             if value is not None:
                 setattr(project, key, value)
-        self._session.flush()
+        # Same TOCTOU as create: a concurrent PATCH can take the slug between
+        # the pre-check and the write, and only the index sees it (TASK-0290).
+        message = f"slug '{new_slug}' already exists" if new_slug else "project update conflict"
+        with conflict_on_unique(self._session, message):
+            self._session.flush()
         return project
 
     def delete(self, project_id: str) -> None:

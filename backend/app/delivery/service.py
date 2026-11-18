@@ -2,7 +2,6 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.delivery.models import (
@@ -17,6 +16,7 @@ from app.delivery.models import (
 )
 from app.shared.errors import Conflict, NotFound, ValidationError
 from app.shared.events import event_bus
+from app.shared.integrity import conflict_on_unique
 from app.shared.text import slugify
 
 logger = logging.getLogger(__name__)
@@ -51,16 +51,10 @@ class FeatureService:
             component_id=component_id,
         )
         self._session.add(f)
-        try:
+        # Same TOCTOU as ProjectService.create: the (project_id, slug) unique
+        # index is the real guard (TASK-0227).
+        with conflict_on_unique(self._session, f"slug '{final_slug}' already exists in project"):
             self._session.flush()
-        except IntegrityError as exc:
-            # Same TOCTOU as ProjectService.create (TASK-0227): the
-            # (project_id, slug) unique index is the real guard. Note the
-            # project_id FK failure is NOT a conflict — only "unique" maps.
-            self._session.rollback()
-            if "unique" not in str(exc.orig).lower():
-                raise
-            raise Conflict(f"slug '{final_slug}' already exists in project") from exc
         return f
 
     def get(self, feature_id: str) -> Feature:
@@ -71,10 +65,33 @@ class FeatureService:
 
     def update(self, feature_id: str, **fields: str | None | int) -> Feature:
         f = self.get(feature_id)
+        new_slug = fields.get("slug")
+        if isinstance(new_slug, str):
+            # create() has always checked this; update() did not, so renaming a
+            # feature onto a sibling's slug was a 500 even without a race.
+            existing = (
+                self._session.query(Feature)
+                .filter(
+                    Feature.project_id == f.project_id,
+                    Feature.slug == new_slug,
+                    Feature.id != feature_id,
+                )
+                .first()
+            )
+            if existing:
+                raise Conflict(f"slug '{new_slug}' already exists in project")
         for key, value in fields.items():
             if value is not None:
                 setattr(f, key, value)
-        self._session.flush()
+        # And the index still guards the window between the pre-check and the
+        # write (TASK-0290).
+        message = (
+            f"slug '{new_slug}' already exists in project"
+            if isinstance(new_slug, str)
+            else "feature update conflict"
+        )
+        with conflict_on_unique(self._session, message):
+            self._session.flush()
         return f
 
     def delete(self, feature_id: str) -> None:
