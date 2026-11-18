@@ -248,5 +248,6 @@ into a per-merge assessment:
   (best-effort; an unreachable contour never fails the job) and visualized in
   the Grafana «Perf Trends» dashboard (dev-only).
 - **Baselines/budgets:** `docs/testing/performance-baselines.md`.
-- **Narrative:** the perf-review agent publishes assessments to the GitLab
-  journal issue and merged-MR notes (`docs/ops/perf-review-agent.md`).
+- **Narrative:** only on a material event (sharp drop or a two-run SLO breach)
+  the perf-review agent publishes one live-language report to Telegram; quiet
+  merges produce no notes and no model turn (`docs/ops/perf-review-agent.md`).

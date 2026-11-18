@@ -118,7 +118,7 @@ Read only what is needed for the current task.
 | `ops/observability-stack.md` | Observability setup |
 | `ops/grafana-dashboards.md` | Dashboard specifications |
 | `ops/gitlab-tooling.md` | GitLab CE capability inventory and usage map for every process (probed 2026-11-13) |
-| `ops/perf-review-agent.md` | Perf review agent: scheduled task setup, publication, operations (SPEC-0035) |
+| `ops/perf-review-agent.md` | Perf event reports: triggers, Telegram delivery, cooldowns, operations (TASK-0305) |
 | `ops/backup-restore.md` | Backup/restore procedures |
 | `ops/troubleshooting.md` | Common issues |
 | `ops/runbook-rate-limiting.md` | Rate limiting runbook |

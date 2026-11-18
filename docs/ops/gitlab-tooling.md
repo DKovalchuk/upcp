@@ -62,7 +62,7 @@ one (issues, artifacts, notes, schedules, environments).
 | MR review | MR discussions/notes; pipeline gates | `docs/10-git-conventions.md` |
 | Batch merges | Batch MR + member MRs retargeted | `docs/ops/merge-batches.md` |
 | Quality gates | `quality:gate` job, artifacts (`quality-report.*`, suite results) | `docs/ops/ci-quality-gates.md` |
-| Performance assessment | `perf:verdict` job artifacts → agent → issue notes + MR notes | `docs/testing/performance-baselines.md` (SPEC-0035) |
+| Performance assessment | `perf:verdict` artifacts → event gate → one Telegram report (no GitLab notes) | `docs/ops/perf-review-agent.md` (TASK-0305) |
 | Releases / versioning | `CHANGELOG.md` + `VERSIONING.md`; releases API intentionally unused pre-1.0 | `VERSIONING.md` |
 | Docs / knowledge | Repo `docs/` + generated contracts; wiki/snippets unused | `docs/INDEX.md` |
 | Automation | Pipeline schedules for CI; GitLab-channel agent (todos) for interactive work | `docs/ops/perf-review-agent.md` |
