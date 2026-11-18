@@ -35,6 +35,9 @@ class Feature(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+    # Enforced by the DB since migration 0011; declared here so the metadata
+    # (test schema, autogenerate) matches it (TASK-0291).
+    __table_args__ = (UniqueConstraint("project_id", "slug", name="uq_feature_project_slug"),)
 
 
 class Task(Base):
