@@ -92,7 +92,7 @@ the next develop pipeline instead.
 
 | Question | Place |
 |---|---|
-| What changed for this merge? | `perf:verdict` job → `perf-verdict.md`, MR/issue notes from the perf-review agent |
+| What changed for this merge? | `perf:verdict` job → `perf-verdict.md`; a Telegram event report only when the deviation is material |
 | Trends over time | Grafana dev → folder **UPCP Dev** → `upcp-perf-trends` (`http://localhost:33000` local, dev contour endpoint otherwise) |
 | History window | `perf-history.json` artifact of the newest `perf:verdict` job |
 | Gate policy | `docs/ops/ci-quality-gates.md` |
