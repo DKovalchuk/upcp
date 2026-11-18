@@ -363,6 +363,19 @@ Postgres его отвергает — из-за этого в TASK-0227 при�
 Полный бэкенд-сьют **1731 passed** — ни одна фикстура не сеяла дубли, риск
 «`create_all` начнёт падать в чужих тестах» не реализовался.
 
+**Reliability — дубль slug на любом пишущем пути = 409 (TASK-0290, 2026-11-18,
+done)**: класс 500 из TASK-0227 закрыт целиком. `app/shared/integrity.py` —
+`conflict_on_unique(session, message)`: `rollback()` и `Conflict` только для
+нарушения уникальности (SQLite и Postgres формулируют по-разному, предикат
+один), FK/CHECK по-прежнему 500. Guard стоит на восьми точках записи:
+projects/features/components/modules × create/update; блоки TASK-0227
+переведены на helper. `FeatureService.update` получил pre-check по slug — до
+этого переименование на slug соседа давало 500 без всякой гонки. Живая проба
+`delivery-t4-project-slug-update` (класс T4, попадает и в smoke гейта):
+до фикса `probabilistic bug 3/5` (3×500), после `clean 0/5`. Тесты: 14
+параметризованных (`test_duplicate_slug_write_paths.py`) + 5 юнит-тестов
+helper'а, полный бэкенд-сьют **1750 passed**. Стенд погашен в том же заходе.
+
 
 
 **Process — слоты номеров (TASK-0301, 2026-11-16)**: номер задачи выдаётся из

@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D2, `AC8`, §2.2)
-**Status:** in_progress — AC1–AC4 закрыты, AC5 ждёт двух develop-прогонов
+**Status:** done — AC1–AC5 закрыты (AC5: пайплайны 728 и 731)
 **Level:** standard
 **Branch:** `feature/TASK-0223-race-gate-smoke`
 **Created:** 2026-11-13
@@ -36,7 +36,9 @@
       `findings`, `subsuites`; markdown-отчёт показывает строку race.
 - [x] **AC3** Строка вердикта гейта: `RCs: e2e=… chaos=… security=… perf=… race=…`.
 - [x] **AC4** `flake` и `probabilistic bug` ниже порога не влияют на `GATE`.
-- [ ] **AC5** Два develop-прогона подряд зелёные без ручных ретраев (журнал).
+- [x] **AC5** Два develop-прогона подряд зелёные без ручных ретраев (журнал).
+      Пайплайны 728 (`4e4a8e2`) и 731 (`10445bc`): в обоих три пробы
+      `clean (0/5)`, `RCs: … race=0`, `quality gate exit: 0`, без ретраев.
 
 ## Tests
 

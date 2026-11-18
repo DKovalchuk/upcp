@@ -47,6 +47,20 @@ hypotheses:
     repeats: 5
     profile: nightly
 
+  - id: delivery-t4-project-slug-update
+    class: T4
+    area: delivery
+    method: PATCH
+    endpoint: /api/v1/projects/{id}
+    provocation: >-
+      N already-created projects are renamed to the same slug behind an
+      asyncio barrier
+    oracle: O4
+    expected: exactly one 2xx rename and the rest 409 (never a 500)
+    scenario: delivery_t4_update
+    repeats: 5
+    profile: nightly
+
   - id: delivery-t6-task-claim
     class: T6
     area: delivery
