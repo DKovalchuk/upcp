@@ -194,6 +194,12 @@ def cmd_gate(args, client: GitLabClient) -> int:
     out.mkdir(parents=True, exist_ok=True)
     for pipeline in _pipelines(client, _project()):
         pipeline_id = int(pipeline["id"])
+        pending = state.get("pending_pipeline_id")
+        pack_path = out / f"event-{pipeline_id}.json"
+        if pending == pipeline_id and pack_path.is_file():
+            findings = len(json.loads(pack_path.read_text()).get("events") or [])
+            print(f"event: pipeline={pipeline_id} findings={findings} pack={pack_path}")
+            return 0
         if pipeline_id <= int(state.get("last_pipeline_id") or 0):
             continue
         job = _verdict_job(client, _project(), pipeline_id)

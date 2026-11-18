@@ -275,3 +275,17 @@ def test_publish_dry_run_writes_nothing(tmp_path: Path, monkeypatch):
     assert rc == 0
     assert tg.requests == []
     assert not (pack_dir / "event-700.report.md").exists()
+
+
+def test_pending_event_is_reprinted_without_re_evaluation(tmp_path: Path, capsys):
+    fake = FakeGitLab(verdict())
+    state_path = state_file(tmp_path)
+    pack_dir = tmp_path / "packs"
+    run_gate(state_path, pack_dir, fake)
+    first = capsys.readouterr().out.strip()
+    state_before = state_path.read_text()
+
+    assert run_gate(state_path, pack_dir, fake) == 0
+
+    assert capsys.readouterr().out.strip() == first
+    assert state_path.read_text() == state_before, "retry must not move the state"
