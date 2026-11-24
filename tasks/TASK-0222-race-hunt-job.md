@@ -72,6 +72,12 @@
 - `backend/tests/test_ci_track_config.py::test_no_new_scheduled_jobs` —
   allowlist ночных джобов расширен осознанно (`race:hunt`); это точка
   ревью стоимости расписания, поэтому изменение отмечено в задаче.
+- **Отклонение от D8 (записано):** `web`/`trigger`-источники в
+  `workflow.rules` оказались вредны — пайплайн с источником `api` на
+  `develop` матчит веточные правила и запускает все джобы (проверено на
+  пайплайне 745: 19 джобов, `race:hunt` не создан, отменён). On-demand
+  реализован фолбэком, который D8 прямо разрешает: `race:hunt` — ручной
+  джоб (`when: manual`) в develop-пайплайне, играется кнопкой ▶.
 - `docs/ops/race-hunting.md` §7 — джоб, on-demand рецепт
   (`glab api -X POST projects/10/pipeline -f ref=develop`), полоса портов,
   политика `allow_failure`.
