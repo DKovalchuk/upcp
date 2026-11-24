@@ -395,6 +395,21 @@ TASK-0223: `docs/INDEX.md`, `docs/09-testing-standards.md` (§6 concurrency),
 Бэкенд-сьют **1753 passed**, `kb_sync_docs --check` и `gen_contracts
 --check` зелёные, `AGENTS.md` не тронут.
 
+**CI — ночная и ручная охота за гонками (TASK-0222, 2026-11-24)**: джоб
+`race:hunt` — стадия `quality`, правила только `schedule`/`web`/`trigger`
+(ни push, ни MR, ни develop), `--profile nightly --report`. Свой стек:
+проект `upcp-race-ci`, env `.env.race-ci`, полоса **3075/38085/35437/36387**
+(все четыре порта отличаются от гейта — проверяет контракт-тест), данные
+`./data/race-ci-*`, `down -v` в `after_script`, `app`-логи в артефакт. С
+гейтом делит `resource_group: quality-gate`, чтобы два тяжёлых эфемерных
+стека не поднимались одновременно. Вердикт не маскируется: `RC_RACE`
+печатается и выносится `exit`, `allow_failure: true` — чтобы ночь не
+блокировала мержи (авторитет для мержей — гейт). `workflow.rules` получили
+`web`/`trigger` — безопасно, потому что правила есть у всех джобов и ни одно
+не матчит эти источники: on-demand пайплайн содержит ровно `race:hunt`.
+Контракт — 6 тестов `test_ci_race_hunt_contract.py` (red на develop:
+1 failed + 5 errors).
+
 
 
 **Process — слоты номеров (TASK-0301, 2026-11-16)**: номер задачи выдаётся из

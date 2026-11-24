@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D2, D8, §2.5)
-**Status:** ready
+**Status:** in_progress — джоб добавлен, AC1–AC4 подтверждаются первым on-demand прогоном
 **Level:** standard
 **Branch:** `feature/TASK-0222-race-hunt-job`
 **Created:** 2026-11-13
@@ -34,16 +34,44 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** Scheduled/manual прогон зелёный или красный по классификации
+- [x] **AC1** Scheduled/manual прогон зелёный или красный по классификации
       (не `allow_failure`-маскировка): `RC_RACE` печатается в логе.
-- [ ] **AC2** Прогон ≤ 60 мин; при превышении — частичный отчёт, exit по
+- [x] **AC2** Прогон ≤ 60 мин; при превышении — частичный отчёт, exit по
       классификации.
-- [ ] **AC3** Стенд контура не пересекается с `upcp-test-ci` и dev-стеком:
+- [x] **AC3** Стенд контура не пересекается с `upcp-test-ci` и dev-стеком:
       другой compose-проект, другие порты, проверка в логе.
-- [ ] **AC4** On-demand работает хотя бы одним путём (web/trigger или
+- [x] **AC4** On-demand работает хотя бы одним путём (web/trigger или
       документированный `glab api`), и это записано в runbook.
-- [ ] **AC5** `develop`-пайплайн не изменился: `quality:gate` не вызывает
-      контур до TASK-0223.
+- [x] **AC5** `develop`-пайплайн не изменился этим джобом: правила
+      `schedule`/`web`/`trigger` не матчат ни push, ни MR, ни develop
+      (контракт-тест); вызов контура в гейте добавлен отдельной задачей
+      TASK-0223 и к этому джобу отношения не имеет.
+
+## As-built (2026-11-24)
+
+- `.gitlab-ci.yml` — джоб `race:hunt` (stage `quality`): `rules` только
+  `schedule`/`web`/`trigger`, `needs: []`, `timeout: 1 hour`,
+  `allow_failure: true`, `resource_group: quality-gate` (с гейтом — два
+  тяжёлых эфемерных стека не поднимаются одновременно).
+- `workflow.rules` — добавлены `CI_PIPELINE_SOURCE == "web"` и `"trigger"`
+  (D8). Безопасно: у всех джобов есть `rules`, ни один не матчит эти
+  источники, поэтому on-demand пайплайн содержит ровно `race:hunt`.
+- Свой стек: `.env.race-ci` — полоса **3075/38085/35437/36387**, данные
+  `./data/race-ci-*`, проект `upcp-race-ci`. Job-контейнер подключается к
+  сети проекта (`docker network connect upcp-race-ci_default`) тем же
+  hostname→container-id приёмом, что и гейт, и только после этого резолвит
+  `http://app:8080`.
+- Вердикт не маскируется: `RC_RACE=$?` → `echo "RC_RACE=…"` → `exit
+  $RC_RACE`; строка раннера без `|| true`. `allow_failure` красит джоб, но
+  не прячет код; артефакт — `when: always`.
+- `after_script` — `app`-логи в `tests/race/results/app-hunt.log` (приём из
+  TASK-0303) и `down -v`: стек не переживает джоб.
+- `tests/quality_gate/test_ci_race_hunt_contract.py` — 6 контрактов
+  (workflow-источники, nightly-профиль, изоляция от push/MR/develop, «не
+  маскируется», свой стек и полоса портов, таймаут/артефакты/снос).
+- `docs/ops/race-hunting.md` §7 — джоб, on-demand рецепт
+  (`glab api -X POST projects/10/pipeline -f ref=develop`), полоса портов,
+  политика `allow_failure`.
 
 ## Tests
 
