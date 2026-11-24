@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md`
 **Design:** `design/DESIGN-0036-race-hunting-contour.md` (D2, D8, §2.5)
-**Status:** in_progress — джоб добавлен, AC1–AC4 подтверждаются первым on-demand прогоном
+**Status:** done — AC1–AC5 закрыты 2026-11-24 (первый ручной прогон, джоб 6475)
 **Level:** standard
 **Branch:** `feature/TASK-0222-race-hunt-job`
 **Created:** 2026-11-13
@@ -81,6 +81,36 @@
 - `docs/ops/race-hunting.md` §7 — джоб, on-demand рецепт
   (`glab api -X POST projects/10/pipeline -f ref=develop`), полоса портов,
   политика `allow_failure`.
+
+## Evidence — первый ручной прогон (2026-11-24)
+
+Ручной джоб сыгран в develop-пайплайне **747** (`push`, мерж `f312498`),
+джоб **6475**, `duration: 70.6 s` — то есть подтверждён и on-demand путь, и
+бюджет времени.
+
+```text
+stack: project=upcp-race-ci ports=UPCP_PORT_BACKEND=38085
+delivery-t1-project-then-feature: clean (0/5)
+delivery-t4-project-slug: clean (0/5)
+delivery-t4-feature-slug: clean (0/5)
+delivery-t4-project-slug-update: clean (0/5)
+RC_RACE=0 (0 clean, 1 confirmed finding, 2 could not run)
+exit $RC_RACE  -> job success
+```
+
+Артефакт: `tests/race/results/20261124T161426Z-nightly/` — `findings.json`
+плюс четыре `*-repro.sh`, отдельно `app-hunt.log` (8 КБ) от `after_script`.
+
+| AC | Подтверждение |
+|----|----------------|
+| AC1 | `RC_RACE=0` напечатан и вынесен `exit $RC_RACE`; джоб зелёный по вердикту, а не по `allow_failure` |
+| AC2 | 70.6 s из бюджета 1 час; артефакт собран |
+| AC3 | своя строка `project=upcp-race-ci ports=UPCP_PORT_BACKEND=38085`, полоса 3075/38085/35437/36387 |
+| AC4 | джоб сыгран кнопкой ▶ (`POST /jobs/6475/play`) в develop-пайплайне — путь записан в runbook |
+| AC5 | пайплайн 747 содержит `race:hunt` только как `manual`; правила на push/MR его не создают |
+
+Оговорка по охвату: ночной профиль сейчас гоняет T1 и три T4 — T6 выключен
+(`enabled: false`), T5 пока без гипотезы. Это закрывает TASK-0220.
 
 ## Tests
 

@@ -410,6 +410,15 @@ TASK-0223: `docs/INDEX.md`, `docs/09-testing-standards.md` (§6 concurrency),
 Контракт — 6 тестов `test_ci_race_hunt_contract.py` (red на develop:
 1 failed + 5 errors).
 
+**Оговорка и первый прогон (2026-11-24):** on-demand через `web`/`api`
+оказался вреден — такой пайплайн матчит все веточные правила и запускает
+полный набор (пайплайн 745: 19 джобов, `race:hunt` не создан, отменён).
+Реализован фолбэк D8: `race:hunt` — **ручной джоб** в develop-пайплайне,
+ночью стартует по `schedule`. Первый ручной прогон (пайплайн 747, джоб 6475):
+`stack: project=upcp-race-ci ports=UPCP_PORT_BACKEND=38085`, четыре пробы
+`clean (0/5)`, `RC_RACE=0`, 70.6 s, артефакт
+`tests/race/results/20261124T161426Z-nightly/` + `app-hunt.log`.
+
 
 
 **Process — слоты номеров (TASK-0301, 2026-11-16)**: номер задачи выдаётся из
