@@ -69,6 +69,9 @@
 - `tests/quality_gate/test_ci_race_hunt_contract.py` — 6 контрактов
   (workflow-источники, nightly-профиль, изоляция от push/MR/develop, «не
   маскируется», свой стек и полоса портов, таймаут/артефакты/снос).
+- `backend/tests/test_ci_track_config.py::test_no_new_scheduled_jobs` —
+  allowlist ночных джобов расширен осознанно (`race:hunt`); это точка
+  ревью стоимости расписания, поэтому изменение отмечено в задаче.
 - `docs/ops/race-hunting.md` §7 — джоб, on-demand рецепт
   (`glab api -X POST projects/10/pipeline -f ref=develop`), полоса портов,
   политика `allow_failure`.
