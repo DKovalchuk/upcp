@@ -14,8 +14,8 @@ the first failed stage.
 |------|---------|---------|
 | MR | `merge_request_event` | Unchanged: lint / typecheck / unit (pytest, vitest) / migrations / SAST (bandit, pip-audit, npm audit, trivy). No heavy stacks by default — `quality:gate` does **not** run on MRs unless the `gate:full` label is present (§1.1). |
 | Batch MR | `merge_request_event` from `batch/*` | Same MR tier; `quality:gate` does **not** run unless labelled `gate:full`. The heavy gate runs once on `develop` after the batch merges — see `ops/merge-batches.md`. |
-| develop | push to `develop` | `quality:gate`, `QUALITY_PROFILE=quick`: e2e (root + frontend), chaos quick, security baseline, perf **verdict** profile (3×45 s, median) — ephemeral stack. Sits before `build`, so once Phase B makes it a hard gate it blocks deploys. |
-| Nightly | pipeline schedule on `develop` (~03:00) | `quality:gate`, `QUALITY_PROFILE=full`: chaos full, security full (ZAP + Kali), perf load, e2e. |
+| develop | push to `develop` | `quality:gate`, `QUALITY_PROFILE=quick`: e2e (root + frontend), chaos quick, security baseline, perf **verdict** profile (3×45 s, median), race **smoke** subset (T1/T4/T5, 5 repeats) — ephemeral stack. Sits before `build`, so once Phase B makes it a hard gate it blocks deploys. |
+| Nightly | pipeline schedule on `develop` (~03:00) | `quality:gate`, `QUALITY_PROFILE=full`: chaos full, security full (ZAP + Kali), perf load, race full nightly set (T1–T6), e2e. |
 | On demand | — | No dedicated manual job today: run the schedule from the GitLab UI, or run the suites locally (§6). |
 
 > **Batch merges:** 2–5 approved MRs from one spec/area (≤ 48h) merge to
@@ -66,7 +66,11 @@ What counts toward the gate exit (the script's RC logic):
 - **always:** root e2e, frontend e2e, chaos, security;
 - **quick profile only:** perf verdict profile (`RC_PERF` joins the max only
   when `QUALITY_PROFILE=quick` — the verdict profile must pass; on `full` perf
-  is excluded).
+  is excluded);
+- **race, confirmed bugs only:** `RC_RACE=1` joins the max; `RC_RACE=2`
+  (health/login failed — the contour could not run) prints a warning and does
+  not gate. A flaky probe must not become a flaky pipeline
+  (`ops/race-hunting.md`, SPEC-0036).
 
 ## 3. What `quality:gate` does, step by step
 
@@ -88,11 +92,15 @@ What counts toward the gate exit (the script's RC logic):
    (nginx does not proxy `/openapi.json`, `/metrics`); frontend e2e runs
    with `PLAYWRIGHT_BASE_URL=http://localhost:5173` (its own vite) and
    `VITE_API_URL=http://app:8080`. Each suite's RC is captured with
-   `|| RC_X=$?` so one failure never skips the rest.
+   `|| RC_X=$?` so one failure never skips the rest. The race contour runs
+   last (`tests/race/runner.py --profile smoke --report`,
+   `RACE_BASE_URL=http://app:8080`); its log is tailed into the job log and
+   `tests/race/results/` lands in the artifacts.
 5. **Aggregate + verdict** — `tests/quality_gate/aggregate.py
    --results-root tests --out-dir .` writes `quality-report.{md,json}`
    (always runs), then `GATE = max(RC_e2e, RC_e2e_fe, RC_chaos,
-   RC_sec)` + `RC_perf` on quick only; the job exits with `GATE`.
+   RC_sec)` + `RC_perf` on quick only + `RC_RACE` when it equals 1; the job
+   exits with `GATE`.
 6. **Teardown** (`after_script`, runs even on failure) —
    `docker compose --env-file .env.ci --profile tools --profile ci
    --profile security down -v --remove-orphans`.
@@ -105,7 +113,7 @@ stack) from the repo root.
 ## 4. Artifacts and results versioning
 
 CI artifacts (`when: always`, `expire_in: 30 days`): `quality-report.md`,
-`quality-report.json`, `tests/{chaos,security,performance}/results/`, and
+`quality-report.json`, `tests/{chaos,security,performance,race}/results/`, and
 `tests/*/reports/*.md`.
 
 Versioning convention:

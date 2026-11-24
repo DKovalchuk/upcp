@@ -1,0 +1,92 @@
+# Пробный запуск роли race-hunter (TASK-0221 AC4), 2026-11-24.
+#
+# Вход: docs/contracts/openapi.json (контракт, не исходники продукта).
+# Выход: гипотезы в формате контура для семейств, которые ещё не покрыты
+# пробами. Ни одна не подключена к сценарию — промоушен только после
+# воспроизведения (DESIGN-0036 D7), поэтому лежат в drafts, а не в
+# tests/race/hypotheses/.
+#
+# Проверки AC4: ≥ 5 гипотез, формат совпадает с tests/race/hypotheses/*.yaml,
+# ни одного импорта app.* (это YAML — импортов нет по построению).
+
+hypotheses:
+  - id: delivery-t6-task-claim-double
+    class: T6
+    area: delivery
+    method: POST
+    endpoint: /api/v1/tasks/{task_id}/claim
+    provocation: >-
+      N agents claim one backlog task behind an asyncio barrier
+    oracle: O7
+    expected: exactly one claim wins, the rest 409; the task never has two owners
+    scenario: — (нужен сценарий)
+    repeats: 5
+    profile: nightly
+    note: уже в tests/race/hypotheses/delivery.yaml как delivery-t6-task-claim (enabled false)
+
+  - id: quality-t2-evidence-double-accept
+    class: T2
+    area: quality
+    method: POST
+    endpoint: /api/v1/evidence/{evidence_id}/human-accept
+    provocation: >-
+      two reviewers accept the same evidence item simultaneously
+    oracle: O2
+    expected: one transition applied once; the second answer is 409/422, not a second audit event
+    scenario: — (нужен сценарий)
+    repeats: 5
+    profile: nightly
+
+  - id: workflow-t2-clarification-double-answer
+    class: T2
+    area: workflow
+    method: POST
+    endpoint: /api/v1/clarifications/{clarification_id}/answer
+    provocation: >-
+      the same clarification answered by two clients at once
+    oracle: O2
+    expected: one answer stored; the other rejected, never a silent overwrite
+    scenario: — (нужен сценарий)
+    repeats: 5
+    profile: nightly
+
+  - id: structure-t4-module-slug
+    class: T4
+    area: structure
+    method: POST
+    endpoint: /api/v1/components/{component_id}/modules
+    provocation: >-
+      N modules with one slug in one component behind a barrier
+    oracle: O4
+    expected: exactly one 201 and the rest 409 (the guard exists since TASK-0290,
+      probe not yet written)
+    scenario: — (нужен сценарий)
+    repeats: 5
+    profile: nightly
+
+  - id: agents-t1-token-then-use
+    class: T1
+    area: agents
+    method: POST
+    endpoint: /api/v1/agents/{agent_id}/tokens
+    provocation: >-
+      mint an agent token, immediately call an agent-scoped endpoint with it
+    oracle: O1
+    expected: the token is usable on the next request; no 401 after a 201
+    scenario: — (нужен сценарий)
+    repeats: 5
+    profile: nightly
+    note: требует agent-token flow — та же зависимость, что у TASK-0220
+
+  - id: notification-t3-channel-delete-vs-test
+    class: T3
+    area: notification-channels
+    method: POST
+    endpoint: /api/v1/notification-channels/{channel_id}/test
+    provocation: >-
+      delete the channel while a test delivery is in flight
+    oracle: O6
+    expected: 404 on the in-flight send, never a 500
+    scenario: — (нужен сценарий)
+    repeats: 5
+    profile: nightly

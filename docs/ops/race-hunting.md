@@ -1,0 +1,143 @@
+# Контур охоты за гонками — runbook
+
+**Статус:** действует с 2026-11-24 (TASK-0224, SPEC-0036 / DESIGN-0036).
+Таксономия (классы T1–T6, оракулы O1–O13, профили) — в спеке и дизайне;
+здесь только как пользоваться.
+
+## 1. Что это и чего это не делает
+
+Контур гоняет параллельные провокации против **живого стенда** по
+HTTP-контракту и выносит вердикт оракулами в коде (не моделью). Он ищет то,
+чего не видят обычные тесты: гонки, потерянные обновления, частичную
+видимость, дубли уникальных ключей, дедлоки.
+
+Не делает: не заменяет `quality:gate` (профили perf/chaos/security), не
+читает исходники продукта, не судит о коде — только о наблюдаемом
+поведении.
+
+## 2. Быстрый старт (5 шагов)
+
+```bash
+# 1. стенд: отдельные порты и данные, ничего общего с dev
+cd <worktree> && cp .env.example .env.race   # UPCP_PORT_BACKEND=38084, UPCP_PORT_POSTGRES=35437,
+                                             # UPCP_PORT_REDIS=36386, UPCP_PORT_FRONTEND=3220,
+                                             # UPCP_DATA_POSTGRES=/tmp/upcp-race-postgres, ...
+# 2. поднять (переменные экспортировать: shell env сильнее --env-file)
+UPCP_PORT_BACKEND=38084 UPCP_PORT_POSTGRES=35437 UPCP_PORT_REDIS=36386 \
+UPCP_PORT_FRONTEND=3220 UPCP_DATA_POSTGRES=/tmp/upcp-race-postgres \
+UPCP_DATA_REDIS=/tmp/upcp-race-redis \
+docker compose -f docker-compose.test.yml --env-file .env.race -p upcp-race up -d --build db redis app
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:38084/health   # ждать 200
+# 3. сев (аккаунт для проб)
+docker compose -f docker-compose.test.yml --env-file .env.race -p upcp-race --profile tools run --rm seeder
+# 4. прогон
+RACE_BASE_URL=http://localhost:38084 RACE_EMAIL=admin@example.com \
+RACE_PASSWORD='TestAdmin123!' python tests/race/runner.py --profile smoke --report
+# 5. снести стенд (обязательно, ресурсы ноутбука не резиновые)
+docker compose -f docker-compose.test.yml --env-file .env.race -p upcp-race down --remove-orphans
+docker run --rm -v /tmp:/t alpine:3.20 rm -rf /t/upcp-race-postgres /t/upcp-race-redis
+rm -f .env.race
+```
+
+Стенд отказывается работать не на localhost: `_ensure_local` пропускает
+только `localhost`, `127.0.0.1`, `app`, `nginx` (в CI — `app`).
+
+## 3. CLI
+
+```text
+python tests/race/runner.py --profile smoke|nightly [--area delivery] [--only <hypothesis-id>] [--report]
+```
+
+| Флаг | Смысл |
+|---|---|
+| `--profile smoke` | T1/T4/T5 — быстрое подмножество; его гоняет `quality:gate` |
+| `--profile nightly` | весь набор классов (T1–T6) |
+| `--area` | только одна область (`delivery`, …) |
+| `--only` | одна гипотеза по id — для разбора и повторного прогона |
+| `--report` | писать `tests/race/results/<run_id>/` (`findings.json`, `repro.sh`) |
+
+Коды выхода: **0** — нарушений нет, **1** — подтверждённая находка
+(`bug` / `probabilistic bug`), **2** — прогон не состоялся (`env`:
+health/логин/сеть). Гейт берёт в `GATE` только `1`.
+
+Гипотезы — `tests/race/hypotheses/*.yaml`; сценарии —
+`tests/race/scenarios/*.py`; контракт наблюдений — `tests/race/contract.py`.
+
+## 4. Чтение отчёта
+
+```text
+delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) instead of a conflict ([500])
+```
+
+- Вердикты: `clean`, `flake`, `env`, `probabilistic bug`, `bug` — что делать
+  с каждым, см. skill `flake-triage`.
+- `reproducibility` `3/5` — три нарушения в пяти повторах.
+- `tests/race/results/<run_id>/findings.json` — машинный отчёт:
+  `fingerprint`, `class`, `endpoint`, `oracle`, `verdict`, `detail`,
+  `repro_path`, `suspected_layer`.
+- `repro.sh` — повтор одной гипотезы без всего контура.
+
+Правило: `env`-повтор не должен прятать подтверждённое нарушение —
+классификатор ставит нарушения выше env.
+
+## 5. Находка → задача
+
+1. Прогнать `repro.sh` вне контура (curl-цикл) — находка должна жить без
+   харнесса.
+2. Если это 500 — взять `request_id` из тела и найти строку
+   `Unhandled exception [request_id=…]` в логе app (гейт сохраняет логи при
+   падении, TASK-0303).
+3. Завести задачу `backlog` с: id гипотезы, вердикт и доля, путь к
+   `findings.json`, путь к `repro.sh`, «подозреваемый слой» словами.
+4. Утверждение и приоритет — у владельца; контур задач не двигает.
+
+## 6. Промоушен (DESIGN-0036 D7)
+
+- Сценарий попадает в постоянный набор **только при подтверждённой
+  находке** (`bug` / `probabilistic bug`), а не «на всякий случай».
+- Новая гипотеза: запись в `tests/race/hypotheses/<area>.yaml` + сценарий;
+  класс определяет, попадёт ли она в smoke (T1/T4/T5) или только в nightly.
+- Проба обязана быть красной на сломанном поведении и зелёной на целом:
+  проверять подменой обработчика в контейнере (`docker cp` + restart),
+  без пересборки образа.
+- Промоушен в smoke-класс — отдельное решение: он гоняется на каждом
+  мерже в develop.
+
+## 7. Где и когда запускается
+
+| Место | Что | Политика |
+|---|---|---|
+| `quality:gate` (develop) | `--profile smoke --report` | гейтит только exit 1; exit 2 → `WARN: race contour could not run` |
+| ночной прогон | `--profile nightly` (TASK-0222) | отчёт, не гейт |
+| вручную | любой профиль | для разбора и промоушена |
+
+Порядок в гейте: прогон идёт после perf, лог пишется в
+`/tmp/race_run.log` (хвост 30 строк в job-логе), результаты — в артефакт
+`tests/race/results/`. Упавший прогон дополнительно тянет логи app+db
+в артефакт (TASK-0303).
+
+## 8. Выключение
+
+1. Мягко: убрать `RC_RACE` из подсчёта `GATE` — контур остаётся
+   report-only (прогон есть, мерж не блокируется).
+2. Полностью: удалить шаг прогона из `quality:gate` и (при наличии) ночной
+   job; файлы `tests/race/**` остаются как регрессионный инструмент для
+   ручных прогонов.
+3. Зафиксировать причину в журнале дорожки.
+
+## 9. Журнал
+
+`docs/ops/journal/race.md` — append-only. Запись на прогон, который что-то
+изменил: дата, профиль, находки (id + вердикт), что заведено, что
+промоушено, стенд погашен. Рутинные зелёные прогоны не журналируются —
+их видно в артефактах пайплайна.
+
+## 10. Стоимость и ограничения
+
+- Smoke — секунды; nightly — минуты, но каждый повтор бьёт по стенду.
+- `workers` по умолчанию 8; больше — только если стек выдержал (иначе
+  получите `env` и ложные выводы).
+- Стенд живёт только на время сессии: подняли → прогнали → снесли, в том же
+  заходе. Root-owned данные в `/tmp` удаляются через контейнер.
+- Один логин на прогон: `/auth/login` лимитирован 5/мин, сценарии берут
+  токен из `ctx.auth_headers()`.
