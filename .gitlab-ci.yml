@@ -34,6 +34,10 @@ workflow:
     - if: $CI_COMMIT_TAG
     # nightly quality-gate runs (pipeline schedule on develop, TASK-0143)
     - if: $CI_PIPELINE_SOURCE == "schedule"
+    # on-demand race hunt (SPEC-0036 D8, TASK-0222): the web button and an API
+    # trigger. No other job has a web/trigger rule, so nothing else joins.
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "trigger"
 
 default:
   tags:
@@ -1108,3 +1112,110 @@ maintenance:cleanup:
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "main"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# NIGHTLY / ON-DEMAND RACE HUNT (SPEC-0036 D2 + D8, TASK-0222)
+#
+# Deliberately outside every push/MR/develop pipeline: it builds its own stack
+# (own compose project and port lane, .env.race-ci) and runs the full nightly
+# taxonomy T1–T6 — minutes of runner time, report only.
+#
+# Manual run:  CI/CD → Run pipeline (source "web"), or
+#   glab api -X POST projects/10/pipeline -f ref=develop
+#
+# The verdict is NOT masked: the job prints RC_RACE and exits with it, so a
+# confirmed race leaves a red job and the artifact. `allow_failure` keeps an
+# automated night from blocking anything — for merges the gate is the
+# authority (TASK-0223), not this job.
+race:hunt:
+  stage: quality
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+  extends:
+    - .retry-on-system-failure
+  timeout: 1 hour
+  # Same exclusivity domain as the gate: two heavy ephemeral stacks must never
+  # race for the host's docker daemon and its port lanes.
+  resource_group: quality-gate
+  allow_failure: true
+  needs: []
+  variables:
+    COMPOSE_FILE: docker-compose.test.yml
+    COMPOSE_PROJECT_NAME: upcp-race-ci
+    DOCKER_HOST: unix:///var/run/docker.sock
+    DOCKER_TLS_CERTDIR: ""
+    RACE_PROFILE: "nightly"
+    RACE_BASE_URL: "http://app:8080"
+    RACE_EMAIL: "admin@example.com"
+    RACE_PASSWORD: "TestAdmin123!"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+  before_script:
+    - |
+      install_deps() {
+        apt-get update -qq &&
+        apt-get install -y -qq ca-certificates curl gnupg >/dev/null &&
+        install -m0755 -d /etc/apt/keyrings &&
+        curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc &&
+        chmod a+r /etc/apt/keyrings/docker.asc &&
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list &&
+        apt-get update -qq &&
+        apt-get install -y -qq docker-ce-cli docker-compose-plugin >/dev/null &&
+        pip install --quiet httpx pyyaml
+      }
+      for i in 1 2 3; do
+        if install_deps; then echo "dependencies installed (attempt $i)"; break; fi
+        if [ "$i" = 3 ]; then echo "ERROR: dependency install failed after 3 attempts"; exit 1; fi
+        echo "attempt $i failed — retrying in 15s"; sleep 15
+      done
+      command -v docker >/dev/null || { echo "ERROR: docker CLI missing"; exit 1; }
+      docker compose version
+      python -c "import httpx, yaml"
+  script:
+    - docker compose --env-file .env.race-ci config --quiet
+    # a cancelled previous hunt leaves its project behind; start from scratch
+    - docker compose --env-file .env.race-ci down -v --remove-orphans || true
+    - docker compose --env-file .env.race-ci build app
+    - docker compose --env-file .env.race-ci up -d db redis app
+    - |
+      healthy=0
+      for i in $(seq 1 40); do
+        if docker compose --env-file .env.race-ci exec -T app python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)" 2>/dev/null; then
+          healthy=1; break
+        fi
+        sleep 3
+      done
+      if [ "$healthy" -ne 1 ]; then
+        echo "ERROR: race stack never became healthy — logs:"
+        docker compose --env-file .env.race-ci logs --tail 100 app db || true
+        exit 2
+      fi
+    # the job container must sit on THIS project's network to resolve `app`
+    # (same hostname→container-id trick as the gate, TASK-0143)
+    - |
+      MY_HOST=$(cat /etc/hostname)
+      CID=""
+      for c in $(docker ps -q); do
+        h=$(docker inspect -f '{{.Config.Hostname}}' "$c" 2>/dev/null || true)
+        if [ "$h" = "$MY_HOST" ]; then CID="$c"; break; fi
+      done
+      if [ -z "$CID" ]; then echo "ERROR: cannot resolve own container id"; docker ps; exit 2; fi
+      docker network connect upcp-race-ci_default "$CID"
+      echo "stack: project=upcp-race-ci ports=$(grep -h UPCP_PORT_BACKEND .env.race-ci)"
+    - docker compose --env-file .env.race-ci --profile tools run --rm seeder
+    - python -c "import httpx,sys; sys.exit(0 if httpx.get('http://app:8080/health',timeout=5).status_code==200 else 1)"
+    # ── the hunt: full taxonomy, verdict from the classifier, code carried out ──
+    - RC_RACE=0
+    - python tests/race/runner.py --profile "$RACE_PROFILE" --report > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
+    - tail -n 60 /tmp/race_hunt.log
+    - echo "RC_RACE=$RC_RACE (0 clean, 1 confirmed finding, 2 could not run)"
+    - exit $RC_RACE
+  after_script:
+    - docker compose --env-file .env.race-ci logs --tail 200 app > tests/race/results/app-hunt.log 2>&1 || true
+    - docker compose --env-file .env.race-ci down -v --remove-orphans || true
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths:
+      - tests/race/results/
