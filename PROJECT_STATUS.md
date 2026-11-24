@@ -376,6 +376,25 @@ projects/features/components/modules × create/update; блоки TASK-0227
 параметризованных (`test_duplicate_slug_write_paths.py`) + 5 юнит-тестов
 helper'а, полный бэкенд-сьют **1750 passed**. Стенд погашен в том же заходе.
 
+**Process — роль race-hunter и runbook контура (TASK-0221 + TASK-0224,
+2026-11-24, done)**: каталог ролей вырос до десяти. `race-hunter` — чёрный
+ящик: гипотезы по `/openapi.json`, запись только в `tests/race/**`,
+`approvalMode: plan`; контракт-тест каталога получил третий класс ролей
+(`_SCOPED_ROLES`) и парсит машиночитаемый блок «Разрешённые пути записи»,
+негатив «backend/app в scope» — красный. Три skills
+(`openapi-race-hypotheses`, `concurrency-scenario-generator`,
+`flake-triage`) версионированы исключением `.qwen/skills/*/*.md`, строка
+роли добавлена в `docs/13-model-routing.md` (Pro для гипотез и триажа,
+routine для прогонов). Пробный запуск роли дал 6 гипотез из контракта
+(`docs/drafts/race-hypotheses-trial-2026-11-24.yaml`, классы T1/T2/T3/T4/T6;
+промоушен не делался — по D7 только после подтверждённой находки).
+Runbook `docs/ops/race-hunting.md` покрывает стенд → прогон → чтение
+`findings.json` → задачу → промоушен → выключение; навигация догнала
+TASK-0223: `docs/INDEX.md`, `docs/09-testing-standards.md` (§6 concurrency),
+`docs/ops/ci-quality-gates.md` (tier-таблица, `RC_RACE`, артефакты).
+Бэкенд-сьют **1753 passed**, `kb_sync_docs --check` и `gen_contracts
+--check` зелёные, `AGENTS.md` не тронут.
+
 
 
 **Process — слоты номеров (TASK-0301, 2026-11-16)**: номер задачи выдаётся из

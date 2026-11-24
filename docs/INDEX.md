@@ -112,6 +112,7 @@ Read only what is needed for the current task.
 | `ops/environments.md` | Environment model: dev/test/stage/prod, ports, who deploys what |
 | `ops/ci-quality-gates.md` | CI quality gate: tiers, failure policy, reports, local runs |
 | `ops/parallel-work.md` | Parallel lanes: ownership, task ranges, worktrees, side-quest protocol | Working in parallel with another session or lane |
+| `ops/race-hunting.md` | Race contour runbook: stand, profiles, verdicts, promotion, CI gating (SPEC-0036) | Hunting concurrency bugs, triaging a race run |
 | `ops/merge-batches.md` | Batch merge process, limits, failure handling, journal |
 | `ops/branch-tracks.md` | track/spike branches: cadence, sync/promote gates, time-box |
 | `ops/ci-retention.md` | Registry/image retention rules + cleanup jobs |
