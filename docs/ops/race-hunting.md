@@ -113,14 +113,20 @@ delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) inst
 
 ### Джоб `race:hunt`
 
-Запускается только по расписанию (`schedule`), из UI (`web`) или через
-`trigger` — ни на push, ни на MR, ни на develop-пайплайне его нет.
+Два пути: ночью — сам по расписанию (`schedule`), руками — кнопкой ▶ на
+ручном джобе в develop-пайплайне.
 
 ```bash
-# on-demand из терминала (создаёт pipeline source=web на develop)
-glab api -X POST projects/10/pipeline -f ref=develop
-# или: CI/CD → Run pipeline → ветка develop
+# сыграть ручной джоб в конкретном develop-пайплайне
+glab ci run <pipeline-id>            # либо ▶ в UI, либо Play в пайплайне
 ```
+
+Почему не «Run pipeline» и не `POST /pipeline`: на free CE пайплайн с
+источником `web`/`api` на `develop` матчит **все** правила
+`CI_COMMIT_BRANCH == "develop"`, то есть вместо одной охоты запускает
+полный тяжёлый пайплайн (проверено: пайплайн 745 — 19 джобов, `race:hunt`
+среди них нет). Поэтому D8 реализован своим фолбэком: ручной джоб, который
+ничего не стоит, пока его не нажали. В MR-пайплайнах джоба нет вообще.
 
 Стек — свой: compose-проект `upcp-race-ci`, env-файл `.env.race-ci`, полоса
 портов **3075 / 38085 / 35437 / 36387** (не пересекается с dev, stage, test и

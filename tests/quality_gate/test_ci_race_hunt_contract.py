@@ -46,11 +46,17 @@ def _env_file(name: str) -> dict[str, str]:
     return values
 
 
-def test_on_demand_pipelines_are_allowed(ci: dict) -> None:
-    """D8: without these workflow rules a web/trigger pipeline never starts."""
-    conditions = " ".join(str(rule.get("if", "")) for rule in ci["workflow"]["rules"])
-    assert 'CI_PIPELINE_SOURCE == "web"' in conditions
-    assert 'CI_PIPELINE_SOURCE == "trigger"' in conditions
+def test_on_demand_is_a_manual_job_not_a_separate_pipeline(ci: dict, job: dict) -> None:
+    """D8 fallback, measured: a web/api pipeline on develop re-runs every develop
+    job (pipeline 745: 19 jobs and no race:hunt), so on-demand is a ▶ button."""
+    manual = [rule for rule in job["rules"] if rule.get("when") == "manual"]
+    assert len(manual) == 1, f"expected one manual rule, got {job['rules']}"
+    assert 'CI_COMMIT_BRANCH == "develop"' in manual[0]["if"]
+    workflow_sources = " ".join(str(rule.get("if", "")) for rule in ci["workflow"]["rules"])
+    for source in ("web", "trigger", "api"):
+        assert f'CI_PIPELINE_SOURCE == "{source}"' not in workflow_sources, (
+            f"{source} pipelines would drag the whole develop rule set in"
+        )
 
 
 def test_hunt_runs_the_nightly_taxonomy(job: dict) -> None:
@@ -59,13 +65,14 @@ def test_hunt_runs_the_nightly_taxonomy(job: dict) -> None:
     assert 'tests/race/runner.py --profile "$RACE_PROFILE" --report' in script
 
 
-def test_hunt_never_joins_a_push_or_merge_pipeline(ci: dict, job: dict) -> None:
-    """AC5: develop and MR pipelines are untouched by this job."""
+def test_hunt_runs_only_on_schedule_or_when_played(ci: dict, job: dict) -> None:
+    """AC5: no MR rule, and on develop the job is manual — a merge pays nothing."""
     rules = job["rules"]
-    sources = [rule.get("if", "") for rule in rules]
-    assert len(rules) == 3, f"unexpected rules: {rules}"
-    assert all("CI_PIPELINE_SOURCE" in source for source in sources), sources
-    assert not any("develop" in source or "merge_request" in source for source in sources)
+    assert len(rules) == 2, f"unexpected rules: {rules}"
+    assert rules[0]["if"] == '$CI_PIPELINE_SOURCE == "schedule"'
+    assert "when" not in rules[0], "the nightly run must start by itself"
+    assert rules[1]["when"] == "manual" and 'CI_COMMIT_BRANCH == "develop"' in rules[1]["if"]
+    assert not any("merge_request" in str(rule) for rule in rules)
 
 
 def test_the_verdict_is_not_masked(job: dict) -> None:
