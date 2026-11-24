@@ -42,6 +42,14 @@ lanes:
       - specs/SPEC-0036*
       - design/DESIGN-0036*
       - docs/ops/journal/race.md
+      - docs/ops/race-hunting.md
+      # The contour's operator role and its three skills (TASK-0221). The
+      # catalog itself stays with platform; these four files are the race
+      # lane's own surface.
+      - .qwen/agents/race-hunter.md
+      - .qwen/skills/openapi-race-hypotheses/**
+      - .qwen/skills/concurrency-scenario-generator/**
+      - .qwen/skills/flake-triage/**
     stand: upcp-race:3220
     branches: ["feature/SPEC-0036-*"]
     journal: docs/ops/journal/race.md
