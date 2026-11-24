@@ -115,8 +115,11 @@ def test_no_new_scheduled_jobs() -> None:
         if ":" in name and isinstance(job, dict) and "schedule" in _if_values(job)
     }
     # Every scheduled job is a deliberate decision: adding one here is the
-    # review point (perf:verdict — advisory nightly load profile, SPEC-0035).
-    assert scheduled == {"quality:gate", "perf:verdict"}, f"unexpected scheduled jobs: {scheduled}"
+    # review point (perf:verdict — advisory nightly load profile, SPEC-0035;
+    # race:hunt — nightly T1–T6 hunt on its own stack, SPEC-0036 D2/TASK-0222).
+    assert scheduled == {"quality:gate", "perf:verdict", "race:hunt"}, (
+        f"unexpected scheduled jobs: {scheduled}"
+    )
 
 
 def test_track_sync_self_test_passes() -> None:

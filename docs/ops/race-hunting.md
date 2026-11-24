@@ -108,8 +108,30 @@ delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) inst
 | Место | Что | Политика |
 |---|---|---|
 | `quality:gate` (develop) | `--profile smoke --report` | гейтит только exit 1; exit 2 → `WARN: race contour could not run` |
-| ночной прогон | `--profile nightly` (TASK-0222) | отчёт, не гейт |
-| вручную | любой профиль | для разбора и промоушена |
+| `race:hunt` (джоб) | `--profile nightly --report` | свой стек, отчёт, мерж не блокирует |
+| вручную (localhost) | любой профиль | для разбора и промоушена |
+
+### Джоб `race:hunt`
+
+Запускается только по расписанию (`schedule`), из UI (`web`) или через
+`trigger` — ни на push, ни на MR, ни на develop-пайплайне его нет.
+
+```bash
+# on-demand из терминала (создаёт pipeline source=web на develop)
+glab api -X POST projects/10/pipeline -f ref=develop
+# или: CI/CD → Run pipeline → ветка develop
+```
+
+Стек — свой: compose-проект `upcp-race-ci`, env-файл `.env.race-ci`, полоса
+портов **3075 / 38085 / 35437 / 36387** (не пересекается с dev, stage, test и
+гейтом), данные в `./data/race-ci-*` внутри workspace, снос `down -v` в
+`after_script`. С гейтом джоб делит `resource_group: quality-gate` — два
+тяжёлых эфемерных стека одновременно на одном хосте не поднимаются.
+
+Вердикт не маскируется: джоб печатает `RC_RACE=0|1|2` и **выходит с этим
+кодом**, так что подтверждённая находка оставляет красный джоб и артефакт
+`tests/race/results/` (плюс `app-hunt.log`). `allow_failure: true` — чтобы
+ночной прогон не блокировал ничего: для мержей авторитет — гейт (TASK-0223).
 
 Порядок в гейте: прогон идёт после perf, лог пишется в
 `/tmp/race_run.log` (хвост 30 строк в job-логе), результаты — в артефакт
