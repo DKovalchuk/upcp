@@ -32,6 +32,9 @@ _WRITE_ROLES = {
     "qa-engineer",
     "documenter",
 }
+# TASK-0221: writes exist, but only inside the harness it drives — never the
+# product. The block is machine-read by _write_scope() below.
+_SCOPED_ROLES = {"race-hunter"}
 _READ_TOOLS = {
     "read_file",
     "grep_search",
@@ -78,6 +81,7 @@ _ROLE_CONTRACT_FIELDS = {
         "stale_found",
         "status_updates",
     ),
+    "race-hunter": ("hypotheses", "scenarios", "verdicts", "promotion"),
 }
 
 
@@ -103,10 +107,11 @@ def _split(path: Path) -> tuple[dict, str]:
 
 
 def _roles() -> dict[str, Path]:
-    return {name: _AGENTS / f"{name}.md" for name in _READ_ONLY_ROLES | _WRITE_ROLES}
+    names = _READ_ONLY_ROLES | _WRITE_ROLES | _SCOPED_ROLES
+    return {name: _AGENTS / f"{name}.md" for name in names}
 
 
-def test_all_nine_roles_exist() -> None:
+def test_all_ten_roles_exist() -> None:
     missing = [path.name for path in _roles().values() if not path.is_file()]
     assert not missing, f"missing role files: {missing}"
 
@@ -171,7 +176,7 @@ def test_model_intent_and_skills_are_present() -> None:
 
 
 def test_role_contract_tables_cover_every_role() -> None:
-    expected = (_READ_ONLY_ROLES | _WRITE_ROLES) - {"aspect-reviewer"}
+    expected = (_READ_ONLY_ROLES | _WRITE_ROLES | _SCOPED_ROLES) - {"aspect-reviewer"}
     assert set(_ROLE_CONTRACT_FIELDS) == expected
 
 
@@ -221,11 +226,11 @@ def test_role_files_are_not_git_ignored() -> None:
         assert returncode == 1, f"{relative}: expected 'not ignored' (rc=1), got rc={returncode}"
 
 
-def test_catalog_contains_exactly_the_nine_roles() -> None:
+def test_catalog_contains_exactly_the_ten_roles() -> None:
     """A stray file or directory in the catalog is a forgotten role or a leak."""
     entries = list(_AGENTS.iterdir())
     names = {path.name for path in entries}
-    expected = {f"{name}.md" for name in _READ_ONLY_ROLES | _WRITE_ROLES}
+    expected = {f"{name}.md" for name in _READ_ONLY_ROLES | _WRITE_ROLES | _SCOPED_ROLES}
     assert names == expected, f"unexpected catalog entries: {names - expected}"
     assert not any(path.is_dir() for path in entries), "role catalog must stay flat"
 
@@ -276,7 +281,7 @@ def test_role_files_contain_no_secret_like_strings() -> None:
     problems: list[str] = []
     assert _AGENTS.is_dir(), "role catalog directory is missing"
     role_files = sorted(_AGENTS.glob("*.md"))
-    assert len(role_files) == 9, f"expected 9 role files, found {len(role_files)}"
+    assert len(role_files) == 10, f"expected 10 role files, found {len(role_files)}"
     for path in role_files:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             hits = _secret_hits(line)
@@ -304,6 +309,64 @@ def test_secret_scanner_flags_every_marker() -> None:
         assert _secret_hits(sample), f"scanner missed {sample!r}"
     for sample in unmarked:
         assert not _secret_hits(sample), f"scanner false-positive on {sample!r}"
+
+
+# --- TASK-0221: a role that writes, but only inside the race harness --------
+
+_SCOPE_HEADER = "## Разрешённые пути записи"
+_WRITE_SCOPE_ALLOWED = {"tests/race/**"}
+
+
+def _write_scope(body: str) -> set[str]:
+    """Backticked paths of the role's declared write scope (machine-readable)."""
+    start = body.find(_SCOPE_HEADER)
+    if start == -1:
+        return set()
+    rest = body[start + len(_SCOPE_HEADER) :]
+    end = rest.find("\n## ")
+    block = rest if end == -1 else rest[:end]
+    return {token for token in re.findall(r"`([^`]+)`", block) if "/" in token}
+
+
+def _scope_problems(scope: set[str]) -> list[str]:
+    problems: list[str] = []
+    if not scope:
+        problems.append("write scope block is missing or empty")
+    for path in sorted(scope - _WRITE_SCOPE_ALLOWED):
+        problems.append(f"write scope escapes tests/race: {path}")
+    return problems
+
+
+def test_race_hunter_write_scope_is_tests_race_only() -> None:
+    """AC1: the one role that writes declares the harness as its whole scope."""
+    path = _AGENTS / "race-hunter.md"
+    assert path.is_file(), "race-hunter role is missing"
+    data, body = _split(path)
+    assert {"edit", "write_file"} <= set(data["tools"]), "write tools are required"
+    assert data.get("approvalMode") == "plan", "analysis runs in plan; writes need the owner"
+    scope = _write_scope(body)
+    assert scope == _WRITE_SCOPE_ALLOWED, f"declared scope {sorted(scope)}"
+    assert not _scope_problems(scope), _scope_problems(scope)
+
+
+def test_write_scope_rejects_a_product_path() -> None:
+    """AC2 negative: the same parser must fail a role that may edit the product."""
+    assert _scope_problems({"backend/app/service.py"}), "backend path accepted as writable"
+    mixed = {"tests/race/**", "backend/alembic/versions"}
+    assert _scope_problems(mixed), "a mixed scope must be rejected, not trimmed"
+    assert _scope_problems(set()), "an empty scope must be rejected"
+
+
+def test_race_hunter_cannot_read_backend_app() -> None:
+    """T3: hypotheses come from the black box (OpenAPI + stand), not from source."""
+    data, body = _split(_AGENTS / "race-hunter.md")
+    assert "backend/app" in body, "the prohibition itself must be written down"
+    assert "tests/race" in body, "the harness path must be named"
+    scope = _write_scope(body)
+    assert not {path for path in scope if path.startswith(("backend/", "frontend/", "specs/"))}
+    assert "web_fetch" not in data["tools"], (
+        "black-box role must not mix web_fetch with write tools"
+    )
 
 
 def test_read_only_roles_are_locked_twice() -> None:

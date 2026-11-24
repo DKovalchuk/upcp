@@ -85,6 +85,7 @@ restate the guidance as `Model intent: fast|Pro` (e.g.
 | cybersecurity-engineer | Pro |
 | doc-researcher | fast; Pro for security and incompatible versions |
 | documenter | fast |
+| race-hunter | Pro для гипотез и разбора вердиктов, fast для прогонов контура |
 
 Rules:
 
@@ -92,7 +93,12 @@ Rules:
   security review, reviews of critical modules (list above) and public API
   contract changes.
 - Fast is the default for routine work: docs, tests, small implementation,
-  CRUD, report templates.
+  CRUD, report templates, running the race contour on an existing set of
+  hypotheses (`tests/race/runner.py`).
+- Hypotheses and verdict triage are Pro work: a wrong hypothesis costs a
+  nightly run, a wrong verdict turns a flake into a fake bug. Skills:
+  `openapi-race-hypotheses`, `concurrency-scenario-generator`,
+  `flake-triage` (TASK-0221).
 - A role never selects its own model; if the work turns critical mid-task,
   the leader escalates per "Escalation rules" above.
 - Why not `model: fast` in role files (`DESIGN-0033` D1): the project
