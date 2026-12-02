@@ -567,7 +567,10 @@ quality:gate:
       python -c "import httpx, pytest, yaml, locust"
   script:
     # ── 1. reporter unit tests (TDD'd in-repo) + compose config sanity ──
-    - python -m pytest tests/quality_gate -o addopts= -o pythonpath= -q
+    # tests/race joins here: the contour's oracles and scenario contracts are
+    # pure unit tests, but live outside every other job — without this line a
+    # red oracle would only be found by a live hunt (TASK-0220).
+    - python -m pytest tests/quality_gate tests/race -o addopts= -o pythonpath= -q
     - docker compose --env-file .env.ci config --quiet
     # ── 2. ephemeral stack from THIS commit (images rebuilt; layer cache on the shared daemon) ──
     # A cancelled gate skips after_script and leaves upcp-test-ci-* running;
@@ -640,7 +643,7 @@ quality:gate:
     - tail -n 40 /tmp/perf_run.log
     # race smoke subset: exit 1 = confirmed race, exit 2 = env (stand/login) —
     # both land in RC_RACE and are told apart in the verdict step below.
-    - python tests/race/runner.py --profile smoke --report > /tmp/race_run.log 2>&1 || RC_RACE=$?
+    - python tests/race/runner.py --profile smoke --report --notify > /tmp/race_run.log 2>&1 || RC_RACE=$?
     - tail -n 30 /tmp/race_run.log
     # ── 4b. app logs when a suite failed (TASK-0303) ──
     # #661 lost its traceback: the app logs it, but the gate kept app logs
@@ -1210,7 +1213,7 @@ race:hunt:
     - python -c "import httpx,sys; sys.exit(0 if httpx.get('http://app:8080/health',timeout=5).status_code==200 else 1)"
     # ── the hunt: full taxonomy, verdict from the classifier, code carried out ──
     - RC_RACE=0
-    - python tests/race/runner.py --profile "$RACE_PROFILE" --report > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
+    - python tests/race/runner.py --profile "$RACE_PROFILE" --report --notify > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
     - tail -n 60 /tmp/race_hunt.log
     - echo "RC_RACE=$RC_RACE (0 clean, 1 confirmed finding, 2 could not run)"
     - exit $RC_RACE

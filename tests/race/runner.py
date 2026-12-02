@@ -35,6 +35,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(RACE_ROOT.parent))
 
 from race.contract import Observation, RunContext, Verdict  # noqa: E402
+from race.notify import notify_report  # noqa: E402
 from race.oracles import ORACLES  # noqa: E402
 from race.scenarios._auth import authenticate  # noqa: E402
 
@@ -208,7 +209,7 @@ async def health_ok(ctx: RunContext) -> bool:
     return response.status_code == 200
 
 
-async def run(profile: str, area: str | None, only: str | None) -> int:
+async def run(profile: str, area: str | None, only: str | None, notify: bool = False) -> int:
     base_url = os.environ.get("RACE_BASE_URL", "http://localhost:3072")
     _ensure_local(base_url)
     ctx = RunContext(
@@ -224,7 +225,16 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
     started = time.monotonic()
 
     if not await health_ok(ctx):
-        _write_report(run_dir, run_id, profile, [], 0.0)
+        _write_report(
+            run_dir,
+            run_id,
+            profile,
+            [],
+            0.0,
+            outcome="stand_unhealthy",
+            base_url=base_url,
+            notify=notify,
+        )
         print(f"env: stand {base_url} is not healthy; report written, nothing provoked")
         return 2
 
@@ -232,7 +242,16 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
         async with httpx.AsyncClient(base_url=ctx.base_url, timeout=30.0) as client:
             await authenticate(client, ctx)
     except (httpx.HTTPError, KeyError) as exc:
-        _write_report(run_dir, run_id, profile, [], 0.0)
+        _write_report(
+            run_dir,
+            run_id,
+            profile,
+            [],
+            0.0,
+            outcome="auth_failed",
+            base_url=base_url,
+            notify=notify,
+        )
         print(f"env: authentication failed ({exc}); report written, nothing provoked")
         return 2
 
@@ -244,7 +263,16 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
     ]
     if not selected:
         print(f"no hypotheses selected for profile={profile} area={area} only={only}")
-        _write_report(run_dir, run_id, profile, [], 0.0)
+        _write_report(
+            run_dir,
+            run_id,
+            profile,
+            [],
+            0.0,
+            outcome="no_hypotheses",
+            base_url=base_url,
+            notify=notify,
+        )
         return 0
 
     findings: list[Finding] = []
@@ -254,25 +282,52 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
         print(f"{hypothesis.id}: {finding.verdict} ({finding.reproducibility}) — {finding.detail}")
 
     duration = time.monotonic() - started
-    _write_report(run_dir, run_id, profile, findings, duration)
+    _write_report(
+        run_dir,
+        run_id,
+        profile,
+        findings,
+        duration,
+        outcome="ran",
+        base_url=base_url,
+        notify=notify,
+    )
     confirmed = [f for f in findings if f.verdict in CONFIRMED_VERDICTS]
     return 1 if confirmed else 0
 
 
 def _write_report(
-    run_dir: Path, run_id: str, profile: str, findings: list[Finding], duration: float
-) -> None:
+    run_dir: Path,
+    run_id: str,
+    profile: str,
+    findings: list[Finding],
+    duration: float,
+    *,
+    outcome: str = "ran",
+    base_url: str = "",
+    notify: bool = False,
+) -> dict:
     payload = {
         "run_id": run_id,
         "profile": profile,
         "started_at": run_id.split("-")[0],
         "duration_s": round(duration, 2),
+        "outcome": outcome,
+        "base_url": base_url,
         "tokens_used": None,
         "findings": [f.as_dict() for f in findings],
     }
     (run_dir / "findings.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    if notify:
+        # Best-effort by contract: the verdict is the oracle's, the exit code
+        # is the gate's — a messenger problem may not touch either.
+        try:
+            notify_report(payload)
+        except Exception as exc:  # noqa: BLE001 — deliberately never fatal
+            print(f"event=race_notify failed reason={exc}")
+    return payload
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -281,8 +336,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--area", default=None)
     parser.add_argument("--only", default=None)
     parser.add_argument("--report", action="store_true", help="write findings.json under results/")
+    parser.add_argument(
+        "--notify",
+        action="store_true",
+        help="send confirmed findings and env failures to Telegram (best-effort)",
+    )
     args = parser.parse_args(argv)
-    return asyncio.run(run(args.profile, args.area, args.only))
+    return asyncio.run(run(args.profile, args.area, args.only, args.notify))
 
 
 if __name__ == "__main__":

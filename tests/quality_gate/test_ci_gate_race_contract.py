@@ -72,3 +72,22 @@ def test_a_failed_race_run_keeps_the_app_logs(gate: dict) -> None:
     capture = [line for line in script.splitlines() if '!= "000000' in line or '!= "00000' in line]
     assert capture, "the app-log capture condition is missing"
     assert "RC_RACE" in capture[0], "a red race run would leave no app log behind"
+
+
+def test_the_gate_race_run_notifies_on_news(gate: dict) -> None:
+    """TASK-0220: a confirmed race on a merge reaches Telegram, not only artifacts."""
+    script = _script(gate)
+    run_line = next(line for line in script.splitlines() if RACE_RUN in line)
+    assert "--notify" in run_line
+
+
+def test_the_contour_unit_tests_run_with_the_reporter_tests(gate: dict) -> None:
+    """TASK-0220: a red oracle must fail a merge, not wait for a live hunt.
+
+    `tests/race` is not under `testpaths` (backend/tests), so the only place
+    its unit tests can run is the gate's first step — pin it.
+    """
+    script = _script(gate)
+    assert "python -m pytest tests/quality_gate tests/race" in script, (
+        "the gate does not run the contour's unit tests"
+    )
