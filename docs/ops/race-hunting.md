@@ -55,6 +55,7 @@ python tests/race/runner.py --profile smoke|nightly [--area delivery] [--only <h
 | `--area` | только одна область (`delivery`, …) |
 | `--only` | одна гипотеза по id — для разбора и повторного прогона |
 | `--report` | писать `tests/race/results/<run_id>/` (`findings.json`, `repro.sh`) |
+| `--notify` | отправить находку или `env` в Telegram (best-effort, §7.1) |
 
 Коды выхода: **0** — нарушений нет, **1** — подтверждённая находка
 (`bug` / `probabilistic bug`), **2** — прогон не состоялся (`env`:
@@ -107,9 +108,35 @@ delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) inst
 
 | Место | Что | Политика |
 |---|---|---|
-| `quality:gate` (develop) | `--profile smoke --report` | гейтит только exit 1; exit 2 → `WARN: race contour could not run` |
-| `race:hunt` (джоб) | `--profile nightly --report` | свой стек, отчёт, мерж не блокирует |
+| `quality:gate` (develop) | `--profile smoke --report --notify` | гейтит только exit 1; exit 2 → `WARN: race contour could not run` |
+| `race:hunt` (джоб) | `--profile nightly --report --notify` | свой стек, отчёт, мерж не блокирует |
 | вручную (localhost) | любой профиль | для разбора и промоушена |
+
+Юнит-тесты самого контура (`tests/race/test_*.py`: оракулы, контракт
+сценариев, T6-проба, `notify`) гоняются в первом шаге `quality:gate` вместе
+с `tests/quality_gate` — иначе красный оракул заметила бы только живая охота.
+
+### 7.1 Уведомления (Telegram)
+
+Контур говорит только о новостях — решение детерминированное, в коде
+(`tests/race/notify.py`), не в модели:
+
+| Причина | Уходит ли сообщение |
+|---|---|
+| подтверждённая находка (`bug` / `probabilistic bug`) | да, со списком: класс, endpoint, оракул, доля, `repro.sh` |
+| `env` — стенд не поднялся / логин не прошёл | да: молчащий контур хуже сломанного |
+| `clean`, `flake` | нет |
+
+Каналы: `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (env), иначе файл
+`~/.config/upcp/perf-review.env` (0600) — тот же бот, что у perf-отчётов;
+второго секрета не заводим. Доставка best-effort: сбой транспорта не меняет
+вердикт, отчёт и код выхода (в лог — `event=race_notify … status=failed`).
+Без креденшелов (локальный прогон) — `status=skipped`.
+
+В CI переменные нужно добавить в masked variables проекта; до этого шаг
+`--notify` просто печатает `skipped`. Дедупликации между прогонами нет:
+ночная находка повторяется каждую ночь, пока не починена — это напоминание,
+а не спам (гейт-прогон бывает только на мержах).
 
 ### Джоб `race:hunt`
 

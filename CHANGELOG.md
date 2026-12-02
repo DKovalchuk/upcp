@@ -7,6 +7,17 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — T6 claim probe, Telegram alerts, two defects found and fixed (TASK-0220/0270/0292…0294)
+- T6 claim probe (`tests/race/scenarios/delivery_t6.py`): N distinct agents with N keys minted through `POST /agents` → `POST /agents/{id}/tokens` (scope `agent:workflow`, header `X-Agent-Token`), a control claim that separates `env` from a finding, one ready task, `asyncio.Barrier`; hypothesis enabled in the nightly profile
+- O5 tightened to `losers=(409,)` (D3): a 403 in the claim race is a broken authorization, not a conflict
+- Telegram notifications for the contour (`tests/race/notify.py`, `--notify` in `quality:gate` and `race:hunt`): a confirmed finding or an `env` run is a message; `clean`/`flake` stay silent; credentials reuse the perf bot (env → 0600 file); delivery is best-effort and never changes a verdict or exit code
+- The contour's unit tests (`tests/race/test_*.py`) now run in the gate's first step — a red oracle fails a merge instead of waiting for a live hunt
+- **TASK-0293 (found by T6)**: `NotificationTrigger` wrote `user_id='system'`, which the `notification.user_id → user_account` FK rejects; the swallowed flush error left the request transaction aborted, so `claim` answered 2xx while persisting nothing (0 claims, 8/8 "winners"). Fixed: undeliverable recipients are skipped, delivery failures stay inside a SAVEPOINT, and the caller's transaction is untouched
+- **TASK-0294 (found by T6)**: `WorkflowService.claim` lost the `uq_task_claim_active` race as an unhandled `UniqueViolation` → 500; now `conflict_on_unique` maps it to 409 (same class as TASK-0227 for slugs)
+- TASK-0292: `docs/contracts/db-schema.md` renders unique constraints (`Unique: \`uq_feature_project_slug\` (project_id, slug), \`slug\``), so a unique key missing from a model can no longer hide behind a "complete" dashboard
+- TASK-0270 closed with an amended AC2: the #661 root cause did not reproduce (0/1200) and no gate failed after TASK-0303; the 500 class is now observable (request_id + app logs + Telegram escalation) and the residual risk is documented
+- Evidence: T6 8/8 phantom wins → 4/5 × 500 → `clean 0/5` after both fixes; nightly 5/5 clean, smoke 4/4 clean; backend 1758 passed; red-first on all four new contracts
+
 ### Quality gate — performance assessment stage (SPEC-0035 / TASK-0212…0218)
 - `perf:verdict` (stage `quality`, advisory): deterministic per-merge verdict `improved|neutral|regressed|insufficient_data` from Locust repeats (median), a rolling reference (median of ≤5 prior runs, baseline fallback) and a noise guard `max(threshold, 2×MAD)`; nightly load runs through the same path with `profile=load`
 - History carry-forward via `perf-history.json` job artifact (no bot commits); `perf-verdict.{json,md}` retained 90 days

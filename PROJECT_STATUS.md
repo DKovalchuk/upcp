@@ -1,8 +1,29 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-13
+Updated: 2026-12-02
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
+
+**Контур гонок — T6-проба, Telegram-уведомления, две находки (2026-12-02,
+TASK-0220/0270/0292/0293/0294)**: механизм доведён до рабочего состояния.
+T6 (`claim`) реализован по D1/D2/D3: N разных агентов с N ключами
+(`POST /agents` → `POST /agents/{id}/tokens`, `X-Agent-Token`), контрольный
+claim отделяет `env` от находки, O5 ужесточён до `losers=(409,)`. Проба нашла
+**два реальных дефекта**: (1) TASK-0293 — `NotificationTrigger` писал
+`user_id='system'`, FK `notification → user_account` это отвергал, проглоченная
+ошибка отравляла транзакцию запроса: claim отдавал 2xx (8/8 «победителей») и
+ничего не сохранял; (2) TASK-0294 — проигравший гонку claim получал
+`UniqueViolation` → 500 вместо 409. Оба починены (SAVEPOINT + пропуск
+недоставляемого получателя; `conflict_on_unique` в claim). Итог живых прогонов:
+T6 8/8 фантомных → 4/5×500 → **clean 0/5**, nightly 5/5 clean, smoke 4/4;
+backend **1758 passed**, стенд погашен в том же заходе. Уведомления:
+`tests/race/notify.py` + `--notify` в гейте и `race:hunt` — подтверждённая
+находка или `env` уходят в Telegram (`event=race_notify status=sent`
+проверено вживую), `clean`/`flake` молчат. Юнит-тесты контура теперь гоняются
+в первом шаге `quality:gate`. TASK-0270 закрыт с переписанной AC2 (корень #661
+не воспроизведён 0/1200, падений гейта после TASK-0303 нет; класс 500 теперь
+наблюдаем: request_id + app-логи + Telegram). TASK-0292 — `db-schema.md`
+показывает уникальности. Runbook: `docs/ops/race-hunting.md` §7.1.
 
 **Process — Design Gate (SPEC-0030, 2026-11-08)**: standard/feature работы
 проходят обязательный design review и approval Дмитрия до production-кода;
