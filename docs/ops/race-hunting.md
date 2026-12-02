@@ -55,7 +55,8 @@ python tests/race/runner.py --profile smoke|nightly [--area delivery] [--only <h
 | `--area` | только одна область (`delivery`, …) |
 | `--only` | одна гипотеза по id — для разбора и повторного прогона |
 | `--report` | писать `tests/race/results/<run_id>/` (`findings.json`, `repro.sh`) |
-| `--notify` | отправить находку или `env` в Telegram (best-effort, §7.1) |
+| `--notify` | отправить находку или `env` в Telegram сразу (ручной прогон; без лога) |
+| `--notify-run <dir>` | разослать уведомление по готовому прогону (CI: после сбора логов) |
 
 Коды выхода: **0** — нарушений нет, **1** — подтверждённая находка
 (`bug` / `probabilistic bug`), **2** — прогон не состоялся (`env`:
@@ -108,9 +109,9 @@ delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) inst
 
 | Место | Что | Политика |
 |---|---|---|
-| `quality:gate` (develop) | `--profile smoke --report --notify` | гейтит только exit 1; exit 2 → `WARN: race contour could not run` |
-| `race:hunt` (джоб) | `--profile nightly --report --notify` | свой стек, отчёт, мерж не блокирует |
-| вручную (localhost) | любой профиль | для разбора и промоушена |
+| `quality:gate` (develop) | `--profile smoke --report`, затем `--notify-run <dir>` | гейтит только exit 1; exit 2 → `WARN: race contour could not run` |
+| `race:hunt` (джоб) | `--profile nightly --report`, затем `--notify-run <dir>` | свой стек, отчёт, мерж не блокирует |
+| вручную (localhost) | любой профиль, `--notify` по желанию | для разбора и промоушена |
 
 Юнит-тесты самого контура (`tests/race/test_*.py`: оракулы, контракт
 сценариев, T6-проба, `notify`) гоняются в первом шаге `quality:gate` вместе
@@ -121,22 +122,49 @@ delivery-t4-project-slug: probabilistic bug (3/5) — O4: 2 server error(s) inst
 Контур говорит только о новостях — решение детерминированное, в коде
 (`tests/race/notify.py`), не в модели:
 
-| Причина | Уходит ли сообщение |
+| Причина | Что происходит |
 |---|---|
-| подтверждённая находка (`bug` / `probabilistic bug`) | да, со списком: класс, endpoint, оракул, доля, `repro.sh` |
-| `env` — стенд не поднялся / логин не прошёл | да: молчащий контур хуже сломанного |
-| `clean`, `flake` | нет |
+| подтверждённая находка (`bug` / `probabilistic bug`) | создаётся (или дополняется) GitLab issue + короткое сообщение в Telegram с его номером |
+| `env` — стенд не поднялся / логин не прошёл | только Telegram: issue не нужен, это не дефект продукта |
+| `clean`, `flake` | ничего |
 
-Каналы: `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (env), иначе файл
-`~/.config/upcp/perf-review.env` (0600) — тот же бот, что у perf-отчётов;
-второго секрета не заводим. Доставка best-effort: сбой транспорта не меняет
-вердикт, отчёт и код выхода (в лог — `event=race_notify … status=failed`).
-Без креденшелов (локальный прогон) — `status=skipped`.
+**GitLab issue — рабочая карточка.** Всё, что нужно для фикса, лежит в нём:
+контракт «ожидали / получили», команда воспроизведения, таблица evidence
+(класс, endpoint, оракул, доля, severity, прогон, ветка/коммит/пайплайн),
+хвост лога app (с `request_id`), подозреваемый слой, чеклист фикса; вложения —
+`repro.sh`, `findings.json` и лог. Поэтому владелец может отдать агенту
+**номер issue** и не пересказывать контекст: `разбери !185` достаточно.
 
-В CI переменные нужно добавить в masked variables проекта; до этого шаг
-`--notify` просто печатает `skipped`. Дедупликации между прогонами нет:
-ночная находка повторяется каждую ночь, пока не починена — это напоминание,
-а не спам (гейт-прогон бывает только на мержах).
+- **Один открытый issue на fingerprint.** Поиск по метке `race-finding` и
+  маркеру `<!-- race-fingerprint:… -->`; повторный прогон добавляет note
+  («снова воспроизвелось на такой-то сборке»), второй issue не создаётся.
+- Метки: `race-finding`, `race`; assignee — `RACE_ISSUE_ASSIGNEE` (по
+  умолчанию 4).
+- В тексте — упоминание `RACE_ISSUE_MENTION` (по умолчанию
+  `@dmitry.kovalchuk`).
+
+**Telegram — короткое человеческое сообщение.** HTML (`parse_mode=HTML`):
+что случилось простыми словами, почему это плохо, сколько повторов, где
+endpoint, номер issue ссылкой, сборка. Рассчитано на чтение без контекста.
+
+| Переменная | Значение |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | env, иначе `~/.config/upcp/perf-review.env` (0600) |
+| `GITLAB_TOKEN` | PAT со scope `api`; без него issue не создаётся, Telegram уходит |
+| `GITLAB_URL` / `GITLAB_PROJECT_ID` | по умолчанию `CI_SERVER_URL` / `CI_PROJECT_ID`, иначе `http://gitlab.local:8929` / `10` |
+| `RACE_APP_LOG` | путь к логу app для хвоста в issue |
+| `RACE_ISSUE_ASSIGNEE` / `RACE_ISSUE_MENTION` | 4 / `@dmitry.kovalchuk` |
+
+Доставка best-effort: сбой транспорта или API не меняет вердикт, отчёт и код
+выхода (`event=race_notify … status=failed`); без креденшелов — `skipped`.
+
+**Почему в CI уведомление — отдельный шаг.** `--notify-run <run_dir>`
+запускается **после** сбора app-логов (TASK-0303), иначе issue пришёл бы без
+трейсбека — то есть без главного. Инлайновый `--notify` остаётся для ручных
+прогонов; в CI он не используется.
+
+В CI переменные добавляются в masked variables проекта; до этого шаг печатает
+`skipped`. В репозитории токенов нет.
 
 ### Джоб `race:hunt`
 

@@ -7,10 +7,18 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — a finding becomes a GitLab issue plus a human Telegram note (TASK-0295)
+- `tests/race/gitlab.py`: one open issue per fingerprint (`race-finding` + `<!-- race-fingerprint:… -->` marker); the body carries expected vs observed, the exact repro command, the evidence table, the app-log tail, the suspected layer, a fix checklist and the build (branch/commit/pipeline); `repro.sh`, `findings.json` and the log are uploaded and linked. A repeat run adds a note instead of a second issue
+- `tests/race/explain.py`: plain-language wording per class/oracle — what happened, why it matters, how to fix — so the owner does not need the run in head
+- `tests/race/notify.py`: the Telegram message is HTML (`parse_mode=HTML`), names the issue number, and stays silent on `clean`/`flake`; an `env` run speaks but files no issue
+- `tests/race/runner.py`: `findings.json` now records `provocation`/`expected`/`probe` and the run `context` (branch, commit, pipeline, job); new `--notify-run <dir>` replays a finished run
+- CI: notification runs as its own step **after** the app-log capture in `quality:gate` and `race:hunt`, so the issue ships the traceback of the failing run; delivery stays best-effort (`|| true`, exit code untouched)
+- Tests: 13 notify + 4 issue contract tests, updated gate/hunt CI contracts — `tests/race`+`tests/quality_gate` 134 passed
+
 ### Race contour — T6 claim probe, Telegram alerts, two defects found and fixed (TASK-0220/0270/0292…0294)
 - T6 claim probe (`tests/race/scenarios/delivery_t6.py`): N distinct agents with N keys minted through `POST /agents` → `POST /agents/{id}/tokens` (scope `agent:workflow`, header `X-Agent-Token`), a control claim that separates `env` from a finding, one ready task, `asyncio.Barrier`; hypothesis enabled in the nightly profile
 - O5 tightened to `losers=(409,)` (D3): a 403 in the claim race is a broken authorization, not a conflict
-- Telegram notifications for the contour (`tests/race/notify.py`, `--notify` in `quality:gate` and `race:hunt`): a confirmed finding or an `env` run is a message; `clean`/`flake` stay silent; credentials reuse the perf bot (env → 0600 file); delivery is best-effort and never changes a verdict or exit code
+- Telegram notifications for the contour (`tests/race/notify.py`): a confirmed finding or an `env` run is a message; `clean`/`flake` stay silent; credentials reuse the perf bot (env → 0600 file); delivery is best-effort and never changes a verdict or exit code
 - The contour's unit tests (`tests/race/test_*.py`) now run in the gate's first step — a red oracle fails a merge instead of waiting for a live hunt
 - **TASK-0293 (found by T6)**: `NotificationTrigger` wrote `user_id='system'`, which the `notification.user_id → user_account` FK rejects; the swallowed flush error left the request transaction aborted, so `claim` answered 2xx while persisting nothing (0 claims, 8/8 "winners"). Fixed: undeliverable recipients are skipped, delivery failures stay inside a SAVEPOINT, and the caller's transaction is untouched
 - **TASK-0294 (found by T6)**: `WorkflowService.claim` lost the `uq_task_claim_active` race as an unhandled `UniqueViolation` → 500; now `conflict_on_unique` maps it to 409 (same class as TASK-0227 for slugs)

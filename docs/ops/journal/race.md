@@ -13,3 +13,4 @@
 - 2026-12-02T14:18Z — уведомления контура: tests/race/notify.py + `--notify` в гейте и race:hunt; находка ушла в Telegram вживую (event=race_notify reason=finding status=sent); юнит-тесты tests/race теперь гоняются в первом шаге quality:gate
 - 2026-12-02T14:20Z — TASK-0292: db-schema.md показывает уникальности строкой `Unique:` (имена + колонки, анонимные одиночные — голым именем); +24 строки, 3 контракт-теста, gen_contracts --check зелёный
 - 2026-12-02T14:25Z — TASK-0270 закрыт: корень #661 не воспроизведён (0/1200), падений гейта после TASK-0303 нет; класс 500 наблюдаем (request_id+app-логи+Telegram), AC2 переписана с approval
+- 2026-12-02T15:10Z — TASK-0295: находка теперь = GitLab issue (маркер fingerprint, ожидали/получили, repro, evidence, хвост app-лога, вложения через /uploads, чеклист; повтор → note, не дубль) + короткое HTML-сообщение в Telegram с номером issue; `--notify-run` в CI после сбора логов; 134 теста tests/race+tests/quality_gate
