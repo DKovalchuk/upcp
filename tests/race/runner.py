@@ -47,6 +47,11 @@ PROFILE_CLASSES: dict[str, frozenset[str] | None] = {
 CONFIRMED_VERDICTS = frozenset({"bug", "probabilistic bug"})
 SEVERITY = {"T1": "high", "T4": "high", "T5": "medium", "T6": "high", "T7": "high"}
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "app", "nginx"})
+# TASK-0296: a single violation is a lead. Grow the sample to ten before
+# calling a probabilistic bug; never extend a deterministic failure.
+MIN_EVIDENCE = 10
+EXTENSION_BLOCK = 5
+MAX_EXTENSIONS = 2
 
 
 @dataclass(frozen=True)
@@ -136,24 +141,45 @@ def load_hypotheses(area: str | None = None) -> list[Hypothesis]:
 
 
 def classify(verdicts: list[Verdict]) -> str:
-    """A confirmed violation outranks environment noise.
+    """Judge on conclusive attempts, and do not speak about a single hit.
 
-    One flaky repeat must not turn a reproduced 500 into `env` (observed
-    2026-11-16 during the T1 calibration); env wins only when nothing was
-    violated.
+    Five repeats are too few to tell a rare defect from a stand hiccup
+    (TASK-0296): one violation is a lead, not a finding. `bug` still means
+    "no conclusive attempt survived"; `probabilistic bug` needs a reproduced
+    violation (>=2) on at least a fifth of the conclusive sample. Environment
+    failures never count as violations, but they do not hide a real one.
     """
-    if not verdicts:
+    conclusive = [v for v in verdicts if not v.env]
+    if not conclusive:
         return "env"
-    violated = [v for v in verdicts if not v.ok and not v.env]
-    if violated:
-        if len(violated) == len(verdicts):
-            return "bug"
-        if len(violated) * 5 >= len(verdicts):
-            return "probabilistic bug"
-        return "flake"
-    if any(v.env for v in verdicts):
-        return "env"
-    return "clean"
+    violations = [v for v in conclusive if not v.ok]
+    if not violations:
+        return "clean"
+    if len(violations) == len(conclusive):
+        # Two consecutive failures are a broken contract; one is a lead.
+        return "bug" if len(conclusive) >= 2 else "flake"
+    if len(violations) >= 2 and len(violations) * 5 >= len(conclusive):
+        return "probabilistic bug"
+    return "flake"
+
+
+def needs_more_evidence(verdicts: list[Verdict]) -> bool:
+    """A first violation buys more repeats: the sample decides, not the hunch."""
+    conclusive = [v for v in verdicts if not v.env]
+    violations = [v for v in conclusive if not v.ok]
+    if not violations:
+        return False
+    if len(violations) == len(conclusive) and len(conclusive) >= 2:
+        return False  # already deterministic — proof needs no more attempts
+    return len(conclusive) < MIN_EVIDENCE
+
+
+def _detail_and_rate(verdicts: list[Verdict]) -> tuple[str, str]:
+    """Human-facing detail and rate: real violations, never transport noise."""
+    real = [v for v in verdicts if not v.ok and not v.env]
+    candidates = real or [v for v in verdicts if not v.ok] or verdicts
+    detail = candidates[0].detail if candidates else "no observations"
+    return detail, f"{len(real)}/{len(verdicts)}"
 
 
 async def _scenario_run(name: str, client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:
@@ -170,20 +196,40 @@ def _ensure_local(url: str) -> None:
         )
 
 
+async def _judge(hypothesis: Hypothesis, ctx: RunContext, attempt) -> list[Verdict]:
+    """Collect verdicts until the sample can judge, or the extension cap is hit.
+
+    The first violation extends the run by ``EXTENSION_BLOCK`` repeats, up to
+    ``MAX_EXTENSIONS`` times (TASK-0296). A clean probe and a deterministically
+    broken one keep their declared repeats: neither needs more attempts.
+    """
+    verdicts: list[Verdict] = []
+    target = ctx.retries_for(hypothesis.repeats, hypothesis.profile)
+    extensions = 0
+    while True:
+        while len(verdicts) < target:
+            verdicts.append(await attempt())
+        if not needs_more_evidence(verdicts) or extensions >= MAX_EXTENSIONS:
+            return verdicts
+        target += EXTENSION_BLOCK
+        extensions += 1
+
+
 async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path) -> Finding:
     oracle = ORACLES[hypothesis.oracle]
-    verdicts: list[Verdict] = []
     async with httpx.AsyncClient(base_url=ctx.base_url, timeout=30.0) as client:
-        for _ in range(ctx.retries_for(hypothesis.repeats, hypothesis.profile)):
+
+        async def attempt() -> Verdict:
             try:
                 observations = await _scenario_run(hypothesis.scenario, client, ctx)
             except httpx.HTTPError as exc:
-                verdicts.append(Verdict(False, f"transport error: {exc}", env=True))
-                continue
-            verdicts.append(oracle(observations))
+                return Verdict(False, f"transport error: {exc}", env=True)
+            return oracle(observations)
+
+        verdicts = await _judge(hypothesis, ctx, attempt)
+
     verdict = classify(verdicts)
-    violated = [v for v in verdicts if not v.ok]
-    detail = violated[0].detail if violated else verdicts[0].detail
+    detail, reproducibility = _detail_and_rate(verdicts)
     repro = run_dir / f"{hypothesis.id}-repro.sh"
     repro.write_text(
         "#!/usr/bin/env bash\n"
@@ -201,7 +247,7 @@ async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path)
         area=hypothesis.area,
         endpoint=hypothesis.endpoint,
         oracle=hypothesis.oracle,
-        reproducibility=f"{len(violated)}/{len(verdicts)}",
+        reproducibility=reproducibility,
         verdict=verdict,
         severity=SEVERITY.get(hypothesis.klass, "medium"),
         detail=detail,

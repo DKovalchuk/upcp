@@ -35,12 +35,20 @@ def test_the_token_is_shared_by_every_scenario_in_the_run() -> None:
     assert ctx.auth_headers() == {"Authorization": "Bearer issued-once"}
 
 
-def test_one_env_repeat_does_not_bury_a_confirmed_violation() -> None:
+def test_env_repeats_do_not_bury_a_violation() -> None:
     from race.contract import Verdict
     from race.runner import classify
 
-    verdicts = [Verdict(False, "500 after create"), Verdict(False, "transport", env=True)]
-    assert classify(verdicts) == "probabilistic bug"
+    # An env repeat neither counts as a violation nor hides the ones that
+    # happened: two conclusive failures out of three attempts stay `bug`
+    # (TASK-0296 policy). A single conclusive hit is a lead, not a finding —
+    # that floor lives in test_classifier.py.
+    verdicts = [
+        Verdict(False, "500 after create"),
+        Verdict(False, "500 after create"),
+        Verdict(False, "transport", env=True),
+    ]
+    assert classify(verdicts) == "bug"
     assert classify([Verdict(False, "lost", env=True)]) == "env"
     assert classify([Verdict(True, "ok"), Verdict(True, "ok")]) == "clean"
 

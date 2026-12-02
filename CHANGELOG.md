@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — noise floor: a single violation is a lead, not a finding (TASK-0296)
+- `classify` now judges only conclusive attempts: `bug` = every conclusive attempt failed (≥2), `probabilistic bug` = ≥2 violations on ≥20 % of the sample, anything less (including 1/5) = `flake`; a run with no conclusive answer stays `env`
+- The first violation grows the sample in the same run: +5 repeats up to 10, at most two blocks; a clean or deterministically broken probe keeps its declared repeats
+- `flake` no longer creates a GitLab issue or a Telegram message, but stays in `findings.json`, the run log and the gate report
+- `reproducibility` counts real violations against attempts, and `detail` no longer reports a transport error while a real violation exists
+- Gates and the nightly now go red only on a reproduced violation; 16 classifier tests (red first: 10 failed) — `tests/race`+`tests/quality_gate` 150 passed
+
 ### Race contour — a finding becomes a GitLab issue plus a human Telegram note (TASK-0295)
 - `tests/race/gitlab.py`: one open issue per fingerprint (`race-finding` + `<!-- race-fingerprint:… -->` marker); the body carries expected vs observed, the exact repro command, the evidence table, the app-log tail, the suspected layer, a fix checklist and the build (branch/commit/pipeline); `repro.sh`, `findings.json` and the log are uploaded and linked. A repeat run adds a note instead of a second issue
 - `tests/race/explain.py`: plain-language wording per class/oracle — what happened, why it matters, how to fix — so the owner does not need the run in head
