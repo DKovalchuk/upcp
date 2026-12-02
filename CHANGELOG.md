@@ -7,6 +7,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — weekly mutation canary (TASK-0299)
+- `tests/race/canary.py`: `mutate` plants the "2xx without a persisted row" defect by anchor (a refactored handler fails loudly with "update the mutant"); `verify` judges a run as `--expect clean` (honest build) or `--expect bug` (mutant, strict — probabilistic does not count)
+- `race:hunt` gained the canary steps, guarded by `RACE_CANARY=1`, ordered after the honest run's log capture: honest check → mutate + restart → mutant check; a blind contour fails the job and sends a Telegram "canary did not fire" (best-effort)
+- Weekly schedule is an owner action (cron + `RACE_CANARY=1`); without the variable the command prints `canary: skipped`
+- Live proof on the stand: `canary[clean]: honest build: probe is green`, `canary[bug]: mutant: probe is red (bug)`; `tests/race`+`tests/quality_gate` 176 passed
+
 ### Race contour — O6: a 2xx must be readable on the next request (TASK-0298)
 - New oracle `O6`: after a successful write the probe reads the object back by id; a 404/5xx readback means "success was not persisted", a non-2xx write means "nothing was created", and untagged observations are `env` (a probe bug, not a verdict)
 - `Observation` gains `check` (`write`/`readback`) so the oracle never guesses which call proved what

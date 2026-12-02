@@ -119,6 +119,24 @@ def test_hunt_notifies_after_the_logs(job: dict) -> None:
     assert "RACE_APP_LOG=tests/race/results/app-hunt.log" in script
 
 
+def test_the_weekly_canary_is_guarded_and_ordered(job: dict) -> None:
+    """TASK-0299: a blind contour looks like a green night, so once a week the
+    hunt plants a known defect and requires both halves of the calibration."""
+    script = _script(job)
+    guard = script.index('[ "$RACE_CANARY" = "1" ]')
+    honest = script.index("--expect clean")
+    mutate = script.index("canary.py mutate")
+    mutant = script.index("--expect bug --notify")
+    assert guard < honest < mutate < mutant, (
+        "order must be: honest check → mutate → mutant check"
+    )
+    assert script.index("app > tests/race/results/app-hunt.log") < mutate, (
+        "mutating before the honest log capture would poison the finding's app log"
+    )
+    assert "docker compose --env-file .env.race-ci restart app" in script
+    assert "RACE_CANARY != 1" in script, "a normal nightly must skip the canary"
+
+
 def test_hunt_stays_inside_the_hour_and_keeps_its_artifacts(job: dict) -> None:
     """AC2: bounded run; whatever it found is downloadable."""
     assert job["timeout"] == "1 hour"

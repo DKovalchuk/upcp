@@ -4,6 +4,18 @@ Updated: 2026-12-02
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Недельная мутация-канарейка (2026-12-02, TASK-0299)**: контур теперь
+доказывает, что не ослеп. В `race:hunt` при `RACE_CANARY=1` (недельное
+расписание, переменная; обычная ночь не меняется) выполняются две половины
+калибровки: честная сборка → `canary.py verify --expect clean` (проба не
+залипла красной), затем мутант «2xx без записи» (`docker compose cp` +
+restart) → `--expect bug` (контур видит класс). Мутант — патч по якорю
+`ProjectService.create`: если обработчик переписали, команда падает с
+«update the mutant», а не молчит. Провал канарейки красит джоб и шлёт
+Telegram «канарейка не сработала» (best-effort). Живой прогон на стенде:
+`canary[clean]: honest build: probe is green` и `canary[bug]: mutant: probe is
+red (bug)`; стенд погашен. `tests/race`+`tests/quality_gate` — **176 passed**.
+
 **Оракул персистентности O6 (2026-12-02, TASK-0298)**: класс «2xx без записи»
 (тот, что вскрылся в TASK-0293 руками через Postgres) теперь ловится
 чёрным ящиком. `Observation` несёт метку `check` (`write`/`readback`), оракул

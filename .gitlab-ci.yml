@@ -1234,6 +1234,47 @@ race:hunt:
         RACE_APP_LOG=tests/race/results/app-hunt.log \
           python tests/race/runner.py --notify-run "${RUN_DIR%/}" || true
       fi
+    # ── weekly mutation canary (TASK-0299) ──
+    # A blind contour looks exactly like a green night, so once a week the
+    # weekly schedule sets RACE_CANARY=1 and the job plants a known defect:
+    # the probe must be green on the honest build and red on the mutant.
+    # Deliberately after the honest run's logs and notification, so the app
+    # log in a finding is never from the mutated process.
+    - |
+      if [ "$RACE_CANARY" = "1" ]; then
+        echo "── canary: honest build ──"
+        python tests/race/runner.py --profile nightly --only delivery-t1-project-persisted \
+          --report > /tmp/canary_honest.log 2>&1 || true
+        tail -n 5 /tmp/canary_honest.log
+        HONEST_DIR=$(ls -1dt tests/race/results/*/ | head -1)
+        python tests/race/canary.py verify "${HONEST_DIR%/}" --expect clean || exit 1
+
+        echo "── canary: mutant (2xx without a persisted row) ──"
+        docker compose --env-file .env.race-ci cp app:/app/app/projects/service.py /tmp/canary-service.py
+        python tests/race/canary.py mutate /tmp/canary-service.py || exit 2
+        docker compose --env-file .env.race-ci cp /tmp/canary-service.py app:/app/app/projects/service.py
+        docker compose --env-file .env.race-ci restart app
+        healthy=0
+        for i in $(seq 1 40); do
+          if docker compose --env-file .env.race-ci exec -T app python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)" 2>/dev/null; then
+            healthy=1; break
+          fi
+          sleep 3
+        done
+        if [ "$healthy" -ne 1 ]; then
+          echo "ERROR: mutant stack never became healthy"
+          docker compose --env-file .env.race-ci logs --tail 100 app || true
+          exit 2
+        fi
+        python tests/race/runner.py --profile nightly --only delivery-t1-project-persisted \
+          --report > /tmp/canary_mutant.log 2>&1 || true
+        tail -n 5 /tmp/canary_mutant.log
+        MUTANT_DIR=$(ls -1dt tests/race/results/*/ | head -1)
+        python tests/race/canary.py verify "${MUTANT_DIR%/}" --expect bug --notify || exit 1
+        echo "canary: OK — green on the honest build, red on the mutant"
+      else
+        echo "canary: skipped (RACE_CANARY != 1)"
+      fi
     - echo "RC_RACE=$RC_RACE (0 clean, 1 confirmed finding, 2 could not run)"
     - exit $RC_RACE
   after_script:
