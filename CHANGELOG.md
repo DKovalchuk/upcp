@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — taxonomy in the repo (TASK-0271)
+- `docs/ops/race-taxonomy.md`: classes T1–T15 and oracles O1–O13 with provocations, contracts, implemented probes, the coverage matrix and the recipe for adding a probe; the draft it came from was never committed, so probes kept re-inventing classes
+- O6's redefinition is recorded (persistence read-back, TASK-0298) and the draft's "no 5xx/timeout" invariant is folded into the shared rules; SPEC-0036 §15 points at the document
+- Two contract tests keep it honest: every hypothesis names a registered oracle and an existing scenario; the document describes the implemented oracles and classes
+- Runbook and `docs/INDEX.md` link the taxonomy; `tests/race`+`tests/quality_gate` 178 passed
+- Weekly canary schedule created (id 2, `17 4 * * 1` Europe/Moscow, `RACE_CANARY=1`) with the Maintainer token
+
 ### Race contour — weekly mutation canary (TASK-0299)
 - `tests/race/canary.py`: `mutate` plants the "2xx without a persisted row" defect by anchor (a refactored handler fails loudly with "update the mutant"); `verify` judges a run as `--expect clean` (honest build) or `--expect bug` (mutant, strict — probabilistic does not count)
 - `race:hunt` gained the canary steps, guarded by `RACE_CANARY=1`, ordered after the honest run's log capture: honest check → mutate + restart → mutant check; a blind contour fails the job and sends a Telegram "canary did not fire" (best-effort)
