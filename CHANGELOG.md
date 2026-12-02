@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — identity area: agent → token probes (SPEC-0040, TASK-0280)
+- New area `identity`, two T1 probes reusing O1: `identity-t1-agent-then-token` (agent created, token issued immediately — the gate-3296 class) and `identity-t1-token-then-use` (fresh key must authenticate `GET /agent/me` — the TASK-0143 class); N chains behind a barrier, O1 judges the representative pair
+- Both are class T1, so the merge-time smoke set runs them; names are `race-id-*` and the raw key never leaves the header
+- Calibration was attempted and recorded honestly: an honest build is `clean 0/5`, but a mutant without `db.commit()` also stays `clean 0/5` — at 8 and even 50 workers. The window between the response and the teardown commit does not open in a single-process uvicorn, so these probes guard the endpoints, not the class; the class's primary guard remains the static audit (TASK-0211)
+- `docs/ops/race-taxonomy.md` now lists 8 probes (T1 ×4) and says where behavioural sensitivity is absent
+- New slot 280–289 for SPEC-0040; `tests/race`+`tests/quality_gate` 179 passed
+
 ### Docs — the contour's own work is formalised as specs and designs (SPEC-0038/0039)
 - `specs/SPEC-0038-finding-delivery.md` + `design/DESIGN-0038-finding-delivery.md`: problem, goals, methods, contracts, R1–R7, AC1–AC7 with named tests, D1–D8, risks and rollback for the issue + Telegram delivery (TASK-0295)
 - `specs/SPEC-0039-contour-trust.md` + `design/DESIGN-0039-contour-trust.md`: noise floor, attempt timeout, failure isolation, run budget, oracle O6 and the weekly mutation canary — R1–R10, AC1–AC10, D1–D12 (TASK-0296…0299)

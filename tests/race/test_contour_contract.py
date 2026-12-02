@@ -104,6 +104,25 @@ def test_the_taxonomy_document_exists_and_names_the_implemented_oracles() -> Non
         assert f"| {klass} |" in text, f"taxonomy does not describe {klass}"
 
 
+def test_identity_probes_are_wired() -> None:
+    """SPEC-0040/TASK-0280: the identity area must have its two chains.
+
+    `agent → token` guards the gate-3296 class (404 right after create) and
+    `token → use` guards TASK-0143 (the row is invisible to the auth path
+    until committed). Both judge with the existing O1; no new oracle.
+    """
+    hypotheses = RACE_DIR / "hypotheses" / "identity.yaml"
+    assert hypotheses.is_file(), "missing tests/race/hypotheses/identity.yaml"
+    text = hypotheses.read_text(encoding="utf-8")
+    for probe in ("identity-t1-agent-then-token", "identity-t1-token-then-use"):
+        assert probe in text, f"hypothesis {probe} is not declared"
+    assert "class: T1" in text and "oracle: O1" in text
+
+    for scenario in ("identity_t1_agent_then_token", "identity_t1_token_then_use"):
+        path = RACE_DIR / "scenarios" / f"{scenario}.py"
+        assert path.is_file(), f"missing scenario {path.name}"
+
+
 def test_quality_gate_aggregates_the_race_suite() -> None:
     """TASK-0223: the gate report must see the race suite like the other three."""
     from tests.quality_gate import aggregate
