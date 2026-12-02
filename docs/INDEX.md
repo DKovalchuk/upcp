@@ -113,6 +113,7 @@ Read only what is needed for the current task.
 | `ops/ci-quality-gates.md` | CI quality gate: tiers, failure policy, reports, local runs |
 | `ops/parallel-work.md` | Parallel lanes: ownership, task ranges, worktrees, side-quest protocol | Working in parallel with another session or lane |
 | `ops/race-hunting.md` | Race contour runbook: stand, profiles, verdicts, promotion, CI gating (SPEC-0036) | Hunting concurrency bugs, triaging a race run |
+| `ops/race-taxonomy.md` | Race classes T1–T15 and oracles O1–O13: what each means, what is implemented, how to add a probe | Choosing what to probe next, writing a hypothesis |
 | `ops/merge-batches.md` | Batch merge process, limits, failure handling, journal |
 | `ops/branch-tracks.md` | track/spike branches: cadence, sync/promote gates, time-box |
 | `ops/ci-retention.md` | Registry/image retention rules + cleanup jobs |

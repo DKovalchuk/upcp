@@ -74,6 +74,36 @@ def test_race_marker_is_registered_in_pytest() -> None:
     assert '"race:' in pyproject or "'race:" in pyproject, "pytest marker 'race' is not registered"
 
 
+def test_every_hypothesis_names_a_registered_oracle_and_an_existing_scenario() -> None:
+    """The taxonomy is only real if the YAML agrees with the code (TASK-0299+).
+
+    A typo in `oracle:` or `scenario:` would turn a probe into a crash or an
+    `env`; it must fail here instead.
+    """
+    from race.oracles import ORACLES
+    from race.runner import load_hypotheses
+
+    hypotheses = load_hypotheses()
+    assert hypotheses, "no hypotheses loaded"
+    for hypothesis in hypotheses:
+        assert hypothesis.oracle in ORACLES, (
+            f"{hypothesis.id} names oracle {hypothesis.oracle!r}, which is not registered"
+        )
+        scenario = RACE_DIR / "scenarios" / f"{hypothesis.scenario}.py"
+        assert scenario.is_file(), f"{hypothesis.id} points at missing {scenario.name}"
+
+
+def test_the_taxonomy_document_exists_and_names_the_implemented_oracles() -> None:
+    """Draft knowledge must live in the repo, not in a stash (TASK-0299 follow-up)."""
+    taxonomy = REPO_ROOT / "docs" / "ops" / "race-taxonomy.md"
+    assert taxonomy.is_file(), "docs/ops/race-taxonomy.md is missing"
+    text = taxonomy.read_text(encoding="utf-8")
+    for oracle in ("O1", "O4", "O5", "O6"):
+        assert f"| {oracle} |" in text, f"taxonomy does not describe {oracle}"
+    for klass in ("T1", "T2", "T6", "T15"):
+        assert f"| {klass} |" in text, f"taxonomy does not describe {klass}"
+
+
 def test_quality_gate_aggregates_the_race_suite() -> None:
     """TASK-0223: the gate report must see the race suite like the other three."""
     from tests.quality_gate import aggregate
