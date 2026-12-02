@@ -2,9 +2,9 @@
 
 **Spec:** — (находка при TASK-0291)
 **Design:** `## Micro-design` ниже
-**Status:** backlog
+**Status:** done (2026-12-02)
 **Level:** micro
-**Branch:** —
+**Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-11-18
 **Source:** TASK-0291 — три slug-уникальности отсутствовали в моделях, и дашборд схемы этого не показывал
 
@@ -31,8 +31,34 @@
   регенерации; в файле есть все три `uq_*_slug` и `project.slug`;
   контрактный тест на наличие строки `Unique:` для `feature`.
 
-## Open question
+## Open question — решён
 
-Показывать ли составные уникальности отдельной секцией или колонкой
-`Unique` в таблице — решить по читаемости (колонка проще, секция
-информативнее для составных).
+Строкой `Unique:` под таблицей (а не колонкой в таблице): составное
+ограничение с колонками читается одним взглядом, колонка в markdown-таблице
+ломала бы выравнивание на длинных списках. Формат:
+
+```text
+Unique: `uq_feature_project_slug` (project_id, slug), `slug`
+```
+
+Анонимные одиночные (`column.unique`, он же анонимный `UniqueConstraint`) —
+голым именем колонки; анонимные составные — списком `(user_id, org_id)`.
+
+## Evidence (2026-12-02)
+
+- `scripts/gen_contracts.py`: `_unique_parts()` + строка `Unique:` в
+  `render_schema()`; порядок детерминирован (имена, затем колонки).
+- `docs/contracts/db-schema.md`: +24 строки, 12 таблиц с уникальностями,
+  включая три `uq_*_slug`, `project.slug`, `(user_id, org_id)`,
+  `(user_id, role_id, org_id)`.
+- Красные до реализации 3 теста → зелёные:
+  `backend/tests/test_db_schema_contract.py` (3 passed).
+- `python scripts/gen_contracts.py --check` → `contracts: OK (4 file(s))`.
+- Регенерация остальных трёх контрактов не изменила ни байта — рендер
+  детерминирован.
+
+## Design gate
+
+- Level: micro
+- Approved: Dmitry 2026-12-02 — «Задача 0292 нуждается в подтверждении — я её
+  подтверждаю.»
