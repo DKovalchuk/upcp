@@ -72,8 +72,9 @@ TASK-0298 в 2026-12-02): поднять стенд, подменить обра
 - `tests/race` + `tests/quality_gate`: **176 passed**, ruff clean.
 - Стенд снесён: контейнеры 0, `/tmp/upcp-race-*` 0, `.env.race` и
   `/tmp/canary-service.py` удалены; образ не менялся.
-- Недельное расписание (cron + `RACE_CANARY=1`) — действие владельца:
-  у glab-бота Developer, расписания требуют Maintainer.
+- Недельное расписание создано 2026-12-02: **id 2**, `17 4 * * 1`
+  (Europe/Moscow), ref `develop`, переменная `RACE_CANARY=1`, active; next run
+  2026-12-07T01:23Z. Ночное расписание (id 1) канарейку не запускает.
 
 ## Design gate
 

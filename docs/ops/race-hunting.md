@@ -289,9 +289,16 @@ glab ci run <pipeline-id>            # либо ▶ в UI, либо Play в па
 glab ci run <pipeline-id> --job race:hunt   # либо ▶ в UI (переменную задать в schedule)
 ```
 
-Недельное расписание создаёт владелец (нужны права Maintainer): cron, например
-`17 4 * * 1` (понедельник), переменная **`RACE_CANARY=1`**. Без переменной
-джоб печатает `canary: skipped` и ведёт себя как обычно.
+Недельное расписание создано 2026-12-02: **id 2**, `17 4 * * 1`
+(понедельник, Europe/Moscow), ref `develop`, переменная **`RACE_CANARY=1`**;
+ночное расписание (id 1, `0 3 * * *`) канарейку не запускает. Проверить или
+пересоздать:
+
+```bash
+glab api "projects/10/pipeline_schedules" | jq '.[] | {id, description, cron, variables}'
+curl -X POST -H "PRIVATE-TOKEN: $TOKEN" \
+  "http://gitlab.local:8929/api/v4/projects/10/pipeline_schedules/2/play"   # сыграть сейчас
+```
 
 Если мутант не применился (`mutation anchor not found`) — `create` переписали:
 обновите `ANCHOR` в `tests/race/canary.py`; это не «флак», а устаревшая
