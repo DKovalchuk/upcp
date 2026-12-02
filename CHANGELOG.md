@@ -7,6 +7,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Docs — the contour's own work is formalised as specs and designs (SPEC-0038/0039)
+- `specs/SPEC-0038-finding-delivery.md` + `design/DESIGN-0038-finding-delivery.md`: problem, goals, methods, contracts, R1–R7, AC1–AC7 with named tests, D1–D8, risks and rollback for the issue + Telegram delivery (TASK-0295)
+- `specs/SPEC-0039-contour-trust.md` + `design/DESIGN-0039-contour-trust.md`: noise floor, attempt timeout, failure isolation, run budget, oracle O6 and the weekly mutation canary — R1–R10, AC1–AC10, D1–D12 (TASK-0296…0299)
+- Both are retrospective: they record what was built, including the TDD deviation for TASK-0295 (tests after the module) instead of presenting it as red-first
+- Tasks 0295–0299 point at their spec and design; the in-task `## Design` stays as the as-built note; the lane registry claims the new spec/design paths
+
 ### Race contour — taxonomy in the repo (TASK-0271)
 - `docs/ops/race-taxonomy.md`: classes T1–T15 and oracles O1–O13 with provocations, contracts, implemented probes, the coverage matrix and the recipe for adding a probe; the draft it came from was never committed, so probes kept re-inventing classes
 - O6's redefinition is recorded (persistence read-back, TASK-0298) and the draft's "no 5xx/timeout" invariant is folded into the shared rules; SPEC-0036 §15 points at the document

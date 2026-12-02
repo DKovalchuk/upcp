@@ -1,7 +1,7 @@
 # TASK-0295 — Находка контура: человеческое уведомление + самодостаточный GitLab issue
 
-**Spec:** `specs/SPEC-0036-race-hunting-contour.md` (§14 — уведомления)
-**Design:** `## Design` ниже (standard)
+**Spec:** `specs/SPEC-0038-finding-delivery.md` (R1–R7, AC1–AC7)
+**Design:** `design/DESIGN-0038-finding-delivery.md`; `## Design` ниже — as-built
 **Status:** in_progress
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`

@@ -1,7 +1,7 @@
 # TASK-0296 — Шумовой порог: одиночное нарушение — не находка
 
-**Spec:** `specs/SPEC-0036-race-hunting-contour.md` (§8 AC5 — классификатор)
-**Design:** `## Design` ниже (standard)
+**Spec:** `specs/SPEC-0039-contour-trust.md` (R1–R4, AC1–AC4)
+**Design:** `design/DESIGN-0039-contour-trust.md` (D1–D4); `## Design` ниже — as-built
 **Status:** in_progress
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`

@@ -1,7 +1,7 @@
 # TASK-0299 — Недельная мутация-канарейка: контур доказывает, что не ослеп
 
-**Spec:** `specs/SPEC-0036-race-hunting-contour.md` (G1 — мутационная калибровка)
-**Design:** `## Design` ниже (standard)
+**Spec:** `specs/SPEC-0039-contour-trust.md` (R9, AC9)
+**Design:** `design/DESIGN-0039-contour-trust.md` (D10–D12); `## Design` ниже — as-built
 **Status:** in_progress
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`

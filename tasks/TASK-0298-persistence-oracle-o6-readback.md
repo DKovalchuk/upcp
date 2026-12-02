@@ -1,7 +1,7 @@
 # TASK-0298 — Оракул персистентности O6: 2xx без записи ловится follow-up GET
 
-**Spec:** `specs/SPEC-0036-race-hunting-contour.md` (оракулы O1–O13, §2.2)
-**Design:** `## Design` ниже (standard)
+**Spec:** `specs/SPEC-0039-contour-trust.md` (R8, AC8)
+**Design:** `design/DESIGN-0039-contour-trust.md` (D8–D9); `## Design` ниже — as-built
 **Status:** in_progress
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`

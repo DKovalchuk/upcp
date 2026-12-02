@@ -1,8 +1,7 @@
 # TASK-0297 — Таймаут и изоляция гипотез: один зависший сценарий не убивает ночь
 
-**Spec:** `specs/SPEC-0036-race-hunting-contour.md` (§2.4 — «Таймаут гипотезы
-(T > 90 s)», «Бюджет времени прогона (60 мин)»)
-**Design:** `## Design` ниже (standard)
+**Spec:** `specs/SPEC-0039-contour-trust.md` (R5–R7, AC5–AC7)
+**Design:** `design/DESIGN-0039-contour-trust.md` (D5–D7); `## Design` ниже — as-built
 **Status:** in_progress
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`

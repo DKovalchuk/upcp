@@ -41,6 +41,13 @@ lanes:
       - tests/quality_gate/test_ci_gate_race_contract.py
       - specs/SPEC-0036*
       - design/DESIGN-0036*
+      # Feature specs born from the contour's own findings (TASK-0295…0299):
+      # delivering a finding to the owner, and trusting the verdicts.
+      - specs/SPEC-0038*
+      - design/DESIGN-0038*
+      - specs/SPEC-0039*
+      - design/DESIGN-0039*
+      - docs/ops/race-taxonomy.md
       - docs/ops/journal/race.md
       - docs/ops/race-hunting.md
       # TASK-0222's own CI contract lived only under the perf glob; the hunt
