@@ -36,3 +36,21 @@ hypotheses:
     scenario: identity_t1_token_then_use
     repeats: 5
     profile: smoke
+
+  # TASK-0281: the unique name is a real race. `create_agent` flushes without
+  # mapping the violation, so the losers used to surface as 500 (TASK-0227
+  # class, now in identity). Class T4 is in the smoke profile -> the gate sees it.
+  - id: identity-t4-agent-name
+    class: T4
+    area: identity
+    method: POST
+    endpoint: /api/v1/agents
+    provocation: >-
+      eight workers create an agent with the same name behind a barrier
+    oracle: O4
+    expected: >-
+      exactly one create wins and the rest get 409; a 500 means the unique index
+      leaked as an unhandled IntegrityError
+    scenario: identity_t4_agent_name
+    repeats: 5
+    profile: smoke

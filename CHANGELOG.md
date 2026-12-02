@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Identity — a duplicate agent name is 409, not 500 (TASK-0281, SPEC-0040 R6)
+- Found by the new `identity-t4-agent-name` probe: eight workers creating an agent with the same name produced **7×500 instead of 409** (`bug 4/5`), because `create_agent` flushed without mapping the unique violation
+- Fixed with `conflict_on_unique` around the flush (the TASK-0227/0290 pattern); no pre-check added — the unique index is the authority, a pre-check would be a TOCTOU of its own
+- Regression test: `backend/tests/test_agent_create_commit.py::test_a_duplicate_agent_name_is_a_conflict_not_a_server_error` (red: IntegrityError, green: Conflict); backend 1760 passed
+- Probe after the fix: `clean 0/5 — exactly one winner among 8`; class T4 puts it in the merge-time smoke set
+- Taxonomy: 9 probes now (T1 ×4, T4 ×4, T6 ×1)
+
 ### Race contour — identity area: agent → token probes (SPEC-0040, TASK-0280)
 - New area `identity`, two T1 probes reusing O1: `identity-t1-agent-then-token` (agent created, token issued immediately — the gate-3296 class) and `identity-t1-token-then-use` (fresh key must authenticate `GET /agent/me` — the TASK-0143 class); N chains behind a barrier, O1 judges the representative pair
 - Both are class T1, so the merge-time smoke set runs them; names are `race-id-*` and the raw key never leaves the header

@@ -118,7 +118,15 @@ def test_identity_probes_are_wired() -> None:
         assert probe in text, f"hypothesis {probe} is not declared"
     assert "class: T1" in text and "oracle: O1" in text
 
-    for scenario in ("identity_t1_agent_then_token", "identity_t1_token_then_use"):
+    # TASK-0281: the unique-name race lives in the same file, judged by O4.
+    assert "identity-t4-agent-name" in text
+    assert "class: T4" in text and "oracle: O4" in text
+
+    for scenario in (
+        "identity_t1_agent_then_token",
+        "identity_t1_token_then_use",
+        "identity_t4_agent_name",
+    ):
         path = RACE_DIR / "scenarios" / f"{scenario}.py"
         assert path.is_file(), f"missing scenario {path.name}"
 

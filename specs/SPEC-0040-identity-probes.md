@@ -26,7 +26,8 @@
 
 ## 3. Non-goals
 
-- Гонка уникальности имени агента (T4/O4) — отдельная проба, отдельное решение.
+- ~~Гонка уникальности имени агента (T4/O4) — отдельная проба, отдельное
+  решение.~~ **Снято 2026-12-02:** владелец решил брать T4 в этой спеке (R6).
 - MCP-поверхность, RBAC-кеш, отзыв токена (T11/O10).
 - Изменение продукта: если проба красная — заводится отдельная задача (правило контура).
 
@@ -68,6 +69,7 @@ scopes: fail-closed; пустой список = deny-all
 - **R3.** Given создание агента ответило не-2xx, When классификация, Then `env` (проба не смогла завести агента), не находка. → AC3
 - **R4.** Given имя агента уже существует, When проба, Then имена уникальны и повтор не мешает (детерминизм). → AC4
 - **R5.** Given любая из проб красная, When notify, Then находка идёт общим путём (issue + Telegram). → AC5
+- **R6.** Given N параллельных `POST /agents` с одним именем, When гонка, Then ровно один 201, остальные 409 (не 500): уникальный индекс не должен выходить наружу как `IntegrityError`. → AC6
 
 ## 7. Acceptance criteria
 
@@ -76,6 +78,7 @@ scopes: fail-closed; пустой список = deny-all
 - **AC3.** O1 на не-2xx create даёт `env` (`test_o1_treats_a_failed_create_as_environment` уже есть).
 - **AC4.** Имена уникальны: повторный прогон не падает на unique constraint (наблюдаемо в живом прогоне).
 - **AC5.** Находка проходит через `findings.json` → issue/Telegram без изменений в канале (общий тест канала).
+- **AC6.** `identity-t4-agent-name` clean на здоровой сборке: один победитель, остальные 409; красный на сборке без `conflict_on_unique` вокруг `flush` в `create_agent`. Тест: контракт + живой прогон до/после фикса.
 
 ## 8. Testing and verification
 
@@ -126,6 +129,7 @@ scopes: fail-closed; пустой список = deny-all
 | Task | Scope | Depends on |
 |------|-------|------------|
 | TASK-0280 | две пробы identity (agent→token, token→use), контракт-тест, живой прогон | SPEC-0039 (O1-инфраструктура) |
+| TASK-0281 | проба T4 на имя агента (+ фикс 500→409, если находка подтвердится) | TASK-0280 |
 
 ## Design gate
 
@@ -135,5 +139,7 @@ scopes: fail-closed; пустой список = deny-all
 - Open questions: 0
 - Review: Dmitry 2026-12-02 — «Начинай identity-пробу agent → token»
 - Approved: Dmitry 2026-12-02 — «Начинай identity-пробу agent → token»
+- **REOPENED 2026-12-02** — снят non-goal «T4 имя агента», добавлены R6/AC6
+- Approved (reopen): Dmitry 2026-12-02 — «Бери T4 на уникальность имени агента»
 - Approved scope: —
 - Reopen: material change → `REOPENED` + new approval

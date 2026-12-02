@@ -17,7 +17,7 @@
 | T1 | Видимость после коммита | создать X → сразу обратиться к Y(X.id) из другого соединения | зависимый запрос 2xx | O1 | `delivery-t1-project-then-feature`, `delivery-t1-project-persisted`, `identity-t1-agent-then-token`, `identity-t1-token-then-use` |
 | T2 | Lost update | N параллельных `PATCH` **разных** полей одной строки | все принятые изменения видны в GET | O2 | — |
 | T3 | Write skew | взаимоисключающие переходы (A→B и B→A) одновременно | успешен только допустимый переход | O3 | — |
-| T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update` |
+| T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug/именем | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update`, `identity-t4-agent-name` |
 | T5 | Двойной сабмит / идемпотентность | тот же `POST` дважды (одновременно и ретраем) | один эффект, один объект | O4 | — |
 | T6 | Двойной claim | N параллельных `POST /tasks/{id}/claim` | один 2xx, остальные 409 | O5 | `delivery-t6-task-claim` |
 | T7 | Дедлок / порядок блокировок | два пути берут строки в разном порядке | нет 5xx/таймаутов, ответ в бюджете | — (см. §3) | — |
@@ -58,9 +58,9 @@ T7 остаётся без оракула до появления настоящ
 
 ## 3. Покрытие на 2026-12-02
 
-- **Реализовано 8 проб:** T1 ×4, T4 ×3, T6 ×1 (T1 — `project-then-feature`,
+- **Реализовано 9 проб:** T1 ×4, T4 ×4, T6 ×1 (T1 — `project-then-feature`,
   `project-persisted`, `identity-t1-agent-then-token`, `identity-t1-token-then-use`;
-  T4 — project/feature slug + PATCH; T6 — claim).
+  T4 — project/feature slug + PATCH + имя агента; T6 — claim).
 - **Smoke гейта:** классы T1, T4, T5 (`PROFILE_CLASSES`); T5 пока без пробы.
 - **Пробелы по приоритету (анализ `docs/drafts/race-contour-analysis-2026-12-02.md`):**
   T2/T3 (нужен оракул O2/O3 и цель в продукте), T5 (слот в smoke пуст),

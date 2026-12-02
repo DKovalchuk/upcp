@@ -4,6 +4,16 @@ Updated: 2026-12-02
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**T4 в identity — дюжина 500 вместо 409, найдено и починено (2026-12-02,
+TASK-0281, SPEC-0040 R6)**: проба `identity-t4-agent-name` (8 воркеров, одно
+имя) дала `bug (4/5)` — 7×500 вместо 409: `create_agent` делал `flush` без
+маппинга уникального нарушения. Фикс — `conflict_on_unique` вокруг `flush`
+(паттерн TASK-0227/0290); регресс-тест
+`test_a_duplicate_agent_name_is_a_conflict_not_a_server_error` красный до
+(IntegrityError) и зелёный после (Conflict). После пересборки проба `clean 0/5`
+(«exactly one winner among 8»); backend **1760 passed**. Класс T4 → проба в
+smoke гейта. Таксономия: 9 проб (T1 ×4, T4 ×4, T6 ×1).
+
 **Область identity в контуре (2026-12-02, SPEC-0040, TASK-0280)**: две пробы
 класса T1 на существующем O1 — `identity-t1-agent-then-token` (агент создан →
 токен выдан сразу; класс gate 3296) и `identity-t1-token-then-use` (свежий ключ

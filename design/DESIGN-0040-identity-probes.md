@@ -50,7 +50,8 @@
 - `identity_t1_agent_then_token.py` — цепочка 2 запросов, возвращает 2 наблюдения.
 - `identity_t1_token_then_use.py` — setup (агент) не наблюдается; наблюдения —
   выдача токена и `GET /agent/me` с `X-Agent-Token`.
-- `hypotheses/identity.yaml` — две гипотезы, класс T1, оракул O1.
+- `hypotheses/identity.yaml` — три гипотезы: две T1/O1 и одна T4/O4
+  (`identity-t4-agent-name`, добавлена 2026-12-02 по решению владельца).
 
 ### 2.2 Interfaces and contracts
 
@@ -92,6 +93,7 @@ Env: те же `RACE_*`; JWT — `ctx.token` (один логин). Секрет
 | D4 | Класс T1 → smoke автоматически | обе пробы дешёвые (2 запроса), гейт мержей их получит |
 | D5 | Уникальные имена агентов | `agent.name` unique; повтор не должен падать на 409 |
 | D6 | Scope `agent:self` для второй пробы | `/agent/me` — минимальная защищённая ручка |
+| D7 | T4 на имя агента — N воркеров, одно имя, O4 | `agent.name` unique, а `create_agent` не ловит `IntegrityError` — ожидаемый класс 500 вместо 409 (TASK-0227) |
 
 ### Alternatives
 
