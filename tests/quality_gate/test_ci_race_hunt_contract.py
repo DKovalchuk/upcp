@@ -80,8 +80,12 @@ def test_the_verdict_is_not_masked(job: dict) -> None:
     script = _script(job)
     assert 'echo "RC_RACE=$RC_RACE' in script
     assert "exit $RC_RACE" in script
-    runner_lines = [line for line in script.splitlines() if "tests/race/runner.py" in line]
-    assert runner_lines and all("|| true" not in line for line in runner_lines)
+    runner_lines = [
+        line for line in script.splitlines() if "tests/race/runner.py --profile" in line
+    ]
+    assert runner_lines and all("|| true" not in line for line in runner_lines), (
+        "the verdict run itself must never be masked"
+    )
     assert job["allow_failure"] is True, "a nightly must not block the pipeline"
 
 
@@ -100,11 +104,19 @@ def test_hunt_builds_its_own_stack(ci: dict, job: dict) -> None:
         assert own[key] != gate[key], f"{key} collides with the gate stack"
 
 
-def test_hunt_notifies_on_news(job: dict) -> None:
-    """TASK-0220: the nightly hunt is read via Telegram, not by opening artifacts."""
+def test_hunt_notifies_after_the_logs(job: dict) -> None:
+    """TASK-0295: the issue ships the app log of the failing run, so the log is
+    captured first and the runner is asked to notify about that exact run."""
     script = _script(job)
-    runner_lines = [line for line in script.splitlines() if "tests/race/runner.py" in line]
-    assert runner_lines and all("--notify" in line for line in runner_lines)
+    assert "--notify-run" in script
+    assert script.index("app > tests/race/results/app-hunt.log") < script.index("--notify-run")
+    runner_lines = [
+        line for line in script.splitlines() if "tests/race/runner.py --profile" in line
+    ]
+    assert runner_lines and all("--notify" not in line for line in runner_lines), (
+        "notifying inside the run would create the issue before its log exists"
+    )
+    assert "RACE_APP_LOG=tests/race/results/app-hunt.log" in script
 
 
 def test_hunt_stays_inside_the_hour_and_keeps_its_artifacts(job: dict) -> None:

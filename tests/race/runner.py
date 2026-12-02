@@ -18,6 +18,7 @@ import hashlib
 import importlib
 import json
 import os
+import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -82,6 +83,9 @@ class Finding:
     detail: str
     repro_path: str
     suspected_layer: str = "unknown"
+    provocation: str = ""
+    expected: str = ""
+    probe: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -96,6 +100,11 @@ class Finding:
             "detail": self.detail,
             "repro_path": self.repro_path,
             "suspected_layer": self.suspected_layer,
+            # Kept for the issue body: an agent must not have to read the
+            # harness to learn what was provoked and what was expected.
+            "provocation": self.provocation,
+            "expected": self.expected,
+            "probe": self.probe,
         }
 
 
@@ -197,6 +206,9 @@ async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path)
         severity=SEVERITY.get(hypothesis.klass, "medium"),
         detail=detail,
         repro_path=str(repro.relative_to(REPO_ROOT)),
+        provocation=hypothesis.provocation.strip(),
+        expected=hypothesis.expected.strip(),
+        probe=hypothesis.id,
     )
 
 
@@ -315,24 +327,75 @@ def _write_report(
         "outcome": outcome,
         "base_url": base_url,
         "tokens_used": None,
+        "context": run_context(),
         "findings": [f.as_dict() for f in findings],
     }
     (run_dir / "findings.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     if notify:
-        # Best-effort by contract: the verdict is the oracle's, the exit code
-        # is the gate's — a messenger problem may not touch either.
-        try:
-            notify_report(payload)
-        except Exception as exc:  # noqa: BLE001 — deliberately never fatal
-            print(f"event=race_notify failed reason={exc}")
+        _notify(payload, run_dir)
     return payload
+
+
+def run_context() -> dict[str, str]:
+    """Build identity for the issue body: CI first, git as the local fallback."""
+
+    def _git(*args: str) -> str:
+        try:
+            result = subprocess.run(  # noqa: S603 — fixed argv, no shell
+                ["git", "-c", "safe.directory=*", *args],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=True,
+            )
+            return result.stdout.strip()
+        except Exception:  # noqa: BLE001 — context is cosmetic, never fatal
+            return ""
+
+    return {
+        "branch": os.environ.get("CI_COMMIT_REF_NAME") or _git("branch", "--show-current"),
+        "commit": os.environ.get("CI_COMMIT_SHA") or _git("rev-parse", "HEAD"),
+        "pipeline_id": os.environ.get("CI_PIPELINE_ID", ""),
+        "job_url": os.environ.get("CI_JOB_URL", ""),
+    }
+
+
+def _app_log() -> Path | None:
+    raw = os.environ.get("RACE_APP_LOG", "").strip()
+    if raw:
+        path = Path(raw)
+        return path if path.is_file() else None
+    default = RACE_ROOT / "results" / "app-hunt.log"
+    return default if default.is_file() else None
+
+
+def _notify(payload: dict, run_dir: Path | None) -> None:
+    """Best-effort by contract: the verdict is the oracle's, the exit code is
+    the gate's — a messenger or tracker problem may not touch either."""
+    try:
+        notify_report(payload, run_dir=run_dir, app_log=_app_log())
+    except Exception as exc:  # noqa: BLE001 — deliberately never fatal
+        print(f"event=race_notify failed reason={exc}")
+
+
+def notify_only(run_dir: Path) -> int:
+    """Send the notification for an already-written run (CI runs this after
+    the app logs are captured, so the issue can carry them)."""
+    findings_path = run_dir / "findings.json"
+    if not findings_path.is_file():
+        print(f"event=race_notify skipped run_dir={run_dir} reason=no_findings")
+        return 0
+    payload = json.loads(findings_path.read_text(encoding="utf-8"))
+    _notify(payload, run_dir)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Race-hunting contour executor (SPEC-0036)")
-    parser.add_argument("--profile", required=True, choices=sorted(PROFILE_CLASSES))
+    parser.add_argument("--profile", default=None, choices=sorted(PROFILE_CLASSES))
     parser.add_argument("--area", default=None)
     parser.add_argument("--only", default=None)
     parser.add_argument("--report", action="store_true", help="write findings.json under results/")
@@ -341,7 +404,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="send confirmed findings and env failures to Telegram (best-effort)",
     )
+    parser.add_argument(
+        "--notify-run",
+        metavar="RUN_DIR",
+        default=None,
+        help="notify about an existing run directory (after app logs are collected)",
+    )
     args = parser.parse_args(argv)
+    if args.notify_run:
+        return notify_only(Path(args.notify_run))
+    if not args.profile:
+        parser.error("--profile is required unless --notify-run is given")
     return asyncio.run(run(args.profile, args.area, args.only, args.notify))
 
 

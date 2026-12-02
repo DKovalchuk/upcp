@@ -74,11 +74,14 @@ def test_a_failed_race_run_keeps_the_app_logs(gate: dict) -> None:
     assert "RC_RACE" in capture[0], "a red race run would leave no app log behind"
 
 
-def test_the_gate_race_run_notifies_on_news(gate: dict) -> None:
-    """TASK-0220: a confirmed race on a merge reaches Telegram, not only artifacts."""
+def test_the_gate_race_run_notifies_after_the_logs(gate: dict) -> None:
+    """TASK-0220/0295: the issue must carry the traceback, so notify follows capture."""
     script = _script(gate)
-    run_line = next(line for line in script.splitlines() if RACE_RUN in line)
-    assert "--notify" in run_line
+    assert "--notify-run" in script, "the owner is never told about a merge-time race"
+    logs_at = script.index("app-${CI_JOB_ID}.log")
+    notify_at = script.index("--notify-run")
+    assert logs_at < notify_at, "notify before the capture would ship an issue without logs"
+    assert "|| true" in script[notify_at:].splitlines()[0], "delivery must stay best-effort"
 
 
 def test_the_contour_unit_tests_run_with_the_reporter_tests(gate: dict) -> None:

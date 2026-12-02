@@ -643,7 +643,7 @@ quality:gate:
     - tail -n 40 /tmp/perf_run.log
     # race smoke subset: exit 1 = confirmed race, exit 2 = env (stand/login) —
     # both land in RC_RACE and are told apart in the verdict step below.
-    - python tests/race/runner.py --profile smoke --report --notify > /tmp/race_run.log 2>&1 || RC_RACE=$?
+    - python tests/race/runner.py --profile smoke --report > /tmp/race_run.log 2>&1 || RC_RACE=$?
     - tail -n 30 /tmp/race_run.log
     # ── 4b. app logs when a suite failed (TASK-0303) ──
     # #661 lost its traceback: the app logs it, but the gate kept app logs
@@ -655,6 +655,16 @@ quality:gate:
         docker compose --env-file .env.ci logs --no-color --tail 2000 app db \
           > "tests/quality_gate/results/app-${CI_JOB_ID}.log" 2>&1 || true
         echo "app logs captured: tests/quality_gate/results/app-${CI_JOB_ID}.log"
+      fi
+    # ── 4c. owner notification (TASK-0295) ──
+    # Deliberately AFTER the log capture: the issue's value is that an agent
+    # gets the traceback (request_id included) without rerunning anything.
+    # A clean run is a no-op; delivery is best-effort (`|| true`).
+    - |
+      RUN_DIR=$(ls -1dt tests/race/results/*/ 2>/dev/null | head -1)
+      if [ -n "$RUN_DIR" ]; then
+        RACE_APP_LOG="tests/quality_gate/results/app-${CI_JOB_ID}.log" \
+          python tests/race/runner.py --notify-run "${RUN_DIR%/}" || true
       fi
     # ── 5. aggregate report (artifact) + gate verdict ──
     - python tests/quality_gate/aggregate.py --results-root tests --out-dir . --profile "$QUALITY_PROFILE"
@@ -1213,12 +1223,20 @@ race:hunt:
     - python -c "import httpx,sys; sys.exit(0 if httpx.get('http://app:8080/health',timeout=5).status_code==200 else 1)"
     # ── the hunt: full taxonomy, verdict from the classifier, code carried out ──
     - RC_RACE=0
-    - python tests/race/runner.py --profile "$RACE_PROFILE" --report --notify > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
+    - python tests/race/runner.py --profile "$RACE_PROFILE" --report > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
     - tail -n 60 /tmp/race_hunt.log
+    # artifacts first, then the owner: the issue must carry the app log of the
+    # very run that failed (TASK-0295), so logs are captured before notifying.
+    - docker compose --env-file .env.race-ci logs --tail 2000 app > tests/race/results/app-hunt.log 2>&1 || true
+    - |
+      RUN_DIR=$(ls -1dt tests/race/results/*/ 2>/dev/null | head -1)
+      if [ -n "$RUN_DIR" ]; then
+        RACE_APP_LOG=tests/race/results/app-hunt.log \
+          python tests/race/runner.py --notify-run "${RUN_DIR%/}" || true
+      fi
     - echo "RC_RACE=$RC_RACE (0 clean, 1 confirmed finding, 2 could not run)"
     - exit $RC_RACE
   after_script:
-    - docker compose --env-file .env.race-ci logs --tail 200 app > tests/race/results/app-hunt.log 2>&1 || true
     - docker compose --env-file .env.race-ci down -v --remove-orphans || true
   artifacts:
     when: always
