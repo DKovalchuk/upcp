@@ -12,6 +12,7 @@ from app.delivery.lifecycle import validate_transition
 from app.delivery.models import ClarificationRequest, Heartbeat, Task, TaskClaim
 from app.shared.errors import Conflict, NotFound
 from app.shared.events import event_bus
+from app.shared.integrity import conflict_on_unique
 from app.shared.metrics import claims_total, heartbeat_total
 from app.shared.text import new_id
 
@@ -21,6 +22,9 @@ logger = logging.getLogger(__name__)
 class WorkflowService:
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def _active_claim(self, task_id: str) -> TaskClaim | None:
+        return self._session.query(TaskClaim).filter_by(task_id=task_id, state="active").first()
 
     def claim(
         self,
@@ -39,7 +43,7 @@ class WorkflowService:
             claims_total.labels(result="conflict").inc()
             raise Conflict(f"task is '{task.status}', must be 'ready' to claim")
 
-        existing = self._session.query(TaskClaim).filter_by(task_id=task_id, state="active").first()
+        existing = self._active_claim(task_id)
         if existing is not None:
             claims_total.labels(result="conflict").inc()
             raise Conflict("task is already claimed")
@@ -54,7 +58,11 @@ class WorkflowService:
         self._session.add(claim)
         validate_transition(task.status, "claimed")
         task.status = "claimed"
-        self._session.flush()
+        # check-then-insert is a TOCTOU: the partial unique index
+        # uq_task_claim_active is the real guard, so losing it is a 409,
+        # never a 500 (TASK-0294, same class as TASK-0227 for slugs).
+        with conflict_on_unique(self._session, "task is already claimed"):
+            self._session.flush()
 
         event_bus.publish(
             "task.claimed",
