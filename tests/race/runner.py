@@ -52,6 +52,27 @@ LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "app", "nginx"})
 MIN_EVIDENCE = 10
 EXTENSION_BLOCK = 5
 MAX_EXTENSIONS = 2
+# TASK-0297: one hung scenario must not eat the night. A probe attempt gets
+# 90 s; the run gets 45 min, leaving the hour-long job enough for the stack.
+ATTEMPT_TIMEOUT_S = 90.0
+RUN_BUDGET_S = 2700.0
+
+
+def _env_seconds(name: str, default: float) -> float:
+    raw = (os.environ.get(name) or "").strip()
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+def attempt_timeout() -> float:
+    return _env_seconds("RACE_ATTEMPT_TIMEOUT", ATTEMPT_TIMEOUT_S)
+
+
+def run_budget() -> float:
+    return _env_seconds("RACE_RUN_BUDGET", RUN_BUDGET_S)
 
 
 @dataclass(frozen=True)
@@ -196,19 +217,31 @@ def _ensure_local(url: str) -> None:
         )
 
 
-async def _judge(hypothesis: Hypothesis, ctx: RunContext, attempt) -> list[Verdict]:
+async def _judge(
+    hypothesis: Hypothesis, ctx: RunContext, attempt, *, timeout: float
+) -> list[Verdict]:
     """Collect verdicts until the sample can judge, or the extension cap is hit.
 
     The first violation extends the run by ``EXTENSION_BLOCK`` repeats, up to
     ``MAX_EXTENSIONS`` times (TASK-0296). A clean probe and a deterministically
     broken one keep their declared repeats: neither needs more attempts.
+
+    Every attempt is bounded by ``timeout`` and isolated (TASK-0297): a hung
+    scenario and a broken scenario both become `env` verdicts, so the remaining
+    hypotheses still run. Cancellation is deliberately not swallowed — it means
+    the job itself was stopped.
     """
     verdicts: list[Verdict] = []
     target = ctx.retries_for(hypothesis.repeats, hypothesis.profile)
     extensions = 0
     while True:
         while len(verdicts) < target:
-            verdicts.append(await attempt())
+            try:
+                verdicts.append(await asyncio.wait_for(attempt(), timeout))
+            except TimeoutError:
+                verdicts.append(Verdict(False, f"timeout after {timeout:g}s", env=True))
+            except Exception as exc:  # noqa: BLE001 — a broken scenario is env, not a verdict
+                verdicts.append(Verdict(False, f"scenario crashed: {exc!r}", env=True))
         if not needs_more_evidence(verdicts) or extensions >= MAX_EXTENSIONS:
             return verdicts
         target += EXTENSION_BLOCK
@@ -226,7 +259,7 @@ async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path)
                 return Verdict(False, f"transport error: {exc}", env=True)
             return oracle(observations)
 
-        verdicts = await _judge(hypothesis, ctx, attempt)
+        verdicts = await _judge(hypothesis, ctx, attempt, timeout=attempt_timeout())
 
     verdict = classify(verdicts)
     detail, reproducibility = _detail_and_rate(verdicts)
@@ -334,7 +367,18 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
         return 0
 
     findings: list[Finding] = []
-    for hypothesis in selected:
+    skipped: list[str] = []
+    budget = run_budget()
+    for index, hypothesis in enumerate(selected):
+        if time.monotonic() - started > budget:
+            # SPEC-0036 §2.4: no new hypothesis starts past the budget; the
+            # report says which ones were not checked instead of looking whole.
+            skipped = [h.id for h in selected[index:]]
+            print(
+                f"WARN: run budget {budget:.0f}s exceeded; "
+                f"{len(skipped)} hypothesis(es) not started"
+            )
+            break
         finding = await run_hypothesis(hypothesis, ctx, run_dir)
         findings.append(finding)
         print(f"{hypothesis.id}: {finding.verdict} ({finding.reproducibility}) — {finding.detail}")
@@ -346,8 +390,9 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
         profile,
         findings,
         duration,
-        outcome="ran",
+        outcome="budget_exhausted" if skipped else "ran",
         base_url=base_url,
+        skipped=skipped,
         notify=notify,
     )
     confirmed = [f for f in findings if f.verdict in CONFIRMED_VERDICTS]
@@ -363,6 +408,7 @@ def _write_report(
     *,
     outcome: str = "ran",
     base_url: str = "",
+    skipped: list[str] | None = None,
     notify: bool = False,
 ) -> dict:
     payload = {
@@ -374,6 +420,7 @@ def _write_report(
         "base_url": base_url,
         "tokens_used": None,
         "context": run_context(),
+        "skipped_hypotheses": skipped or [],
         "findings": [f.as_dict() for f in findings],
     }
     (run_dir / "findings.json").write_text(

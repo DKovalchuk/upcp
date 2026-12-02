@@ -35,17 +35,22 @@ from race.gitlab import IssueRef, file_finding, from_env  # noqa: E402
 from scripts.perf_notify import TELEGRAM_API, telegram_credentials  # noqa: E402
 
 CONFIRMED_VERDICTS = frozenset({"bug", "probabilistic bug"})
-ENV_OUTCOMES = frozenset({"stand_unhealthy", "auth_failed"})
+ENV_OUTCOMES = frozenset({"stand_unhealthy", "auth_failed", "budget_exhausted"})
 MESSAGE_LIMIT = 3500
 
 
 def notify_reason(report: dict) -> str | None:
-    """Why this run is news, or ``None`` to stay quiet."""
-    if report.get("outcome") in ENV_OUTCOMES:
-        return "env"
+    """Why this run is news, or ``None`` to stay quiet.
+
+    A finding outranks an incomplete run: if the budget ran out after a
+    confirmed defect, the owner must still get the issue, with a note that
+    the rest was not checked.
+    """
     findings = report.get("findings") or []
     if any(f.get("verdict") in CONFIRMED_VERDICTS for f in findings):
         return "finding"
+    if report.get("outcome") in ENV_OUTCOMES:
+        return "env"
     return None
 
 
@@ -96,14 +101,16 @@ def _finding_message(report: dict, finding: dict, issue: IssueRef | None) -> str
 
 def _env_message(report: dict) -> str:
     stand = html.escape(str(report.get("base_url") or "стенд контура"))
+    skipped = report.get("skipped_hypotheses") or []
+    partial = f"\n<b>Не проверено:</b> {len(skipped)} гипотез(ы)." if skipped else ""
     return (
-        f"⚠️ <b>Контур гонок не смог отработать</b>\n\n"
+        f"⚠️ <b>Контур гонок не смог отработать полностью</b>\n\n"
         f"{html.escape(explain.env_explanation(report))}\n\n"
         f"<b>Где:</b> <code>{stand}</code>\n"
         f"<b>Профиль:</b> {html.escape(str(report.get('profile')))}, "
         f"прогон {html.escape(str(report.get('run_id')))}\n"
-        f"<b>Сборка:</b> {_build_line(report)}\n\n"
-        f"<i>Issue не создавался: это не дефект продукта, пока стенд не поднимается.</i>"
+        f"<b>Сборка:</b> {_build_line(report)}{partial}\n\n"
+        f"<i>Issue не создавался: это не дефект продукта.</i>"
     )
 
 
@@ -118,6 +125,12 @@ def build_message(report: dict, issue: IssueRef | None = None) -> str:
         text = _finding_message(report, confirmed[0], issue)
         if len(confirmed) > 1:
             text += f"\n\n<i>И ещё находок: {len(confirmed) - 1} (все — в findings.json).</i>"
+        skipped = report.get("skipped_hypotheses") or []
+        if skipped:
+            text += (
+                f"\n<i>Прогон не дошёл до {len(skipped)} гипотез(ы): "
+                f"цифры частичные, но находка настоящая.</i>"
+            )
     return text[:MESSAGE_LIMIT]
 
 

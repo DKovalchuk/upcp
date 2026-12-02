@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — one hung scenario no longer eats the night (TASK-0297)
+- Every probe attempt runs under `asyncio.wait_for` (`RACE_ATTEMPT_TIMEOUT`, 90 s); a timeout is an `env` verdict, never a finding
+- A scenario exception is isolated the same way (`scenario crashed: …`): the remaining hypotheses still run, and a cancelled job is still cancelled (no swallowing)
+- `RACE_RUN_BUDGET` (45 min) is checked before each hypothesis; past it no new probe starts, `findings.json` gets `outcome: budget_exhausted` plus `skipped_hypotheses`, and the run exits 0 without findings
+- A partial run is reported honestly: Telegram says what was not checked, files no issue; a finding confirmed before the budget still gets its issue, with a "partial run" note
+- Tests: 7 isolation tests (red first: 6 failed) — `tests/race`+`tests/quality_gate` 157 passed
+
 ### Race contour — noise floor: a single violation is a lead, not a finding (TASK-0296)
 - `classify` now judges only conclusive attempts: `bug` = every conclusive attempt failed (≥2), `probabilistic bug` = ≥2 violations on ≥20 % of the sample, anything less (including 1/5) = `flake`; a run with no conclusive answer stays `env`
 - The first violation grows the sample in the same run: +5 repeats up to 10, at most two blocks; a clean or deterministically broken probe keeps its declared repeats

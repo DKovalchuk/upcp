@@ -97,7 +97,7 @@ def test_judge_extends_the_sample_after_the_first_violation() -> None:
         return bad() if calls["n"] <= 2 else ok()
 
     hypothesis = SimpleNamespace(repeats=5, profile="nightly")
-    verdicts = asyncio.run(runner._judge(hypothesis, _Ctx(), attempt))
+    verdicts = asyncio.run(runner._judge(hypothesis, _Ctx(), attempt, timeout=1.0))
 
     assert len(verdicts) == 10, "5 repeats were too few to judge"
     assert runner.classify(verdicts) == "probabilistic bug"
@@ -108,7 +108,7 @@ def test_a_clean_hypothesis_keeps_its_five_repeats() -> None:
         return ok()
 
     hypothesis = SimpleNamespace(repeats=5, profile="nightly")
-    verdicts = asyncio.run(runner._judge(hypothesis, _Ctx(), attempt))
+    verdicts = asyncio.run(runner._judge(hypothesis, _Ctx(), attempt, timeout=1.0))
 
     assert len(verdicts) == 5
 
@@ -118,7 +118,7 @@ def test_a_deterministic_failure_keeps_its_five_repeats() -> None:
         return bad()
 
     hypothesis = SimpleNamespace(repeats=5, profile="nightly")
-    verdicts = asyncio.run(runner._judge(hypothesis, _Ctx(), attempt))
+    verdicts = asyncio.run(runner._judge(hypothesis, _Ctx(), attempt, timeout=1.0))
 
     assert len(verdicts) == 5
     assert runner.classify(verdicts) == "bug"
