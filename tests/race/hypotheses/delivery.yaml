@@ -20,6 +20,25 @@ hypotheses:
     repeats: 5
     profile: smoke
 
+  # TASK-0298: the phantom-success class. A create answers 2xx and the row is
+  # gone (TASK-0293 found exactly this on claim, by hand in Postgres). Codes
+  # alone look healthy; the read-back is the oracle.
+  - id: delivery-t1-project-persisted
+    class: T1
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects
+    provocation: >-
+      every worker creates a project with a unique slug behind a barrier and
+      immediately reads it back by id
+    oracle: O6
+    expected: >-
+      every 2xx create must be readable by id on the next request; a 404 means
+      the response was sent before the write was persisted
+    scenario: delivery_t1_project_persisted
+    repeats: 5
+    profile: smoke
+
   - id: delivery-t4-project-slug
     class: T4
     area: delivery

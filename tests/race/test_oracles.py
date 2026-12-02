@@ -15,9 +15,19 @@ if str(TESTS_ROOT) not in sys.path:
     sys.path.insert(0, str(TESTS_ROOT))
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-from race.oracles import ORACLES, Observation, o1_created_row_is_visible  # noqa: E402
+from race.oracles import (  # noqa: E402
+    ORACLES,
+    Observation,
+    o1_created_row_is_visible,
+    o6_success_then_visible,
+)
 
 CREATE = Observation("POST", "/api/v1/projects", 201, connection="A")
+WRITE = Observation("POST", "/api/v1/projects", 201, connection="w0", check="write")
+
+
+def _readback(status: int, path: str = "/api/v1/projects/p1") -> Observation:
+    return Observation("GET", path, status, connection="w0", check="readback")
 
 
 def _obs(status: int, connection: str = "c") -> Observation:
@@ -89,3 +99,36 @@ def test_o5_flags_two_successful_claims() -> None:
 def test_exactly_one_winner_needs_at_least_two_observations() -> None:
     verdict = ORACLES["O5"]([_obs(200)])
     assert not verdict.ok and verdict.env
+
+
+# ── O6: a 2xx must be readable on the next request (TASK-0298) ──
+
+
+def test_o6_passes_when_a_successful_write_is_readable() -> None:
+    verdict = o6_success_then_visible([WRITE, _readback(200)])
+    assert verdict.ok, verdict.detail
+
+
+def test_o6_flags_a_success_that_was_not_persisted() -> None:
+    verdict = o6_success_then_visible([WRITE, _readback(404)])
+    assert not verdict.ok
+    assert not verdict.env
+    assert "404" in verdict.detail and "not persisted" in verdict.detail
+
+
+def test_o6_flags_a_write_that_did_not_succeed() -> None:
+    failed = Observation("POST", "/api/v1/projects", 500, connection="w0", check="write")
+    verdict = o6_success_then_visible([failed])
+    assert not verdict.ok
+    assert "500" in verdict.detail
+
+
+def test_o6_treats_a_failed_readback_as_a_violation() -> None:
+    verdict = o6_success_then_visible([WRITE, _readback(500)])
+    assert not verdict.ok
+    assert "500" in verdict.detail
+
+
+def test_o6_needs_a_tagged_write_and_a_readback() -> None:
+    assert o6_success_then_visible([Observation("POST", "/p", 201)]).env
+    assert o6_success_then_visible([WRITE]).env

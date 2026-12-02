@@ -36,13 +36,27 @@ def test_runner_exposes_smoke_and_nightly_profiles() -> None:
 
 
 def test_oracle_registry_covers_visibility_uniqueness_and_claim() -> None:
-    """TASK-0219/0220: verdicts come from code oracles, never from the model."""
+    """TASK-0219/0220/0298: verdicts come from code oracles, never from the model."""
     oracles = RACE_DIR / "oracles.py"
     assert oracles.exists(), "missing tests/race/oracles.py (TASK-0219)"
     from race.oracles import ORACLES
 
-    for name in ("O1", "O4", "O5"):
+    for name in ("O1", "O4", "O5", "O6"):
         assert name in ORACLES, f"oracle {name} is not registered"
+
+
+def test_the_persistence_probe_is_wired_end_to_end() -> None:
+    """TASK-0298: the phantom-success probe must run and tag its observations."""
+    hypotheses = (RACE_DIR / "hypotheses" / "delivery.yaml").read_text(encoding="utf-8")
+    assert "delivery-t1-project-persisted" in hypotheses
+    assert "oracle: O6" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "delivery_t1_project_persisted.py"
+    assert scenario.is_file(), "missing the read-back scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert 'check="write"' in body and 'check="readback"' in body, (
+        "O6 refuses to guess: the probe must tag the write and the read-back"
+    )
 
 
 def test_delivery_hypotheses_are_declared_as_versioned_knowledge() -> None:

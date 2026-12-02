@@ -4,6 +4,18 @@ Updated: 2026-12-02
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Оракул персистентности O6 (2026-12-02, TASK-0298)**: класс «2xx без записи»
+(тот, что вскрылся в TASK-0293 руками через Postgres) теперь ловится
+чёрным ящиком. `Observation` несёт метку `check` (`write`/`readback`), оракул
+`O6` требует: каждая 2xx-запись читается по id на следующем запросе; readback
+404/5xx → «success was not persisted», не-2xx запись → «nothing was created»,
+наблюдения без разметки → `env` (ошибка пробы, не вердикт). Новая гипотеза
+`delivery-t1-project-persisted` (T1, 8 воркеров, уникальные slug) входит и в
+smoke гейта. Калибровка на стенде: честная сборка `clean 0/5`, мутант
+`ProjectService.create` (2xx + delete) — `bug 5/5` с точным detail; стенд
+погашен (0 контейнеров, 0 каталогов). `tests/race`+`tests/quality_gate` —
+**163 passed**.
+
 **Таймаут, изоляция и бюджет прогона (2026-12-02, TASK-0297)**: одна
 зависшая проба больше не съедает ночь. Каждая попытка идёт под
 `asyncio.wait_for` (`RACE_ATTEMPT_TIMEOUT`, 90 с): таймаут — `env`-вердикт, не

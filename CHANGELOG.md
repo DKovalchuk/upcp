@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — O6: a 2xx must be readable on the next request (TASK-0298)
+- New oracle `O6`: after a successful write the probe reads the object back by id; a 404/5xx readback means "success was not persisted", a non-2xx write means "nothing was created", and untagged observations are `env` (a probe bug, not a verdict)
+- `Observation` gains `check` (`write`/`readback`) so the oracle never guesses which call proved what
+- New hypothesis `delivery-t1-project-persisted` (T1, 8 workers, unique slugs): create a project, read it back immediately — class T1 puts it in the merge-time smoke set as well
+- Live calibration on the stand: `clean 0/5` on an honest build, `bug 5/5` on a mutant that answers 2xx and deletes the row — the phantom-success class (TASK-0293) is now caught black-box, without looking into Postgres
+- Runbook §4 documents all four oracles; `tests/race`+`tests/quality_gate` 163 passed
+
 ### Race contour — one hung scenario no longer eats the night (TASK-0297)
 - Every probe attempt runs under `asyncio.wait_for` (`RACE_ATTEMPT_TIMEOUT`, 90 s); a timeout is an `env` verdict, never a finding
 - A scenario exception is isolated the same way (`scenario crashed: …`): the remaining hypotheses still run, and a cancelled job is still cancelled (no swallowing)
