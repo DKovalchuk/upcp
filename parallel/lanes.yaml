@@ -43,6 +43,10 @@ lanes:
       - design/DESIGN-0036*
       - docs/ops/journal/race.md
       - docs/ops/race-hunting.md
+      # TASK-0222's own CI contract lived only under the perf glob; the hunt
+      # is the race lane's surface, so name it explicitly like its gate
+      # sibling (TASK-0220).
+      - tests/quality_gate/test_ci_race_hunt_contract.py
       # The contour's operator role and its three skills (TASK-0221). The
       # catalog itself stays with platform; these four files are the race
       # lane's own surface.
