@@ -62,9 +62,22 @@ def test_o4_flags_a_server_error_instead_of_a_conflict() -> None:
     assert "server error" in verdict.detail
 
 
-def test_o5_accepts_one_claim_and_forbidden_losers() -> None:
-    verdict = ORACLES["O5"]([_obs(200), _obs(403), _obs(409)])
+def test_o5_accepts_one_claim_and_conflicts() -> None:
+    """TASK-0220 D3: the claim contract knows 201/404/409/422 — 409 is the loser."""
+    verdict = ORACLES["O5"]([_obs(201), _obs(409), _obs(409)])
     assert verdict.ok, verdict.detail
+
+
+def test_o5_rejects_a_forbidden_loser() -> None:
+    """A 403 in the race is a broken authorization, not a conflict (D3).
+
+    Accepting 403 here would let "the second claimant was never allowed in"
+    masquerade as a correct single-owner outcome.
+    """
+    verdict = ORACLES["O5"]([_obs(201), _obs(403), _obs(409)])
+    assert not verdict.ok
+    assert not verdict.env
+    assert "403" in verdict.detail
 
 
 def test_o5_flags_two_successful_claims() -> None:

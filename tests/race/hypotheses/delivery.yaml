@@ -73,5 +73,3 @@ hypotheses:
     scenario: delivery_t6
     repeats: 5
     profile: nightly
-    # The claim flow needs an agent token; the scenario lands in TASK-0220.
-    enabled: false

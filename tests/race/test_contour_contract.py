@@ -17,6 +17,11 @@ TESTS_ROOT = Path(__file__).resolve().parents[1]
 if str(TESTS_ROOT) not in sys.path:
     sys.path.insert(0, str(TESTS_ROOT))
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# The repo root must precede `backend` on sys.path: `backend/tests/__init__.py`
+# makes the top-level name `tests` resolve to the backend suite, and then
+# `tests.quality_gate` below cannot be imported (same collision that forces
+# `race.*` instead of `tests.race`).
+sys.path.insert(0, str(REPO_ROOT))
 
 RACE_DIR = REPO_ROOT / "tests" / "race"
 

@@ -46,8 +46,13 @@ def o4_exactly_one_unique_create(observations: Sequence[Observation]) -> Verdict
 
 
 def o5_exactly_one_claim(observations: Sequence[Observation]) -> Verdict:
-    """O5: exactly one concurrent claim wins; the rest 409 or 403."""
-    return _exactly_one_winner(observations, label="O5", losers=(409, 403))
+    """O5: exactly one concurrent claim wins; the rest 409 (TASK-0220 D3).
+
+    The claim contract answers 201/404/409/422, so a 403 inside the race is
+    an unexpected status: it would let a broken authorization pass as a
+    conflict and hide the very defect the probe is looking for.
+    """
+    return _exactly_one_winner(observations, label="O5", losers=(409,))
 
 
 def _exactly_one_winner(
