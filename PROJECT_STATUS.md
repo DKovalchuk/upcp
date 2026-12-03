@@ -4,6 +4,14 @@ Updated: 2026-12-02
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Контур слит в develop и закрыл пустой слот T5 (2026-12-03)**: MR **!183**
+слит (`130054a`), контур в develop. Следом — `delivery-t5-component-double-submit`
+(SPEC-0036 §16, TASK-0272): 8 клиентов отправляют один payload компонента
+**без slug** за барьером и затем ретрай; ожидание — один 201 и остальные 409.
+Честная сборка `clean 0/5` (9 попыток), мутант без `conflict_on_unique` —
+`probabilistic bug 6/10` (1×500), значит проба чувствительна. Слот T5 в smoke
+закрыт: smoke покрывает T1/T4/T5. Таксономия — 10 проб.
+
 **T4 в identity — дюжина 500 вместо 409, найдено и починено (2026-12-02,
 TASK-0281, SPEC-0040 R6)**: проба `identity-t4-agent-name` (8 воркеров, одно
 имя) дала `bug (4/5)` — 7×500 вместо 409: `create_agent` делал `flush` без

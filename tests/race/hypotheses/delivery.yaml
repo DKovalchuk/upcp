@@ -92,3 +92,23 @@ hypotheses:
     scenario: delivery_t6
     repeats: 5
     profile: nightly
+
+  # TASK-0272 / SPEC-0036 §16: the T5 slot in the smoke profile. UPCP has no
+  # Idempotency-Key, so "one effect, one object" is checked on the unique key
+  # the server derives itself (component slug from name): the same payload is
+  # sent by eight clients and then retried once.
+  - id: delivery-t5-component-double-submit
+    class: T5
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects/{project_id}/components
+    provocation: >-
+      eight clients submit the same component payload without a slug behind a
+      barrier, and the same payload is retried afterwards
+    oracle: O4
+    expected: >-
+      exactly one component exists (one 201, every other attempt 409); a second
+      201 duplicates the effect and a 500 means the unique index leaked
+    scenario: delivery_t5_component_double_submit
+    repeats: 5
+    profile: smoke

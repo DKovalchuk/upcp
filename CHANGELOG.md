@@ -7,6 +7,13 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Race contour — T5 double submit fills the last empty smoke slot (TASK-0272)
+- New probe `delivery-t5-component-double-submit` (class T5, O4): eight clients post the same component payload **without a slug** behind a barrier, then the payload is retried once — exactly one 201 and the rest 409, one component
+- UPCP has no `Idempotency-Key`, so T5's observable contract is the unique key the server derives itself (slug from name); SPEC-0036 §16 records that boundary
+- Smoke now covers T1, T4 and T5 — the class set `PROFILE_CLASSES` has had since day one
+- Calibrated in both directions on the stand: honest `clean 0/5 (9 attempts)`, mutant with `conflict_on_unique` removed → `probabilistic bug 6/10 (1×500)`, so the probe is sensitive
+- Taxonomy: 10 probes (T1 ×4, T4 ×4, T5 ×1, T6 ×1); `tests/race`+`tests/quality_gate` 180 passed
+
 ### Identity — a duplicate agent name is 409, not 500 (TASK-0281, SPEC-0040 R6)
 - Found by the new `identity-t4-agent-name` probe: eight workers creating an agent with the same name produced **7×500 instead of 409** (`bug 4/5`), because `create_agent` flushed without mapping the unique violation
 - Fixed with `conflict_on_unique` around the flush (the TASK-0227/0290 pattern); no pre-check added — the unique index is the authority, a pre-check would be a TOCTOU of its own
