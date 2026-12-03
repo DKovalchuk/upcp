@@ -16,20 +16,18 @@ test.describe('Authentication', () => {
 
   test('login page has form inputs', async ({ page }) => {
     await page.goto('/login');
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(1000);
-    const inputs = page.locator('input');
-    const count = await inputs.count();
-    expect(count).toBeGreaterThanOrEqual(2);
+    // Auto-wait instead of a one-shot count(): the SPA renders after
+    // domcontentloaded, and a fixed 1s sleep read 0 inputs on a slow runner
+    // (2026-12-03, 1 failed of 155 in the develop gate).
+    await expect(page.locator('input').nth(1)).toBeVisible({ timeout: 10_000 });
+    expect(await page.locator('input').count()).toBeGreaterThanOrEqual(2);
   });
 
   test('login page has submit button', async ({ page }) => {
     await page.goto('/login');
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(1000);
-    const buttons = page.locator('button');
-    const count = await buttons.count();
-    expect(count).toBeGreaterThanOrEqual(1);
+    // Same anti-pattern as above: count() does not retry, so wait first.
+    await expect(page.locator('button').first()).toBeVisible({ timeout: 10_000 });
+    expect(await page.locator('button').count()).toBeGreaterThanOrEqual(1);
   });
 
   test('login page has password visibility toggle', async ({ page }) => {
