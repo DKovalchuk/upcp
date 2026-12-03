@@ -1,0 +1,56 @@
+# Identity area probes (SPEC-0040, TASK-0280).
+#
+# Two historical defects of the T1 class live here: gate 3296 (agent created,
+# token request answered 404) and TASK-0143 (fresh token invisible to the auth
+# path until commit). Both judge with O1 on exactly two observations.
+hypotheses:
+  - id: identity-t1-agent-then-token
+    class: T1
+    area: identity
+    method: POST
+    endpoint: /api/v1/agents
+    provocation: >-
+      create an agent through the web surface and immediately issue its first
+      API token from the same session
+    oracle: O1
+    expected: >-
+      the token request must answer 2xx for the agent created a moment earlier;
+      a 404/5xx means the agent row was not committed before the response
+      (gate 3296 class)
+    scenario: identity_t1_agent_then_token
+    repeats: 5
+    profile: smoke
+
+  - id: identity-t1-token-then-use
+    class: T1
+    area: identity
+    method: POST
+    endpoint: /api/v1/agents/{id}/tokens
+    provocation: >-
+      issue a fresh agent token and immediately call the agent surface with it
+    oracle: O1
+    expected: >-
+      the fresh key must authenticate the very next request (GET /agent/me 200);
+      a 401/404 means the token row is invisible to the auth path until commit
+      (TASK-0143 class)
+    scenario: identity_t1_token_then_use
+    repeats: 5
+    profile: smoke
+
+  # TASK-0281: the unique name is a real race. `create_agent` flushes without
+  # mapping the violation, so the losers used to surface as 500 (TASK-0227
+  # class, now in identity). Class T4 is in the smoke profile -> the gate sees it.
+  - id: identity-t4-agent-name
+    class: T4
+    area: identity
+    method: POST
+    endpoint: /api/v1/agents
+    provocation: >-
+      eight workers create an agent with the same name behind a barrier
+    oracle: O4
+    expected: >-
+      exactly one create wins and the rest get 409; a 500 means the unique index
+      leaked as an unhandled IntegrityError
+    scenario: identity_t4_agent_name
+    repeats: 5
+    profile: smoke

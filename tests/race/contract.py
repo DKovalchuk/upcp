@@ -16,13 +16,19 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Observation:
-    """One HTTP exchange as the client saw it."""
+    """One HTTP exchange as the client saw it.
+
+    ``check`` marks the role in a persistence probe (TASK-0298): ``write`` is
+    the call that must persist, ``readback`` is the proof it did. Oracles that
+    need the pairing refuse to guess when the tags are missing.
+    """
 
     method: str
     path: str
     status: int
     connection: str = "primary"
     detail: str = ""
+    check: str = ""
 
     @property
     def ok_status(self) -> bool:

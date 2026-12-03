@@ -7,6 +7,79 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Identity — a duplicate agent name is 409, not 500 (TASK-0281, SPEC-0040 R6)
+- Found by the new `identity-t4-agent-name` probe: eight workers creating an agent with the same name produced **7×500 instead of 409** (`bug 4/5`), because `create_agent` flushed without mapping the unique violation
+- Fixed with `conflict_on_unique` around the flush (the TASK-0227/0290 pattern); no pre-check added — the unique index is the authority, a pre-check would be a TOCTOU of its own
+- Regression test: `backend/tests/test_agent_create_commit.py::test_a_duplicate_agent_name_is_a_conflict_not_a_server_error` (red: IntegrityError, green: Conflict); backend 1760 passed
+- Probe after the fix: `clean 0/5 — exactly one winner among 8`; class T4 puts it in the merge-time smoke set
+- Taxonomy: 9 probes now (T1 ×4, T4 ×4, T6 ×1)
+
+### Race contour — identity area: agent → token probes (SPEC-0040, TASK-0280)
+- New area `identity`, two T1 probes reusing O1: `identity-t1-agent-then-token` (agent created, token issued immediately — the gate-3296 class) and `identity-t1-token-then-use` (fresh key must authenticate `GET /agent/me` — the TASK-0143 class); N chains behind a barrier, O1 judges the representative pair
+- Both are class T1, so the merge-time smoke set runs them; names are `race-id-*` and the raw key never leaves the header
+- Calibration was attempted and recorded honestly: an honest build is `clean 0/5`, but a mutant without `db.commit()` also stays `clean 0/5` — at 8 and even 50 workers. The window between the response and the teardown commit does not open in a single-process uvicorn, so these probes guard the endpoints, not the class; the class's primary guard remains the static audit (TASK-0211)
+- `docs/ops/race-taxonomy.md` now lists 8 probes (T1 ×4) and says where behavioural sensitivity is absent
+- New slot 280–289 for SPEC-0040; `tests/race`+`tests/quality_gate` 179 passed
+
+### Docs — the contour's own work is formalised as specs and designs (SPEC-0038/0039)
+- `specs/SPEC-0038-finding-delivery.md` + `design/DESIGN-0038-finding-delivery.md`: problem, goals, methods, contracts, R1–R7, AC1–AC7 with named tests, D1–D8, risks and rollback for the issue + Telegram delivery (TASK-0295)
+- `specs/SPEC-0039-contour-trust.md` + `design/DESIGN-0039-contour-trust.md`: noise floor, attempt timeout, failure isolation, run budget, oracle O6 and the weekly mutation canary — R1–R10, AC1–AC10, D1–D12 (TASK-0296…0299)
+- Both are retrospective: they record what was built, including the TDD deviation for TASK-0295 (tests after the module) instead of presenting it as red-first
+- Tasks 0295–0299 point at their spec and design; the in-task `## Design` stays as the as-built note; the lane registry claims the new spec/design paths
+
+### Race contour — taxonomy in the repo (TASK-0271)
+- `docs/ops/race-taxonomy.md`: classes T1–T15 and oracles O1–O13 with provocations, contracts, implemented probes, the coverage matrix and the recipe for adding a probe; the draft it came from was never committed, so probes kept re-inventing classes
+- O6's redefinition is recorded (persistence read-back, TASK-0298) and the draft's "no 5xx/timeout" invariant is folded into the shared rules; SPEC-0036 §15 points at the document
+- Two contract tests keep it honest: every hypothesis names a registered oracle and an existing scenario; the document describes the implemented oracles and classes
+- Runbook and `docs/INDEX.md` link the taxonomy; `tests/race`+`tests/quality_gate` 178 passed
+- Weekly canary schedule created (id 2, `17 4 * * 1` Europe/Moscow, `RACE_CANARY=1`) with the Maintainer token
+
+### Race contour — weekly mutation canary (TASK-0299)
+- `tests/race/canary.py`: `mutate` plants the "2xx without a persisted row" defect by anchor (a refactored handler fails loudly with "update the mutant"); `verify` judges a run as `--expect clean` (honest build) or `--expect bug` (mutant, strict — probabilistic does not count)
+- `race:hunt` gained the canary steps, guarded by `RACE_CANARY=1`, ordered after the honest run's log capture: honest check → mutate + restart → mutant check; a blind contour fails the job and sends a Telegram "canary did not fire" (best-effort)
+- Weekly schedule is an owner action (cron + `RACE_CANARY=1`); without the variable the command prints `canary: skipped`
+- Live proof on the stand: `canary[clean]: honest build: probe is green`, `canary[bug]: mutant: probe is red (bug)`; `tests/race`+`tests/quality_gate` 176 passed
+
+### Race contour — O6: a 2xx must be readable on the next request (TASK-0298)
+- New oracle `O6`: after a successful write the probe reads the object back by id; a 404/5xx readback means "success was not persisted", a non-2xx write means "nothing was created", and untagged observations are `env` (a probe bug, not a verdict)
+- `Observation` gains `check` (`write`/`readback`) so the oracle never guesses which call proved what
+- New hypothesis `delivery-t1-project-persisted` (T1, 8 workers, unique slugs): create a project, read it back immediately — class T1 puts it in the merge-time smoke set as well
+- Live calibration on the stand: `clean 0/5` on an honest build, `bug 5/5` on a mutant that answers 2xx and deletes the row — the phantom-success class (TASK-0293) is now caught black-box, without looking into Postgres
+- Runbook §4 documents all four oracles; `tests/race`+`tests/quality_gate` 163 passed
+
+### Race contour — one hung scenario no longer eats the night (TASK-0297)
+- Every probe attempt runs under `asyncio.wait_for` (`RACE_ATTEMPT_TIMEOUT`, 90 s); a timeout is an `env` verdict, never a finding
+- A scenario exception is isolated the same way (`scenario crashed: …`): the remaining hypotheses still run, and a cancelled job is still cancelled (no swallowing)
+- `RACE_RUN_BUDGET` (45 min) is checked before each hypothesis; past it no new probe starts, `findings.json` gets `outcome: budget_exhausted` plus `skipped_hypotheses`, and the run exits 0 without findings
+- A partial run is reported honestly: Telegram says what was not checked, files no issue; a finding confirmed before the budget still gets its issue, with a "partial run" note
+- Tests: 7 isolation tests (red first: 6 failed) — `tests/race`+`tests/quality_gate` 157 passed
+
+### Race contour — noise floor: a single violation is a lead, not a finding (TASK-0296)
+- `classify` now judges only conclusive attempts: `bug` = every conclusive attempt failed (≥2), `probabilistic bug` = ≥2 violations on ≥20 % of the sample, anything less (including 1/5) = `flake`; a run with no conclusive answer stays `env`
+- The first violation grows the sample in the same run: +5 repeats up to 10, at most two blocks; a clean or deterministically broken probe keeps its declared repeats
+- `flake` no longer creates a GitLab issue or a Telegram message, but stays in `findings.json`, the run log and the gate report
+- `reproducibility` counts real violations against attempts, and `detail` no longer reports a transport error while a real violation exists
+- Gates and the nightly now go red only on a reproduced violation; 16 classifier tests (red first: 10 failed) — `tests/race`+`tests/quality_gate` 150 passed
+
+### Race contour — a finding becomes a GitLab issue plus a human Telegram note (TASK-0295)
+- `tests/race/gitlab.py`: one open issue per fingerprint (`race-finding` + `<!-- race-fingerprint:… -->` marker); the body carries expected vs observed, the exact repro command, the evidence table, the app-log tail, the suspected layer, a fix checklist and the build (branch/commit/pipeline); `repro.sh`, `findings.json` and the log are uploaded and linked. A repeat run adds a note instead of a second issue
+- `tests/race/explain.py`: plain-language wording per class/oracle — what happened, why it matters, how to fix — so the owner does not need the run in head
+- `tests/race/notify.py`: the Telegram message is HTML (`parse_mode=HTML`), names the issue number, and stays silent on `clean`/`flake`; an `env` run speaks but files no issue
+- `tests/race/runner.py`: `findings.json` now records `provocation`/`expected`/`probe` and the run `context` (branch, commit, pipeline, job); new `--notify-run <dir>` replays a finished run
+- CI: notification runs as its own step **after** the app-log capture in `quality:gate` and `race:hunt`, so the issue ships the traceback of the failing run; delivery stays best-effort (`|| true`, exit code untouched)
+- Tests: 13 notify + 4 issue contract tests, updated gate/hunt CI contracts — `tests/race`+`tests/quality_gate` 134 passed
+
+### Race contour — T6 claim probe, Telegram alerts, two defects found and fixed (TASK-0220/0270/0292…0294)
+- T6 claim probe (`tests/race/scenarios/delivery_t6.py`): N distinct agents with N keys minted through `POST /agents` → `POST /agents/{id}/tokens` (scope `agent:workflow`, header `X-Agent-Token`), a control claim that separates `env` from a finding, one ready task, `asyncio.Barrier`; hypothesis enabled in the nightly profile
+- O5 tightened to `losers=(409,)` (D3): a 403 in the claim race is a broken authorization, not a conflict
+- Telegram notifications for the contour (`tests/race/notify.py`): a confirmed finding or an `env` run is a message; `clean`/`flake` stay silent; credentials reuse the perf bot (env → 0600 file); delivery is best-effort and never changes a verdict or exit code
+- The contour's unit tests (`tests/race/test_*.py`) now run in the gate's first step — a red oracle fails a merge instead of waiting for a live hunt
+- **TASK-0293 (found by T6)**: `NotificationTrigger` wrote `user_id='system'`, which the `notification.user_id → user_account` FK rejects; the swallowed flush error left the request transaction aborted, so `claim` answered 2xx while persisting nothing (0 claims, 8/8 "winners"). Fixed: undeliverable recipients are skipped, delivery failures stay inside a SAVEPOINT, and the caller's transaction is untouched
+- **TASK-0294 (found by T6)**: `WorkflowService.claim` lost the `uq_task_claim_active` race as an unhandled `UniqueViolation` → 500; now `conflict_on_unique` maps it to 409 (same class as TASK-0227 for slugs)
+- TASK-0292: `docs/contracts/db-schema.md` renders unique constraints (`Unique: \`uq_feature_project_slug\` (project_id, slug), \`slug\``), so a unique key missing from a model can no longer hide behind a "complete" dashboard
+- TASK-0270 closed with an amended AC2: the #661 root cause did not reproduce (0/1200) and no gate failed after TASK-0303; the 500 class is now observable (request_id + app logs + Telegram escalation) and the residual risk is documented
+- Evidence: T6 8/8 phantom wins → 4/5 × 500 → `clean 0/5` after both fixes; nightly 5/5 clean, smoke 4/4 clean; backend 1758 passed; red-first on all four new contracts
+
 ### Quality gate — performance assessment stage (SPEC-0035 / TASK-0212…0218)
 - `perf:verdict` (stage `quality`, advisory): deterministic per-merge verdict `improved|neutral|regressed|insufficient_data` from Locust repeats (median), a rolling reference (median of ≤5 prior runs, baseline fallback) and a noise guard `max(threshold, 2×MAD)`; nightly load runs through the same path with `profile=load`
 - History carry-forward via `perf-history.json` job artifact (no bot commits); `perf-verdict.{json,md}` retained 90 days

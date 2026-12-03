@@ -233,3 +233,24 @@ def test_explicit_past_expiry_rejected_422(db_pair) -> None:
         {"a": agent["id"], "n": "ttl-past"},
     ), "a rejected issuance must not persist a row"
     session_a.close()
+
+
+def test_a_duplicate_agent_name_is_a_conflict_not_a_server_error(db_pair) -> None:
+    """TASK-0281 (SPEC-0040 R6): the unique index must surface as 409.
+
+    Two creates with the same name: the second one trips `uq_agent_name` at
+    flush. Without `conflict_on_unique` that is an unhandled IntegrityError and
+    the client saw 500 (race probe `identity-t4-agent-name`: 7×500 instead of
+    409). Sequential reach is enough — concurrency only widens the same hole.
+    """
+    from app.shared.errors import Conflict
+
+    engine_a, _ = db_pair
+    cu = _seed_user(engine_a)
+    session_a = Session(engine_a, expire_on_commit=False)
+
+    create_agent(AgentCreate(name="dup-agent"), cu, session_a)
+
+    with pytest.raises(Conflict):
+        create_agent(AgentCreate(name="dup-agent"), cu, session_a)
+    session_a.close()

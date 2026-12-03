@@ -17,6 +17,11 @@ TESTS_ROOT = Path(__file__).resolve().parents[1]
 if str(TESTS_ROOT) not in sys.path:
     sys.path.insert(0, str(TESTS_ROOT))
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# The repo root must precede `backend` on sys.path: `backend/tests/__init__.py`
+# makes the top-level name `tests` resolve to the backend suite, and then
+# `tests.quality_gate` below cannot be imported (same collision that forces
+# `race.*` instead of `tests.race`).
+sys.path.insert(0, str(REPO_ROOT))
 
 RACE_DIR = REPO_ROOT / "tests" / "race"
 
@@ -31,13 +36,27 @@ def test_runner_exposes_smoke_and_nightly_profiles() -> None:
 
 
 def test_oracle_registry_covers_visibility_uniqueness_and_claim() -> None:
-    """TASK-0219/0220: verdicts come from code oracles, never from the model."""
+    """TASK-0219/0220/0298: verdicts come from code oracles, never from the model."""
     oracles = RACE_DIR / "oracles.py"
     assert oracles.exists(), "missing tests/race/oracles.py (TASK-0219)"
     from race.oracles import ORACLES
 
-    for name in ("O1", "O4", "O5"):
+    for name in ("O1", "O4", "O5", "O6"):
         assert name in ORACLES, f"oracle {name} is not registered"
+
+
+def test_the_persistence_probe_is_wired_end_to_end() -> None:
+    """TASK-0298: the phantom-success probe must run and tag its observations."""
+    hypotheses = (RACE_DIR / "hypotheses" / "delivery.yaml").read_text(encoding="utf-8")
+    assert "delivery-t1-project-persisted" in hypotheses
+    assert "oracle: O6" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "delivery_t1_project_persisted.py"
+    assert scenario.is_file(), "missing the read-back scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert 'check="write"' in body and 'check="readback"' in body, (
+        "O6 refuses to guess: the probe must tag the write and the read-back"
+    )
 
 
 def test_delivery_hypotheses_are_declared_as_versioned_knowledge() -> None:
@@ -53,6 +72,63 @@ def test_race_marker_is_registered_in_pytest() -> None:
     """TASK-0219: probes must be selectable without running the whole suite."""
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"race:' in pyproject or "'race:" in pyproject, "pytest marker 'race' is not registered"
+
+
+def test_every_hypothesis_names_a_registered_oracle_and_an_existing_scenario() -> None:
+    """The taxonomy is only real if the YAML agrees with the code (TASK-0299+).
+
+    A typo in `oracle:` or `scenario:` would turn a probe into a crash or an
+    `env`; it must fail here instead.
+    """
+    from race.oracles import ORACLES
+    from race.runner import load_hypotheses
+
+    hypotheses = load_hypotheses()
+    assert hypotheses, "no hypotheses loaded"
+    for hypothesis in hypotheses:
+        assert hypothesis.oracle in ORACLES, (
+            f"{hypothesis.id} names oracle {hypothesis.oracle!r}, which is not registered"
+        )
+        scenario = RACE_DIR / "scenarios" / f"{hypothesis.scenario}.py"
+        assert scenario.is_file(), f"{hypothesis.id} points at missing {scenario.name}"
+
+
+def test_the_taxonomy_document_exists_and_names_the_implemented_oracles() -> None:
+    """Draft knowledge must live in the repo, not in a stash (TASK-0299 follow-up)."""
+    taxonomy = REPO_ROOT / "docs" / "ops" / "race-taxonomy.md"
+    assert taxonomy.is_file(), "docs/ops/race-taxonomy.md is missing"
+    text = taxonomy.read_text(encoding="utf-8")
+    for oracle in ("O1", "O4", "O5", "O6"):
+        assert f"| {oracle} |" in text, f"taxonomy does not describe {oracle}"
+    for klass in ("T1", "T2", "T6", "T15"):
+        assert f"| {klass} |" in text, f"taxonomy does not describe {klass}"
+
+
+def test_identity_probes_are_wired() -> None:
+    """SPEC-0040/TASK-0280: the identity area must have its two chains.
+
+    `agent → token` guards the gate-3296 class (404 right after create) and
+    `token → use` guards TASK-0143 (the row is invisible to the auth path
+    until committed). Both judge with the existing O1; no new oracle.
+    """
+    hypotheses = RACE_DIR / "hypotheses" / "identity.yaml"
+    assert hypotheses.is_file(), "missing tests/race/hypotheses/identity.yaml"
+    text = hypotheses.read_text(encoding="utf-8")
+    for probe in ("identity-t1-agent-then-token", "identity-t1-token-then-use"):
+        assert probe in text, f"hypothesis {probe} is not declared"
+    assert "class: T1" in text and "oracle: O1" in text
+
+    # TASK-0281: the unique-name race lives in the same file, judged by O4.
+    assert "identity-t4-agent-name" in text
+    assert "class: T4" in text and "oracle: O4" in text
+
+    for scenario in (
+        "identity_t1_agent_then_token",
+        "identity_t1_token_then_use",
+        "identity_t4_agent_name",
+    ):
+        path = RACE_DIR / "scenarios" / f"{scenario}.py"
+        assert path.is_file(), f"missing scenario {path.name}"
 
 
 def test_quality_gate_aggregates_the_race_suite() -> None:

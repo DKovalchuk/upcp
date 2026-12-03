@@ -1,5 +1,5 @@
 ---
-last_verified: 2efe698b6383a5477b3a49cd43198fb30b7192ab
+last_verified: e7ae9e45fa8b590eba50da024d02f2eaa9591089
 source: SQLAlchemy metadata of app.main (authoritative over alembic/env.py)
 ---
 
@@ -58,6 +58,8 @@ Indexes: `ix_agent_inbox_event_agent_id`, `ix_agent_inbox_event_created_at`
 | resource | VARCHAR(50) | no |  | — |
 | created_at | DATETIME | no |  | — |
 
+Unique: (action, resource)
+
 ## iam_role
 
 | Column | Type | Nullable | PK | FK |
@@ -66,6 +68,8 @@ Indexes: `ix_agent_inbox_event_agent_id`, `ix_agent_inbox_event_created_at`
 | name | VARCHAR(100) | no |  | — |
 | scope | VARCHAR(20) | no |  | — |
 | created_at | DATETIME | no |  | — |
+
+Unique: `name`
 
 ## notification
 
@@ -108,6 +112,8 @@ Indexes: `ix_notification_channel_active`, `ix_notification_channel_type`
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
 
+Unique: `slug`
+
 ## project
 
 | Column | Type | Nullable | PK | FK |
@@ -119,6 +125,8 @@ Indexes: `ix_notification_channel_active`, `ix_notification_channel_type`
 | status | VARCHAR(50) | no |  | — |
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
+
+Unique: `slug`
 
 ## user_account
 
@@ -138,6 +146,8 @@ Indexes: `ix_notification_channel_active`, `ix_notification_channel_type`
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
 
+Unique: `email`
+
 ## agent
 
 | Column | Type | Nullable | PK | FK |
@@ -149,6 +159,8 @@ Indexes: `ix_notification_channel_active`, `ix_notification_channel_type`
 | created_by | VARCHAR(36) | yes |  | user_account.id |
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
+
+Unique: `name`
 
 ## component
 
@@ -162,6 +174,8 @@ Indexes: `ix_notification_channel_active`, `ix_notification_channel_type`
 | status | VARCHAR(50) | no |  | — |
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
+
+Unique: `uq_component_project_slug` (project_id, slug)
 
 ## git_provider
 
@@ -185,6 +199,8 @@ Indexes: `ix_notification_channel_active`, `ix_notification_channel_type`
 | org_id | VARCHAR(36) | yes |  | organization.id |
 | project_id | VARCHAR(36) | yes |  | — |
 | created_at | DATETIME | no |  | — |
+
+Unique: (user_id, role_id, org_id)
 
 Indexes: `ix_iam_role_binding_org_id`, `ix_iam_role_binding_role_id`, `ix_iam_role_binding_user_id`
 
@@ -219,6 +235,8 @@ Indexes: `ix_login_audit_action`, `ix_login_audit_created_at`, `ix_login_audit_u
 | org_id | VARCHAR(36) | no |  | organization.id |
 | role | VARCHAR(50) | no |  | — |
 | created_at | DATETIME | no |  | — |
+
+Unique: (user_id, org_id)
 
 Indexes: `ix_membership_org_id`, `ix_membership_org_user`, `ix_membership_user_id`
 
@@ -290,6 +308,8 @@ Indexes: `ix_agent_token_agent_id`, `ix_agent_token_token_hash`
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
 
+Unique: `uq_feature_project_slug` (project_id, slug)
+
 ## git_branch
 
 | Column | Type | Nullable | PK | FK |
@@ -338,6 +358,8 @@ Indexes: `ix_agent_token_agent_id`, `ix_agent_token_token_hash`
 | status | VARCHAR(50) | no |  | — |
 | created_at | DATETIME | no |  | — |
 | updated_at | DATETIME | no |  | — |
+
+Unique: `uq_module_component_slug` (component_id, slug)
 
 ## task
 
@@ -467,6 +489,8 @@ Indexes: `uq_task_claim_active`
 | task_id | VARCHAR(36) | no |  | task.id |
 | blocked_by_task_id | VARCHAR(36) | no |  | task.id |
 | created_at | DATETIME | no |  | — |
+
+Unique: `uq_task_dependency_pair` (task_id, blocked_by_task_id)
 
 ## evidence
 

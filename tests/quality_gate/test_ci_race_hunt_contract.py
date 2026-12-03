@@ -80,8 +80,12 @@ def test_the_verdict_is_not_masked(job: dict) -> None:
     script = _script(job)
     assert 'echo "RC_RACE=$RC_RACE' in script
     assert "exit $RC_RACE" in script
-    runner_lines = [line for line in script.splitlines() if "tests/race/runner.py" in line]
-    assert runner_lines and all("|| true" not in line for line in runner_lines)
+    runner_lines = [
+        line for line in script.splitlines() if "tests/race/runner.py --profile" in line
+    ]
+    assert runner_lines and all("|| true" not in line for line in runner_lines), (
+        "the verdict run itself must never be masked"
+    )
     assert job["allow_failure"] is True, "a nightly must not block the pipeline"
 
 
@@ -98,6 +102,39 @@ def test_hunt_builds_its_own_stack(ci: dict, job: dict) -> None:
     own, gate = _env_file(".env.race-ci"), _env_file(".env.ci")
     for key in ("UPCP_PORT_BACKEND", "UPCP_PORT_POSTGRES", "UPCP_PORT_REDIS", "UPCP_PORT_FRONTEND"):
         assert own[key] != gate[key], f"{key} collides with the gate stack"
+
+
+def test_hunt_notifies_after_the_logs(job: dict) -> None:
+    """TASK-0295: the issue ships the app log of the failing run, so the log is
+    captured first and the runner is asked to notify about that exact run."""
+    script = _script(job)
+    assert "--notify-run" in script
+    assert script.index("app > tests/race/results/app-hunt.log") < script.index("--notify-run")
+    runner_lines = [
+        line for line in script.splitlines() if "tests/race/runner.py --profile" in line
+    ]
+    assert runner_lines and all("--notify" not in line for line in runner_lines), (
+        "notifying inside the run would create the issue before its log exists"
+    )
+    assert "RACE_APP_LOG=tests/race/results/app-hunt.log" in script
+
+
+def test_the_weekly_canary_is_guarded_and_ordered(job: dict) -> None:
+    """TASK-0299: a blind contour looks like a green night, so once a week the
+    hunt plants a known defect and requires both halves of the calibration."""
+    script = _script(job)
+    guard = script.index('[ "$RACE_CANARY" = "1" ]')
+    honest = script.index("--expect clean")
+    mutate = script.index("canary.py mutate")
+    mutant = script.index("--expect bug --notify")
+    assert guard < honest < mutate < mutant, (
+        "order must be: honest check → mutate → mutant check"
+    )
+    assert script.index("app > tests/race/results/app-hunt.log") < mutate, (
+        "mutating before the honest log capture would poison the finding's app log"
+    )
+    assert "docker compose --env-file .env.race-ci restart app" in script
+    assert "RACE_CANARY != 1" in script, "a normal nightly must skip the canary"
 
 
 def test_hunt_stays_inside_the_hour_and_keeps_its_artifacts(job: dict) -> None:

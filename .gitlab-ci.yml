@@ -567,7 +567,10 @@ quality:gate:
       python -c "import httpx, pytest, yaml, locust"
   script:
     # ── 1. reporter unit tests (TDD'd in-repo) + compose config sanity ──
-    - python -m pytest tests/quality_gate -o addopts= -o pythonpath= -q
+    # tests/race joins here: the contour's oracles and scenario contracts are
+    # pure unit tests, but live outside every other job — without this line a
+    # red oracle would only be found by a live hunt (TASK-0220).
+    - python -m pytest tests/quality_gate tests/race -o addopts= -o pythonpath= -q
     - docker compose --env-file .env.ci config --quiet
     # ── 2. ephemeral stack from THIS commit (images rebuilt; layer cache on the shared daemon) ──
     # A cancelled gate skips after_script and leaves upcp-test-ci-* running;
@@ -652,6 +655,16 @@ quality:gate:
         docker compose --env-file .env.ci logs --no-color --tail 2000 app db \
           > "tests/quality_gate/results/app-${CI_JOB_ID}.log" 2>&1 || true
         echo "app logs captured: tests/quality_gate/results/app-${CI_JOB_ID}.log"
+      fi
+    # ── 4c. owner notification (TASK-0295) ──
+    # Deliberately AFTER the log capture: the issue's value is that an agent
+    # gets the traceback (request_id included) without rerunning anything.
+    # A clean run is a no-op; delivery is best-effort (`|| true`).
+    - |
+      RUN_DIR=$(ls -1dt tests/race/results/*/ 2>/dev/null | head -1)
+      if [ -n "$RUN_DIR" ]; then
+        RACE_APP_LOG="tests/quality_gate/results/app-${CI_JOB_ID}.log" \
+          python tests/race/runner.py --notify-run "${RUN_DIR%/}" || true
       fi
     # ── 5. aggregate report (artifact) + gate verdict ──
     - python tests/quality_gate/aggregate.py --results-root tests --out-dir . --profile "$QUALITY_PROFILE"
@@ -1212,10 +1225,59 @@ race:hunt:
     - RC_RACE=0
     - python tests/race/runner.py --profile "$RACE_PROFILE" --report > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
     - tail -n 60 /tmp/race_hunt.log
+    # artifacts first, then the owner: the issue must carry the app log of the
+    # very run that failed (TASK-0295), so logs are captured before notifying.
+    - docker compose --env-file .env.race-ci logs --tail 2000 app > tests/race/results/app-hunt.log 2>&1 || true
+    - |
+      RUN_DIR=$(ls -1dt tests/race/results/*/ 2>/dev/null | head -1)
+      if [ -n "$RUN_DIR" ]; then
+        RACE_APP_LOG=tests/race/results/app-hunt.log \
+          python tests/race/runner.py --notify-run "${RUN_DIR%/}" || true
+      fi
+    # ── weekly mutation canary (TASK-0299) ──
+    # A blind contour looks exactly like a green night, so once a week the
+    # weekly schedule sets RACE_CANARY=1 and the job plants a known defect:
+    # the probe must be green on the honest build and red on the mutant.
+    # Deliberately after the honest run's logs and notification, so the app
+    # log in a finding is never from the mutated process.
+    - |
+      if [ "$RACE_CANARY" = "1" ]; then
+        echo "── canary: honest build ──"
+        python tests/race/runner.py --profile nightly --only delivery-t1-project-persisted \
+          --report > /tmp/canary_honest.log 2>&1 || true
+        tail -n 5 /tmp/canary_honest.log
+        HONEST_DIR=$(ls -1dt tests/race/results/*/ | head -1)
+        python tests/race/canary.py verify "${HONEST_DIR%/}" --expect clean || exit 1
+
+        echo "── canary: mutant (2xx without a persisted row) ──"
+        docker compose --env-file .env.race-ci cp app:/app/app/projects/service.py /tmp/canary-service.py
+        python tests/race/canary.py mutate /tmp/canary-service.py || exit 2
+        docker compose --env-file .env.race-ci cp /tmp/canary-service.py app:/app/app/projects/service.py
+        docker compose --env-file .env.race-ci restart app
+        healthy=0
+        for i in $(seq 1 40); do
+          if docker compose --env-file .env.race-ci exec -T app python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)" 2>/dev/null; then
+            healthy=1; break
+          fi
+          sleep 3
+        done
+        if [ "$healthy" -ne 1 ]; then
+          echo "ERROR: mutant stack never became healthy"
+          docker compose --env-file .env.race-ci logs --tail 100 app || true
+          exit 2
+        fi
+        python tests/race/runner.py --profile nightly --only delivery-t1-project-persisted \
+          --report > /tmp/canary_mutant.log 2>&1 || true
+        tail -n 5 /tmp/canary_mutant.log
+        MUTANT_DIR=$(ls -1dt tests/race/results/*/ | head -1)
+        python tests/race/canary.py verify "${MUTANT_DIR%/}" --expect bug --notify || exit 1
+        echo "canary: OK — green on the honest build, red on the mutant"
+      else
+        echo "canary: skipped (RACE_CANARY != 1)"
+      fi
     - echo "RC_RACE=$RC_RACE (0 clean, 1 confirmed finding, 2 could not run)"
     - exit $RC_RACE
   after_script:
-    - docker compose --env-file .env.race-ci logs --tail 200 app > tests/race/results/app-hunt.log 2>&1 || true
     - docker compose --env-file .env.race-ci down -v --remove-orphans || true
   artifacts:
     when: always

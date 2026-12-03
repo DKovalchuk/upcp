@@ -46,8 +46,13 @@ def o4_exactly_one_unique_create(observations: Sequence[Observation]) -> Verdict
 
 
 def o5_exactly_one_claim(observations: Sequence[Observation]) -> Verdict:
-    """O5: exactly one concurrent claim wins; the rest 409 or 403."""
-    return _exactly_one_winner(observations, label="O5", losers=(409, 403))
+    """O5: exactly one concurrent claim wins; the rest 409 (TASK-0220 D3).
+
+    The claim contract answers 201/404/409/422, so a 403 inside the race is
+    an unexpected status: it would let a broken authorization pass as a
+    conflict and hide the very defect the probe is looking for.
+    """
+    return _exactly_one_winner(observations, label="O5", losers=(409,))
 
 
 def _exactly_one_winner(
@@ -75,8 +80,41 @@ def _exactly_one_winner(
     return Verdict(False, f"{label}: {len(winners)} winners among {len(observations)}")
 
 
+def o6_success_then_visible(observations: Sequence[Observation]) -> Verdict:
+    """O6: a 2xx write must be readable on the next request (TASK-0298).
+
+    The class that bit the contour itself: claim answered 2xx eight times and
+    persisted nothing (TASK-0293). Codes alone look healthy — only a read-back
+    shows the write is gone. A non-2xx write is a violation here because the
+    probe uses unique ids, so a create cannot legitimately conflict; untagged
+    observations or a missing read-back are a probe bug (`env`), never a
+    product verdict.
+    """
+    writes = [o for o in observations if o.check == "write"]
+    readbacks = [o for o in observations if o.check == "readback"]
+    if not writes:
+        return Verdict(False, "O6: the probe tagged no write observation", env=True)
+    failed = [o for o in writes if not o.ok_status]
+    if failed:
+        o = failed[0]
+        return Verdict(False, f"O6: {o.method} {o.path} answered {o.status} — nothing was created")
+    if not readbacks:
+        return Verdict(False, "O6: a 2xx write was never read back", env=True)
+    broken = [o for o in readbacks if not o.ok_status]
+    if broken:
+        o = broken[0]
+        suffix = f" ({o.detail})" if o.detail else ""
+        return Verdict(
+            False,
+            f"O6: {len(writes)} write(s) answered 2xx, but {o.method} {o.path} "
+            f"answered {o.status} — success was not persisted{suffix}",
+        )
+    return Verdict(True, f"O6: every 2xx write is readable ({len(readbacks)}/{len(writes)})")
+
+
 ORACLES: dict[str, Oracle] = {
     "O1": o1_created_row_is_visible,
     "O4": o4_exactly_one_unique_create,
     "O5": o5_exactly_one_claim,
+    "O6": o6_success_then_visible,
 }

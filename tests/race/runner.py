@@ -18,6 +18,7 @@ import hashlib
 import importlib
 import json
 import os
+import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(RACE_ROOT.parent))
 
 from race.contract import Observation, RunContext, Verdict  # noqa: E402
+from race.notify import notify_report  # noqa: E402
 from race.oracles import ORACLES  # noqa: E402
 from race.scenarios._auth import authenticate  # noqa: E402
 
@@ -45,6 +47,32 @@ PROFILE_CLASSES: dict[str, frozenset[str] | None] = {
 CONFIRMED_VERDICTS = frozenset({"bug", "probabilistic bug"})
 SEVERITY = {"T1": "high", "T4": "high", "T5": "medium", "T6": "high", "T7": "high"}
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "app", "nginx"})
+# TASK-0296: a single violation is a lead. Grow the sample to ten before
+# calling a probabilistic bug; never extend a deterministic failure.
+MIN_EVIDENCE = 10
+EXTENSION_BLOCK = 5
+MAX_EXTENSIONS = 2
+# TASK-0297: one hung scenario must not eat the night. A probe attempt gets
+# 90 s; the run gets 45 min, leaving the hour-long job enough for the stack.
+ATTEMPT_TIMEOUT_S = 90.0
+RUN_BUDGET_S = 2700.0
+
+
+def _env_seconds(name: str, default: float) -> float:
+    raw = (os.environ.get(name) or "").strip()
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+def attempt_timeout() -> float:
+    return _env_seconds("RACE_ATTEMPT_TIMEOUT", ATTEMPT_TIMEOUT_S)
+
+
+def run_budget() -> float:
+    return _env_seconds("RACE_RUN_BUDGET", RUN_BUDGET_S)
 
 
 @dataclass(frozen=True)
@@ -81,6 +109,9 @@ class Finding:
     detail: str
     repro_path: str
     suspected_layer: str = "unknown"
+    provocation: str = ""
+    expected: str = ""
+    probe: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -95,6 +126,11 @@ class Finding:
             "detail": self.detail,
             "repro_path": self.repro_path,
             "suspected_layer": self.suspected_layer,
+            # Kept for the issue body: an agent must not have to read the
+            # harness to learn what was provoked and what was expected.
+            "provocation": self.provocation,
+            "expected": self.expected,
+            "probe": self.probe,
         }
 
 
@@ -126,24 +162,45 @@ def load_hypotheses(area: str | None = None) -> list[Hypothesis]:
 
 
 def classify(verdicts: list[Verdict]) -> str:
-    """A confirmed violation outranks environment noise.
+    """Judge on conclusive attempts, and do not speak about a single hit.
 
-    One flaky repeat must not turn a reproduced 500 into `env` (observed
-    2026-11-16 during the T1 calibration); env wins only when nothing was
-    violated.
+    Five repeats are too few to tell a rare defect from a stand hiccup
+    (TASK-0296): one violation is a lead, not a finding. `bug` still means
+    "no conclusive attempt survived"; `probabilistic bug` needs a reproduced
+    violation (>=2) on at least a fifth of the conclusive sample. Environment
+    failures never count as violations, but they do not hide a real one.
     """
-    if not verdicts:
+    conclusive = [v for v in verdicts if not v.env]
+    if not conclusive:
         return "env"
-    violated = [v for v in verdicts if not v.ok and not v.env]
-    if violated:
-        if len(violated) == len(verdicts):
-            return "bug"
-        if len(violated) * 5 >= len(verdicts):
-            return "probabilistic bug"
-        return "flake"
-    if any(v.env for v in verdicts):
-        return "env"
-    return "clean"
+    violations = [v for v in conclusive if not v.ok]
+    if not violations:
+        return "clean"
+    if len(violations) == len(conclusive):
+        # Two consecutive failures are a broken contract; one is a lead.
+        return "bug" if len(conclusive) >= 2 else "flake"
+    if len(violations) >= 2 and len(violations) * 5 >= len(conclusive):
+        return "probabilistic bug"
+    return "flake"
+
+
+def needs_more_evidence(verdicts: list[Verdict]) -> bool:
+    """A first violation buys more repeats: the sample decides, not the hunch."""
+    conclusive = [v for v in verdicts if not v.env]
+    violations = [v for v in conclusive if not v.ok]
+    if not violations:
+        return False
+    if len(violations) == len(conclusive) and len(conclusive) >= 2:
+        return False  # already deterministic — proof needs no more attempts
+    return len(conclusive) < MIN_EVIDENCE
+
+
+def _detail_and_rate(verdicts: list[Verdict]) -> tuple[str, str]:
+    """Human-facing detail and rate: real violations, never transport noise."""
+    real = [v for v in verdicts if not v.ok and not v.env]
+    candidates = real or [v for v in verdicts if not v.ok] or verdicts
+    detail = candidates[0].detail if candidates else "no observations"
+    return detail, f"{len(real)}/{len(verdicts)}"
 
 
 async def _scenario_run(name: str, client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:
@@ -160,20 +217,52 @@ def _ensure_local(url: str) -> None:
         )
 
 
+async def _judge(
+    hypothesis: Hypothesis, ctx: RunContext, attempt, *, timeout: float
+) -> list[Verdict]:
+    """Collect verdicts until the sample can judge, or the extension cap is hit.
+
+    The first violation extends the run by ``EXTENSION_BLOCK`` repeats, up to
+    ``MAX_EXTENSIONS`` times (TASK-0296). A clean probe and a deterministically
+    broken one keep their declared repeats: neither needs more attempts.
+
+    Every attempt is bounded by ``timeout`` and isolated (TASK-0297): a hung
+    scenario and a broken scenario both become `env` verdicts, so the remaining
+    hypotheses still run. Cancellation is deliberately not swallowed — it means
+    the job itself was stopped.
+    """
+    verdicts: list[Verdict] = []
+    target = ctx.retries_for(hypothesis.repeats, hypothesis.profile)
+    extensions = 0
+    while True:
+        while len(verdicts) < target:
+            try:
+                verdicts.append(await asyncio.wait_for(attempt(), timeout))
+            except TimeoutError:
+                verdicts.append(Verdict(False, f"timeout after {timeout:g}s", env=True))
+            except Exception as exc:  # noqa: BLE001 — a broken scenario is env, not a verdict
+                verdicts.append(Verdict(False, f"scenario crashed: {exc!r}", env=True))
+        if not needs_more_evidence(verdicts) or extensions >= MAX_EXTENSIONS:
+            return verdicts
+        target += EXTENSION_BLOCK
+        extensions += 1
+
+
 async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path) -> Finding:
     oracle = ORACLES[hypothesis.oracle]
-    verdicts: list[Verdict] = []
     async with httpx.AsyncClient(base_url=ctx.base_url, timeout=30.0) as client:
-        for _ in range(ctx.retries_for(hypothesis.repeats, hypothesis.profile)):
+
+        async def attempt() -> Verdict:
             try:
                 observations = await _scenario_run(hypothesis.scenario, client, ctx)
             except httpx.HTTPError as exc:
-                verdicts.append(Verdict(False, f"transport error: {exc}", env=True))
-                continue
-            verdicts.append(oracle(observations))
+                return Verdict(False, f"transport error: {exc}", env=True)
+            return oracle(observations)
+
+        verdicts = await _judge(hypothesis, ctx, attempt, timeout=attempt_timeout())
+
     verdict = classify(verdicts)
-    violated = [v for v in verdicts if not v.ok]
-    detail = violated[0].detail if violated else verdicts[0].detail
+    detail, reproducibility = _detail_and_rate(verdicts)
     repro = run_dir / f"{hypothesis.id}-repro.sh"
     repro.write_text(
         "#!/usr/bin/env bash\n"
@@ -191,11 +280,14 @@ async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path)
         area=hypothesis.area,
         endpoint=hypothesis.endpoint,
         oracle=hypothesis.oracle,
-        reproducibility=f"{len(violated)}/{len(verdicts)}",
+        reproducibility=reproducibility,
         verdict=verdict,
         severity=SEVERITY.get(hypothesis.klass, "medium"),
         detail=detail,
         repro_path=str(repro.relative_to(REPO_ROOT)),
+        provocation=hypothesis.provocation.strip(),
+        expected=hypothesis.expected.strip(),
+        probe=hypothesis.id,
     )
 
 
@@ -208,7 +300,7 @@ async def health_ok(ctx: RunContext) -> bool:
     return response.status_code == 200
 
 
-async def run(profile: str, area: str | None, only: str | None) -> int:
+async def run(profile: str, area: str | None, only: str | None, notify: bool = False) -> int:
     base_url = os.environ.get("RACE_BASE_URL", "http://localhost:3072")
     _ensure_local(base_url)
     ctx = RunContext(
@@ -224,7 +316,16 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
     started = time.monotonic()
 
     if not await health_ok(ctx):
-        _write_report(run_dir, run_id, profile, [], 0.0)
+        _write_report(
+            run_dir,
+            run_id,
+            profile,
+            [],
+            0.0,
+            outcome="stand_unhealthy",
+            base_url=base_url,
+            notify=notify,
+        )
         print(f"env: stand {base_url} is not healthy; report written, nothing provoked")
         return 2
 
@@ -232,7 +333,16 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
         async with httpx.AsyncClient(base_url=ctx.base_url, timeout=30.0) as client:
             await authenticate(client, ctx)
     except (httpx.HTTPError, KeyError) as exc:
-        _write_report(run_dir, run_id, profile, [], 0.0)
+        _write_report(
+            run_dir,
+            run_id,
+            profile,
+            [],
+            0.0,
+            outcome="auth_failed",
+            base_url=base_url,
+            notify=notify,
+        )
         print(f"env: authentication failed ({exc}); report written, nothing provoked")
         return 2
 
@@ -244,45 +354,161 @@ async def run(profile: str, area: str | None, only: str | None) -> int:
     ]
     if not selected:
         print(f"no hypotheses selected for profile={profile} area={area} only={only}")
-        _write_report(run_dir, run_id, profile, [], 0.0)
+        _write_report(
+            run_dir,
+            run_id,
+            profile,
+            [],
+            0.0,
+            outcome="no_hypotheses",
+            base_url=base_url,
+            notify=notify,
+        )
         return 0
 
     findings: list[Finding] = []
-    for hypothesis in selected:
+    skipped: list[str] = []
+    budget = run_budget()
+    for index, hypothesis in enumerate(selected):
+        if time.monotonic() - started > budget:
+            # SPEC-0036 §2.4: no new hypothesis starts past the budget; the
+            # report says which ones were not checked instead of looking whole.
+            skipped = [h.id for h in selected[index:]]
+            print(
+                f"WARN: run budget {budget:.0f}s exceeded; "
+                f"{len(skipped)} hypothesis(es) not started"
+            )
+            break
         finding = await run_hypothesis(hypothesis, ctx, run_dir)
         findings.append(finding)
         print(f"{hypothesis.id}: {finding.verdict} ({finding.reproducibility}) — {finding.detail}")
 
     duration = time.monotonic() - started
-    _write_report(run_dir, run_id, profile, findings, duration)
+    _write_report(
+        run_dir,
+        run_id,
+        profile,
+        findings,
+        duration,
+        outcome="budget_exhausted" if skipped else "ran",
+        base_url=base_url,
+        skipped=skipped,
+        notify=notify,
+    )
     confirmed = [f for f in findings if f.verdict in CONFIRMED_VERDICTS]
     return 1 if confirmed else 0
 
 
 def _write_report(
-    run_dir: Path, run_id: str, profile: str, findings: list[Finding], duration: float
-) -> None:
+    run_dir: Path,
+    run_id: str,
+    profile: str,
+    findings: list[Finding],
+    duration: float,
+    *,
+    outcome: str = "ran",
+    base_url: str = "",
+    skipped: list[str] | None = None,
+    notify: bool = False,
+) -> dict:
     payload = {
         "run_id": run_id,
         "profile": profile,
         "started_at": run_id.split("-")[0],
         "duration_s": round(duration, 2),
+        "outcome": outcome,
+        "base_url": base_url,
         "tokens_used": None,
+        "context": run_context(),
+        "skipped_hypotheses": skipped or [],
         "findings": [f.as_dict() for f in findings],
     }
     (run_dir / "findings.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    if notify:
+        _notify(payload, run_dir)
+    return payload
+
+
+def run_context() -> dict[str, str]:
+    """Build identity for the issue body: CI first, git as the local fallback."""
+
+    def _git(*args: str) -> str:
+        try:
+            result = subprocess.run(  # noqa: S603 — fixed argv, no shell
+                ["git", "-c", "safe.directory=*", *args],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=True,
+            )
+            return result.stdout.strip()
+        except Exception:  # noqa: BLE001 — context is cosmetic, never fatal
+            return ""
+
+    return {
+        "branch": os.environ.get("CI_COMMIT_REF_NAME") or _git("branch", "--show-current"),
+        "commit": os.environ.get("CI_COMMIT_SHA") or _git("rev-parse", "HEAD"),
+        "pipeline_id": os.environ.get("CI_PIPELINE_ID", ""),
+        "job_url": os.environ.get("CI_JOB_URL", ""),
+    }
+
+
+def _app_log() -> Path | None:
+    raw = os.environ.get("RACE_APP_LOG", "").strip()
+    if raw:
+        path = Path(raw)
+        return path if path.is_file() else None
+    default = RACE_ROOT / "results" / "app-hunt.log"
+    return default if default.is_file() else None
+
+
+def _notify(payload: dict, run_dir: Path | None) -> None:
+    """Best-effort by contract: the verdict is the oracle's, the exit code is
+    the gate's — a messenger or tracker problem may not touch either."""
+    try:
+        notify_report(payload, run_dir=run_dir, app_log=_app_log())
+    except Exception as exc:  # noqa: BLE001 — deliberately never fatal
+        print(f"event=race_notify failed reason={exc}")
+
+
+def notify_only(run_dir: Path) -> int:
+    """Send the notification for an already-written run (CI runs this after
+    the app logs are captured, so the issue can carry them)."""
+    findings_path = run_dir / "findings.json"
+    if not findings_path.is_file():
+        print(f"event=race_notify skipped run_dir={run_dir} reason=no_findings")
+        return 0
+    payload = json.loads(findings_path.read_text(encoding="utf-8"))
+    _notify(payload, run_dir)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Race-hunting contour executor (SPEC-0036)")
-    parser.add_argument("--profile", required=True, choices=sorted(PROFILE_CLASSES))
+    parser.add_argument("--profile", default=None, choices=sorted(PROFILE_CLASSES))
     parser.add_argument("--area", default=None)
     parser.add_argument("--only", default=None)
     parser.add_argument("--report", action="store_true", help="write findings.json under results/")
+    parser.add_argument(
+        "--notify",
+        action="store_true",
+        help="send confirmed findings and env failures to Telegram (best-effort)",
+    )
+    parser.add_argument(
+        "--notify-run",
+        metavar="RUN_DIR",
+        default=None,
+        help="notify about an existing run directory (after app logs are collected)",
+    )
     args = parser.parse_args(argv)
-    return asyncio.run(run(args.profile, args.area, args.only))
+    if args.notify_run:
+        return notify_only(Path(args.notify_run))
+    if not args.profile:
+        parser.error("--profile is required unless --notify-run is given")
+    return asyncio.run(run(args.profile, args.area, args.only, args.notify))
 
 
 if __name__ == "__main__":

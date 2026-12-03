@@ -33,7 +33,7 @@ Read only what is needed for the current task.
 | `templates/DESIGN-template.md` | Feature design: current state, target, decisions, tests | Designing a feature |
 | `templates/TASK-template.md` | Task with design/micro-design and design gate | Creating a task |
 | `templates/BATCH-template.md` | Batch MR description: members, order, risks, rollback | Opening a batch MR |
-| `design/DESIGN-XXXX-*.md` | Feature design docs (current: `DESIGN-0030-design-gate.md`, `DESIGN-0036-race-hunting-contour.md`) | Reviewing or implementing a feature |
+| `design/DESIGN-XXXX-*.md` | Feature design docs (current: `DESIGN-0030-design-gate.md`, `DESIGN-0036-race-hunting-contour.md`, `DESIGN-0038-finding-delivery.md`, `DESIGN-0039-contour-trust.md`) | Reviewing or implementing a feature |
 
 ## UPCP v2 Planning (2026-07-27)
 
@@ -113,6 +113,7 @@ Read only what is needed for the current task.
 | `ops/ci-quality-gates.md` | CI quality gate: tiers, failure policy, reports, local runs |
 | `ops/parallel-work.md` | Parallel lanes: ownership, task ranges, worktrees, side-quest protocol | Working in parallel with another session or lane |
 | `ops/race-hunting.md` | Race contour runbook: stand, profiles, verdicts, promotion, CI gating (SPEC-0036) | Hunting concurrency bugs, triaging a race run |
+| `ops/race-taxonomy.md` | Race classes T1–T15 and oracles O1–O13: what each means, what is implemented, how to add a probe | Choosing what to probe next, writing a hypothesis |
 | `ops/merge-batches.md` | Batch merge process, limits, failure handling, journal |
 | `ops/branch-tracks.md` | track/spike branches: cadence, sync/promote gates, time-box |
 | `ops/ci-retention.md` | Registry/image retention rules + cleanup jobs |

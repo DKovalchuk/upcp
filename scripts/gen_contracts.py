@@ -19,6 +19,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sqlalchemy import Table
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -121,6 +125,30 @@ def render_endpoints() -> str:
     return "\n".join(lines) + "\n"
 
 
+def _unique_parts(table: Table) -> list[str]:
+    """Uniqueness as the dashboard shows it (TASK-0292).
+
+    Without this line the doc reads as a complete schema while a unique key
+    stays invisible — the exact blind spot that hid three missing slug uniques
+    (TASK-0291). Order is pinned so a regeneration stays byte-identical:
+    named constraints first (alphabetical), anonymous ones by column list.
+    """
+    from sqlalchemy import UniqueConstraint
+
+    constraints = [c for c in table.constraints if isinstance(c, UniqueConstraint)]
+    constraints.sort(key=lambda c: (c.name or "", [column.name for column in c.columns]))
+    parts: list[str] = []
+    for constraint in constraints:
+        columns = ", ".join(column.name for column in constraint.columns)
+        if constraint.name:
+            parts.append(f"`{constraint.name}` ({columns})")
+        elif len(constraint.columns) == 1:
+            parts.append(f"`{columns}`")
+        else:
+            parts.append(f"({columns})")
+    return parts
+
+
 def render_schema() -> str:
     import app.main  # noqa: F401  — registers every model
     from app.shared.database import Base
@@ -146,6 +174,10 @@ def render_schema() -> str:
                 f"| {column.name} | {column.type} | "
                 f"{'yes' if column.nullable else 'no'} | {pk} | {fks} |"
             )
+        uniques = _unique_parts(table)
+        if uniques:
+            lines.append("")
+            lines.append("Unique: " + ", ".join(uniques))
         if table.indexes:
             lines.append("")
             lines.append(

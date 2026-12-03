@@ -125,6 +125,11 @@ BASELINE: dict[tuple[str, str, str], tuple[str, str]] = {
         "consumes agent-auth dep module (not public surface)",
         "backlog",
     ),
+    ("reporting/trigger.py", "foreign-model", "app.identity.models"): (
+        "notification.user_id targets user_account (FK, migration 0024); "
+        "delivering to a non-account poisoned the caller's transaction",
+        "TASK-0293",
+    ),
     ("reporting/analytics.py", "foreign-model", "app.delivery.models"): (
         "reporting aggregates via direct model reads",
         "backlog",
