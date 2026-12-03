@@ -104,6 +104,19 @@ def test_the_taxonomy_document_exists_and_names_the_implemented_oracles() -> Non
         assert f"| {klass} |" in text, f"taxonomy does not describe {klass}"
 
 
+def test_the_double_submit_probe_fills_the_t5_slot() -> None:
+    """TASK-0272: T5 is in the smoke profile since day one but had no probe.
+
+    The contract is "one effect, one object" on a key the server derives
+    itself (component slug from name), because UPCP has no Idempotency-Key.
+    """
+    hypotheses = (RACE_DIR / "hypotheses" / "delivery.yaml").read_text(encoding="utf-8")
+    assert "delivery-t5-component-double-submit" in hypotheses
+    assert "class: T5" in hypotheses and "oracle: O4" in hypotheses
+    scenario = RACE_DIR / "scenarios" / "delivery_t5_component_double_submit.py"
+    assert scenario.is_file(), "missing the double-submit scenario"
+
+
 def test_identity_probes_are_wired() -> None:
     """SPEC-0040/TASK-0280: the identity area must have its two chains.
 
