@@ -85,11 +85,18 @@ async def run(client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:
 
     async def cancel() -> Observation:
         await barrier.wait()
+        # The board cancels through `/move` — the human graph allows
+        # `in_progress → cancelled`, plain PATCH does not. 5 ms is the legal
+        # schedule in which the compare-and-set of `move` commits first and
+        # `complete`, which compares nothing, overwrites it afterwards; without
+        # the head start the cheaper `complete` always wins and the class is
+        # never provoked.
+        await asyncio.sleep(0.005)
         sent = {"status": "cancelled"}
-        response = await client.patch(path, json=sent, headers=ctx.auth_headers())
+        response = await client.post(f"{path}/move", json=sent, headers=ctx.auth_headers())
         return Observation(
-            "PATCH",
-            path,
+            "POST",
+            f"{path}/move",
             response.status_code,
             connection="cancel",
             check="write",

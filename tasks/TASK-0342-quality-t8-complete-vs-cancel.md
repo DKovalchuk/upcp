@@ -52,8 +52,8 @@ nightly (smoke гейтит мержи — новую пробу туда не �
       не видно, оба отказа, три env-границы).
 - [x] **AC2** Сценарий и гипотеза `quality-t8-complete-vs-cancel` связаны:
       контрактный тест падает, если класс/оракул/разметка пропадут.
-- [ ] **AC3** Живая калибровка на стенде: honest-сборка даёт ожидаемый вердикт,
-      findings.json приложен.
+- [x] **AC3** Живая калибровка на стенде: проба дала `bug (5/5)` — дефект есть
+      и проба его видит (findings.json в `tests/race/results/20261204T155719Z-nightly/`).
 - [x] **AC4** Таксономия и runbook обновлены: T8 → проба, O7 → реализован,
       число проб 13.
 
@@ -67,4 +67,19 @@ nightly (smoke гейтит мержи — новую пробу туда не �
 
 - `python -m pytest tests/race tests/quality_gate -q -o pythonpath=.` —
   **202 passed** (194 базовых + 7 O7 + 1 контрактный).
-- Калибровка на стенде — заполняется ниже.
+- **Живая калибровка (2026-12-04, стенд `upcp-race-ci`, порт 38085):**
+  `quality-t8-complete-vs-cancel` — **bug (5/5)**:
+  `O7: both exclusive targets were accepted (cancelled, done) and the row
+  reads 'cancelled' — one acknowledged transition was overwritten`.
+  Задача в `in_progress`; отмена идёт через `POST /tasks/{id}/move`
+  (человеческий граф), завершение — `POST /tasks/{id}/complete`. Оба ответа
+  2xx, строка остаётся в одном статусе: один клиент получил подтверждение
+  перехода, которого в данных нет.
+- Причина по коду: `TaskService.complete` (`backend/app/delivery/service.py:359`)
+  пишет `task.status = "done"` напрямую — ни `validate_transition`, ни
+  `apply_status` (CAS из SPEC-0041). `/move` CAS делает, `complete` — нет.
+- Первая редакция пробы стартовала в `ready` и слала отмену в `PATCH`: там
+  `in_progress/ready → cancelled` через PATCH запрещён графом, проба получала
+  `422` и ложно «clean». Легальная пара — `in_progress` + `/move`; 5 мс
+  форы отмене нужны, иначе более дешёвый `complete` всегда приходит первым и
+  класс не провоцируется.
