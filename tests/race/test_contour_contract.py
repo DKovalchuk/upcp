@@ -193,13 +193,16 @@ def test_the_cleanup_job_retains_race_artifacts_for_30_days() -> None:
 
     The artifacts live in the job's build dir and are gitignored, so nothing
     else on the runner host ever removes them; without this step the promise
-    is only a sentence in a spec.
+    is only a sentence in a spec. The step must spare `history.jsonl`
+    (TASK-0341): it is the durable register the trend is read from, and it is
+    older than 30 days by definition of being long-lived.
     """
     ci = (REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
     start = ci.index("maintenance:cleanup:")
     job = ci[start : ci.index("\nrace:hunt:", start)]
     assert "tests/race/results" in job, "cleanup job does not mention tests/race/results"
     assert "-mtime +30" in job, "cleanup job does not age out race artifacts"
+    assert "! -name history.jsonl" in job, "cleanup job would delete the durable run history"
 
 
 def test_the_promotion_criterion_is_written_down() -> None:
