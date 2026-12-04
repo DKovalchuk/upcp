@@ -4,8 +4,8 @@ Contract (TASK-0211): a handler decorated with `@router.post|patch|put|delete`
 calls `commit(` in its own body, so the row is durable before the response
 leaves. `get_session` commits in the yield-teardown, i.e. after the response.
 
-Measured 2026-12-04: **59** mutating handlers, **5**
-with an explicit commit, **54** on teardown-commit (the `EXEMPT` list).
+Measured 2026-12-04: **59** mutating handlers, **11**
+with an explicit commit, **48** on teardown-commit (the `EXEMPT` list).
 
 The guard is `backend/tests/test_commit_before_response.py`: a new handler
 without `commit(` fails, a migrated handler left in `EXEMPT` fails as stale,
@@ -38,8 +38,8 @@ and the list may not grow past its baseline.
 | `notifications.py` | `mark_notification_read` | POST | teardown | stage 5 |
 | `notifications.py` | `mark_all_read` | POST | teardown | stage 5 |
 | `projects.py` | `create_project` | POST | explicit | — |
-| `projects.py` | `update_project` | PATCH | teardown | stage 2 |
-| `projects.py` | `delete_project` | DELETE | teardown | stage 2 |
+| `projects.py` | `update_project` | PATCH | explicit | — |
+| `projects.py` | `delete_project` | DELETE | explicit | — |
 | `quality.py` | `create_ac` | POST | teardown | stage 4 |
 | `quality.py` | `update_ac` | PATCH | teardown | stage 4 |
 | `quality.py` | `delete_ac` | DELETE | teardown | stage 4 |
@@ -61,11 +61,11 @@ and the list may not grow past its baseline.
 | `reporting.py` | `generate_daily_report` | POST | teardown | stage 6 |
 | `reporting.py` | `summarize_report` | POST | teardown | stage 6 |
 | `structure.py` | `create_component` | POST | explicit | — |
-| `structure.py` | `update_component` | PATCH | teardown | stage 2 |
-| `structure.py` | `delete_component` | DELETE | teardown | stage 2 |
+| `structure.py` | `update_component` | PATCH | explicit | — |
+| `structure.py` | `delete_component` | DELETE | explicit | — |
 | `structure.py` | `create_module` | POST | explicit | — |
-| `structure.py` | `update_module` | PATCH | teardown | stage 2 |
-| `structure.py` | `delete_module` | DELETE | teardown | stage 2 |
+| `structure.py` | `update_module` | PATCH | explicit | — |
+| `structure.py` | `delete_module` | DELETE | explicit | — |
 | `task_workflow.py` | `claim_task` | POST | teardown | stage 5 |
 | `task_workflow.py` | `release_task` | POST | teardown | stage 5 |
 | `task_workflow.py` | `heartbeat_task` | POST | teardown | stage 5 |
@@ -73,5 +73,5 @@ and the list may not grow past its baseline.
 | `task_workflow.py` | `create_clarification` | POST | teardown | stage 5 |
 | `task_workflow.py` | `answer_clarification` | POST | teardown | stage 5 |
 
-Stages: 2 `projects/structure`, 3 `delivery`, 4 `quality`,
+Stages: 2 `projects/structure` (done), 3 `delivery`, 4 `quality`,
 5 `task_workflow/notifications`, 6 `reporting/gitread/reaper`.

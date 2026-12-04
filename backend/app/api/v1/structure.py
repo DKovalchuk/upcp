@@ -101,6 +101,7 @@ def update_component(
 ) -> ComponentResponse:  # noqa: B008
     service = ComponentService(session)
     comp = service.update(component_id, **body.model_dump(exclude_unset=True))
+    session.commit()
     return _comp_resp(comp)
 
 
@@ -114,6 +115,7 @@ def update_component(
 )
 def delete_component(component_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     ComponentService(session).delete(component_id)
+    session.commit()
 
 
 @router.get(
@@ -200,6 +202,7 @@ def update_module(
 ) -> ModuleResponse:  # noqa: B008
     service = ModuleService(session)
     mod = service.update(module_id, **body.model_dump(exclude_unset=True))
+    session.commit()
     return _mod_resp(mod)
 
 
@@ -213,6 +216,7 @@ def update_module(
 )
 def delete_module(module_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     ModuleService(session).delete(module_id)
+    session.commit()
 
 
 @router.get(

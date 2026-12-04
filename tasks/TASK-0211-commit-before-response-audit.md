@@ -146,7 +146,7 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
 | Stage | State |
 |---|---|
 | 1. guard + inventory | done 2026-12-04: AST-тест, `EXEMPT` = 54, инвентарь; red — 54 нарушения, green — 2 passed |
-| 2. projects/structure | pending |
+| 2. projects/structure | done 2026-12-04: 6 commit-ов, `EXEMPT` 54 → 48, 1769 passed |
 | 3. delivery | pending |
 | 4. quality | pending |
 | 5. task_workflow/notifications | pending |
