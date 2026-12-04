@@ -30,6 +30,7 @@ def generate_daily_report(
     """Generate a daily report for a project."""
     service = ReportingService(session)
     report = service.generate_daily_report(project_id)
+    session.commit()
     return ReportResponse(
         id=report.id,
         project_id=report.project_id,
@@ -163,6 +164,7 @@ def summarize_report(
     # Update report with summary
     service.update_report_summary(report_id, summary)
 
+    session.commit()
     return ReportSummary(summary=summary)
 
 

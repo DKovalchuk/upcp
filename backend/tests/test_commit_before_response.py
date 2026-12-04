@@ -1,0 +1,72 @@
+"""Every mutating handler must commit before the response (TASK-0211).
+
+`get_session` commits in the yield-teardown, i.e. after the response is sent,
+so a client that immediately queries a dependent resource can hit the FK
+window that produced the 500 in gate #661. The contract is explicit: a
+handler decorated with `@router.post|patch|put|delete` calls `commit(` in its
+own body.
+
+`EXEMPT` is the shrinking debt list: an entry may only disappear. A new
+handler without `commit(` fails; a migrated handler left in `EXEMPT` fails as
+stale; the list may not grow past its baseline.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+API_DIR = REPO_ROOT / "backend" / "app" / "api" / "v1"
+
+# Debt paid 2026-12-04: all 59 mutating handlers commit; EXEMPT is empty by
+# design, and any entry in it is a regression, not a plan.
+BASELINE = 0
+
+EXEMPT: dict[tuple[str, str], str] = {}
+
+
+def _mutating_handlers() -> list[tuple[str, str, str, bool]]:
+    rows: list[tuple[str, str, str, bool]] = []
+    for path in sorted(API_DIR.glob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for decorator in node.decorator_list:
+                if not isinstance(decorator, ast.Call) or not isinstance(
+                    decorator.func, ast.Attribute
+                ):
+                    continue
+                if decorator.func.attr not in {"post", "patch", "put", "delete"}:
+                    continue
+                body = ast.get_source_segment(source, node) or ""
+                rows.append((path.name, node.name, decorator.func.attr.upper(), "commit(" in body))
+    return rows
+
+
+def test_every_mutating_handler_commits_before_the_response() -> None:
+    offenders = [
+        f"{name}:{func} {method}"
+        for name, func, method, commits in _mutating_handlers()
+        if not commits and (name, func) not in EXEMPT
+    ]
+    assert not offenders, (
+        "mutating handlers without commit() before the response "
+        f"(add the commit, or justify an EXEMPT entry): {offenders}"
+    )
+
+
+def test_the_exempt_list_only_shrinks() -> None:
+    assert len(EXEMPT) <= BASELINE, "EXEMPT grew: the contract is not being paid down"
+    stale = [
+        f"{name}:{func} ({reason})"
+        for (name, func), reason in EXEMPT.items()
+        if next(
+            (commits for n, f, _m, commits in _mutating_handlers() if (n, f) == (name, func)),
+            None,
+        )
+        is not False
+    ]
+    assert not stale, f"EXEMPT entries no longer needed — remove them: {stale}"

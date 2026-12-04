@@ -48,6 +48,7 @@ def create_ac(
 ) -> dict[str, str]:  # noqa: B008
     svc = AcceptanceCriterionService(session)
     ac = svc.create(task_id=task_id, description=body.description)
+    session.commit()
     return {"id": ac.id, "task_id": ac.task_id, "description": ac.description, "status": ac.status}
 
 
@@ -76,6 +77,7 @@ def update_ac(
     ac_id: str, body: AcceptanceCriterionUpdate, session: Session = Depends(get_session)
 ) -> dict[str, str]:  # noqa: B008
     ac = AcceptanceCriterionService(session).update(ac_id, **body.model_dump(exclude_unset=True))
+    session.commit()
     return {"id": ac.id, "task_id": ac.task_id, "description": ac.description, "status": ac.status}
 
 
@@ -89,6 +91,7 @@ def update_ac(
 )
 def delete_ac(ac_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     AcceptanceCriterionService(session).delete(ac_id)
+    session.commit()
 
 
 @router.get(
@@ -128,6 +131,7 @@ def create_dod(
 ) -> dict[str, str]:  # noqa: B008
     svc = DoDItemService(session)
     item = svc.create(task_id=task_id, name=body.name)
+    session.commit()
     return {"id": item.id, "task_id": item.task_id, "name": item.name, "status": item.status}
 
 
@@ -156,6 +160,7 @@ def update_dod(
     item_id: str, body: DoDItemUpdate, session: Session = Depends(get_session)
 ) -> dict[str, str]:  # noqa: B008
     item = DoDItemService(session).update(item_id, **body.model_dump(exclude_unset=True))
+    session.commit()
     return {"id": item.id, "task_id": item.task_id, "name": item.name, "status": item.status}
 
 
@@ -169,6 +174,7 @@ def update_dod(
 )
 def delete_dod(item_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     DoDItemService(session).delete(item_id)
+    session.commit()
 
 
 @router.get(
@@ -203,6 +209,7 @@ def list_dods(
 )
 def complete_task(task_id: str, session: Session = Depends(get_session)) -> dict[str, str]:  # noqa: B008
     task = TaskService(session).complete(task_id)
+    session.commit()
     return {"id": task.id, "status": task.status}
 
 
@@ -232,6 +239,7 @@ def submit_task_for_review(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    session.commit()
     return _review_round_dict(rr)
 
 
@@ -330,6 +338,7 @@ def create_evidence(
         created_by_type=body.created_by_type,
         created_by_id=body.created_by_id,
     )
+    session.commit()
     return _evidence_dict(e)
 
 
@@ -355,6 +364,7 @@ def agent_verify_evidence(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Conflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    session.commit()
     return _evidence_dict(e)
 
 
@@ -379,6 +389,7 @@ def human_accept_evidence(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Conflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    session.commit()
     return _evidence_dict(e)
 
 
@@ -404,6 +415,7 @@ def reject_evidence(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Conflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    session.commit()
     return _evidence_dict(e)
 
 
@@ -441,6 +453,7 @@ async def upload_evidence_file(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    session.commit()
     return _evidence_dict(e)
 
 
@@ -543,6 +556,7 @@ def create_review_round(
         )
     except NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    session.commit()
     return _review_round_dict(rr)
 
 
@@ -566,6 +580,7 @@ def start_review_round(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Conflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    session.commit()
     return _review_round_dict(rr)
 
 
@@ -600,6 +615,7 @@ def create_review_finding(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Conflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    session.commit()
     return _review_finding_dict(f)
 
 
@@ -630,4 +646,5 @@ def submit_verdict(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Conflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    session.commit()
     return _review_round_dict(rr)

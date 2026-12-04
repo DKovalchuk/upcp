@@ -77,6 +77,7 @@ def update_project(
     service = ProjectService(session)
     fields = body.model_dump(exclude_unset=True)
     project = service.update(project_id, **fields)
+    session.commit()
     return ProjectResponse(
         id=project.id,
         name=project.name,
@@ -99,6 +100,7 @@ def update_project(
 def delete_project(project_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     service = ProjectService(session)
     service.delete(project_id)
+    session.commit()
 
 
 @router.get(

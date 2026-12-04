@@ -124,9 +124,9 @@ def get_feature(feature_id: str, session: Session = Depends(get_session)) -> Fea
 def update_feature(
     feature_id: str, body: FeatureUpdate, session: Session = Depends(get_session)
 ) -> FeatureResponse:  # noqa: B008
-    return _feat_resp(
-        FeatureService(session).update(feature_id, **body.model_dump(exclude_unset=True))
-    )
+    feature = FeatureService(session).update(feature_id, **body.model_dump(exclude_unset=True))
+    session.commit()
+    return _feat_resp(feature)
 
 
 @router.delete(
@@ -139,6 +139,7 @@ def update_feature(
 )
 def delete_feature(feature_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     FeatureService(session).delete(feature_id)
+    session.commit()
 
 
 @router.get(
@@ -227,6 +228,7 @@ def bulk_update_tasks(
         from fastapi import HTTPException
 
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    session.commit()
     return {"updated": count}
 
 
@@ -263,6 +265,7 @@ def update_task(
         from fastapi import HTTPException
 
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    session.commit()
     return _task_resp(task)
 
 
@@ -289,6 +292,7 @@ def move_task(
         from fastapi import HTTPException
 
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    session.commit()
     return _task_resp(task)
 
 
@@ -302,6 +306,7 @@ def move_task(
 )
 def delete_task(task_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     TaskService(session).delete(task_id)
+    session.commit()
 
 
 @router.get(
@@ -388,11 +393,11 @@ def create_subtask(
     task_id: str, body: SubtaskCreate, session: Session = Depends(get_session)
 ) -> SubtaskResponse:  # noqa: B008
     svc = SubtaskService(session)
-    return _sub_resp(
-        svc.create(
-            task_id=task_id, title=body.title, description=body.description, status=body.status
-        )
+    subtask = svc.create(
+        task_id=task_id, title=body.title, description=body.description, status=body.status
     )
+    session.commit()
+    return _sub_resp(subtask)
 
 
 @router.get(
@@ -419,9 +424,9 @@ def get_subtask(subtask_id: str, session: Session = Depends(get_session)) -> Sub
 def update_subtask(
     subtask_id: str, body: SubtaskUpdate, session: Session = Depends(get_session)
 ) -> SubtaskResponse:  # noqa: B008
-    return _sub_resp(
-        SubtaskService(session).update(subtask_id, **body.model_dump(exclude_unset=True))
-    )
+    subtask = SubtaskService(session).update(subtask_id, **body.model_dump(exclude_unset=True))
+    session.commit()
+    return _sub_resp(subtask)
 
 
 @router.delete(
@@ -434,6 +439,7 @@ def update_subtask(
 )
 def delete_subtask(subtask_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     SubtaskService(session).delete(subtask_id)
+    session.commit()
 
 
 @router.get(
@@ -486,6 +492,7 @@ def create_comment(
         from fastapi import HTTPException
 
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    session.commit()
     return {
         "id": c.id,
         "task_id": c.task_id,

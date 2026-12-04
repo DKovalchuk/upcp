@@ -71,6 +71,7 @@ def mark_notification_read(
         n = svc.mark_read(notification_id)
     except NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    session.commit()
     return {
         "id": n.id,
         "is_read": n.is_read,
@@ -88,6 +89,7 @@ def mark_all_read(
 ) -> dict[str, int]:  # noqa: B008
     svc = NotificationService(session)
     count = svc.mark_all_read(user_id)
+    session.commit()
     return {"count": count}
 
 

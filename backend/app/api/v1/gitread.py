@@ -27,6 +27,7 @@ def create_provider(
     gp = svc.create(
         project_id=project_id, name=body.name, provider_type=body.provider_type, url=body.url
     )
+    session.commit()
     return {
         "id": gp.id,
         "name": gp.name,
@@ -72,6 +73,7 @@ def list_providers(
 )
 def delete_provider(provider_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     GitProviderService(session).delete(provider_id)
+    session.commit()
 
 
 @router.patch(
@@ -92,6 +94,7 @@ def update_provider(
         provider_type=updates.get("provider_type"),
         url=updates.get("url"),
     )
+    session.commit()
     return {
         "id": gp.id,
         "name": gp.name,
@@ -142,6 +145,7 @@ def create_link(body: GitLinkCreate, session: Session = Depends(get_session)) ->
         git_type=body.git_type,
         git_id=body.git_id,
     )
+    session.commit()
     return {
         "id": link.id,
         "entity_type": link.entity_type,
@@ -177,3 +181,4 @@ def list_links(
 )
 def delete_link(link_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     GitLinkService(session).delete(link_id)
+    session.commit()
