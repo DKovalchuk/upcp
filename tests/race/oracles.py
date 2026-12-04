@@ -247,6 +247,66 @@ def o3_mutually_exclusive_transitions(observations: Sequence[Observation]) -> Ve
     return Verdict(True, f"O3: state and claims agree (status={status}, active={len(active)})")
 
 
+def o7_exclusive_targets_are_serialised(observations: Sequence[Observation]) -> Verdict:
+    """O7: two transitions aimed at *different* target statuses cannot both land.
+
+    The T8 class (order of states): `POST /tasks/{id}/complete` and
+    `PATCH /tasks/{id}` both move one row, and each path decides on its own
+    whether the move is allowed. If both answer 2xx, one caller was told its
+    transition happened and then had it overwritten — the client can never
+    learn which. Unlike O3 this needs no side table: the probe says what each
+    write intended (``payload={"status": ...}``) and reads the task back.
+
+    Judgement is on the codes and the read-back, not on the model; a probe
+    that aimed at one target or forgot the read-back is `env`.
+    """
+    writes = [o for o in observations if o.check == "write"]
+    if len(writes) < 2:
+        return Verdict(False, "O7: the probe tagged fewer than two write observations", env=True)
+    readback = next((o for o in reversed(observations) if o.check == "readback"), None)
+    if readback is None:
+        return Verdict(False, "O7: the probe must read the row back", env=True)
+    if not readback.ok_status:
+        return Verdict(
+            False, f"O7: {readback.method} {readback.path} answered {readback.status}", env=True
+        )
+    state = _json_object(readback.payload)
+    if state is None:
+        return Verdict(False, "O7: the read-back payload is not a JSON object", env=True)
+    status = state.get("status")
+    if not isinstance(status, str) or not status:
+        return Verdict(False, "O7: the read-back payload has no status", env=True)
+
+    intended: list[str] = []
+    accepted: list[str] = []
+    for write in writes:
+        sent = _json_object(write.payload)
+        if sent is None:
+            return Verdict(False, "O7: a write payload is not a JSON object", env=True)
+        target = sent.get("status")
+        if not isinstance(target, str) or not target:
+            return Verdict(False, "O7: a write payload carries no status target", env=True)
+        intended.append(target)
+        if write.ok_status:
+            accepted.append(target)
+    if len(set(intended)) < 2:
+        return Verdict(False, "O7: the probe did not aim at two exclusive targets", env=True)
+
+    if len(accepted) >= 2:
+        targets = ", ".join(sorted(set(accepted)))
+        return Verdict(
+            False,
+            f"O7: both exclusive targets were accepted ({targets}) and the row reads "
+            f"'{status}' — one acknowledged transition was overwritten",
+        )
+    if len(accepted) == 1 and accepted[0] != status:
+        return Verdict(
+            False,
+            f"O7: the accepted target '{accepted[0]}' is not visible (row reads '{status}')",
+        )
+    return Verdict(True, f"O7: at most one transition landed (status={status})")
+
+
 ORACLES: dict[str, Oracle] = {
     "O1": o1_created_row_is_visible,
     "O2": o2_accepted_changes_are_visible,
@@ -254,4 +314,5 @@ ORACLES: dict[str, Oracle] = {
     "O4": o4_exactly_one_unique_create,
     "O5": o5_exactly_one_claim,
     "O6": o6_success_then_visible,
+    "O7": o7_exclusive_targets_are_serialised,
 }

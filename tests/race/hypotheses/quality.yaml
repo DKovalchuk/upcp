@@ -1,0 +1,22 @@
+# Quality area — the gate that decides "done" races the lifecycle itself.
+#
+# TASK-0342: the quality context had no probe at all, and `complete` writes
+# `status = "done"` without the compare-and-set that SPEC-0041 put on
+# PATCH/move. Two exclusive targets, two independent decisions.
+hypotheses:
+  - id: quality-t8-complete-vs-cancel
+    class: T8
+    area: quality
+    method: POST
+    endpoint: /api/v1/tasks/{id}/complete
+    provocation: >-
+      a human cancels a task in `in_progress` at the same moment another
+      client marks it complete; both are legal from that state
+    oracle: O7
+    expected: >-
+      at most one of `done`/`cancelled` is accepted and the task reads the
+      accepted one; two 2xx means an acknowledged transition was overwritten
+      (SPEC-0041 put a compare-and-set on PATCH and move, not on complete)
+    scenario: quality_t8_complete_vs_cancel
+    repeats: 5
+    profile: nightly
