@@ -1193,6 +1193,11 @@ race:hunt:
     RACE_BASE_URL: "http://app:8080"
     RACE_EMAIL: "admin@example.com"
     RACE_PASSWORD: "TestAdmin123!"
+    # The contour's metrics are only as good as their destination: the hunt
+    # pushes to the dev pushgateway, which prometheus-dev.yml scrapes under
+    # honor_labels (TASK-0344). Best-effort by contract — no URL or no network
+    # means a no-op, never a failed run.
+    RACE_PUSHGATEWAY_URL: "http://pushgateway:9091"
   rules:
     # nightly: runs by itself
     - if: $CI_PIPELINE_SOURCE == "schedule"
@@ -1255,6 +1260,21 @@ race:hunt:
       if [ -z "$CID" ]; then echo "ERROR: cannot resolve own container id"; docker ps; exit 2; fi
       docker network connect upcp-race-ci_default "$CID"
       echo "stack: project=upcp-race-ci ports=$(grep -h UPCP_PORT_BACKEND .env.race-ci)"
+    # Metrics belong on the persistent contour, not on the ephemeral stand: the
+    # dev pushgateway is scraped by prometheus-dev.yml under honor_labels
+    # (TASK-0344). Best-effort — a stopped dev stack costs the push, not the run.
+    - |
+      MY_HOST=$(cat /etc/hostname)
+      CID=""
+      for c in $(docker ps -q); do
+        h=$(docker inspect -f '{{.Config.Hostname}}' "$c" 2>/dev/null || true)
+        if [ "$h" = "$MY_HOST" ]; then CID="$c"; break; fi
+      done
+      if [ -n "$CID" ] && docker network connect upcp-dev_default "$CID" 2>/dev/null; then
+        echo "metrics: joined upcp-dev_default"
+      else
+        echo "event=race_metrics status=skipped reason=dev_network_unreachable"
+      fi
     - docker compose --env-file .env.race-ci --profile tools run --rm seeder
     - python -c "import httpx,sys; sys.exit(0 if httpx.get('http://app:8080/health',timeout=5).status_code==200 else 1)"
     # ── the hunt: full taxonomy, verdict from the classifier, code carried out ──
