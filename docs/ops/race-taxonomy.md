@@ -15,7 +15,7 @@
 | ID | Класс | Провокация | Контракт (ожидаем) | Оракул | Пробы |
 |---|---|---|---|---|---|
 | T1 | Видимость после коммита | создать X → сразу обратиться к Y(X.id) из другого соединения | зависимый запрос 2xx | O1 | `delivery-t1-project-then-feature`, `delivery-t1-project-persisted`, `identity-t1-agent-then-token`, `identity-t1-token-then-use` |
-| T2 | Lost update | N параллельных `PATCH` **разных** полей одной строки | все принятые изменения видны в GET | O2 | — |
+| T2 | Lost update | N параллельных `PATCH` **разных** полей одной строки | все принятые изменения видны в GET | O2 | `delivery-t2-project-lost-update` |
 | T3 | Write skew | взаимоисключающие переходы (A→B и B→A) одновременно | успешен только допустимый переход | O3 | — |
 | T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug/именем | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update`, `identity-t4-agent-name` |
 | T5 | Двойной сабмит / идемпотентность | тот же `POST` дважды (одновременно и ретраем) | один эффект, один объект | O4 | `delivery-t5-component-double-submit` |
@@ -35,7 +35,7 @@
 | ID | Инвариант | Реализован |
 |---|---|---|
 | O1 | 2xx-create виден следующему запросу другого соединения | ✅ `oracles.py` |
-| O2 | ни одно принятое изменение не потеряно | — |
+| O2 | ни одно принятое изменение не потеряно | ✅ `o2_accepted_changes_are_visible` |
 | O3 | инвариант/агрегат сохраняется; взаимоисключающие переходы не оба успешны | — |
 | O4 | при уникальном ключе успешен ровно один create (остальные 409, не 500) | ✅ |
 | O5 | при claim успешен ровно один (остальные 409) | ✅ |
@@ -56,18 +56,18 @@
 размечает наблюдения `check="write"` / `"readback"`; без разметки — `env`.
 T7 остаётся без оракула до появления настоящего latency-инварианта (§3).
 
-## 3. Покрытие на 2026-12-02
+## 3. Покрытие на 2026-12-04
 
-- **Реализовано 10 проб:** T1 ×4, T4 ×4, T5 ×1, T6 ×1 (T1 —
+- **Реализовано 11 проб:** T1 ×4, T2 ×1, T4 ×4, T5 ×1, T6 ×1 (T1 —
   `project-then-feature`, `project-persisted`, `identity-t1-agent-then-token`,
-  `identity-t1-token-then-use`; T4 — project/feature slug + PATCH + имя агента;
-  T5 — double submit компонента; T6 — claim).
+  `identity-t1-token-then-use`; T2 — `project-lost-update`; T4 — project/feature
+  slug + PATCH + имя агента; T5 — double submit компонента; T6 — claim).
 - **Smoke гейта:** классы T1, T4, T5 (`PROFILE_CLASSES`) — все три заполнены.
+  T2 живёт только в nightly: промоушена в гейт не было.
 - **Пробелы по приоритету (анализ `docs/drafts/race-contour-analysis-2026-12-02.md`):**
-  T2/T3 (нужен оракул O2/O3 и цель в продукте), T5 (слот в smoke пуст),
-  T7/T8 (жизненный цикл), новые области — `identity` (исторический дефект
-  `POST /agents → /tokens 404`), `structure` (slug компонента/модуля),
-  `quality` (evidence + review).
+  T3 (нужен оракул O3 и цель в продукте), T7/T8 (жизненный цикл), новые
+  области — `structure` (slug компонента/модуля), `quality` (evidence +
+  review); оставшиеся слоты T9–T15.
 - **Перф-профиль `concurrency`** остаётся без оракула: либо получает O5, либо
   убирается в пользу контура — иначе он даёт ложное чувство покрытия.
 

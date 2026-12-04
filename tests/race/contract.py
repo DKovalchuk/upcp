@@ -21,6 +21,10 @@ class Observation:
     ``check`` marks the role in a persistence probe (TASK-0298): ``write`` is
     the call that must persist, ``readback`` is the proof it did. Oracles that
     need the pairing refuse to guess when the tags are missing.
+
+    ``payload`` carries the JSON text an oracle must compare (TASK-0273): the
+    body a ``write`` sent, or the body a ``readback`` returned. Status codes
+    alone cannot tell "the change was accepted" from "the change is visible".
     """
 
     method: str
@@ -29,6 +33,7 @@ class Observation:
     connection: str = "primary"
     detail: str = ""
     check: str = ""
+    payload: str = ""
 
     @property
     def ok_status(self) -> bool:

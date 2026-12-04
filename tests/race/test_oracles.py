@@ -7,6 +7,7 @@ and a broken stand is `env`, never a product bug.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from race.oracles import (  # noqa: E402
     ORACLES,
     Observation,
     o1_created_row_is_visible,
+    o2_accepted_changes_are_visible,
     o6_success_then_visible,
 )
 
@@ -132,3 +134,77 @@ def test_o6_treats_a_failed_readback_as_a_violation() -> None:
 def test_o6_needs_a_tagged_write_and_a_readback() -> None:
     assert o6_success_then_visible([Observation("POST", "/p", 201)]).env
     assert o6_success_then_visible([WRITE]).env
+
+
+# ── O2: every accepted PATCH must survive the next read (TASK-0273) ──
+
+ROW = "/api/v1/projects/p1"
+
+
+def _patch(field: str, value: str, status: int = 200) -> Observation:
+    return Observation(
+        "PATCH",
+        ROW,
+        status,
+        connection=f"w-{field}",
+        check="write",
+        payload=json.dumps({field: value}),
+    )
+
+
+def _state(status: int = 200, **fields: str) -> Observation:
+    return Observation(
+        "GET", ROW, status, connection="readback", check="readback", payload=json.dumps(fields)
+    )
+
+
+def test_o2_passes_when_every_accepted_field_is_visible() -> None:
+    verdict = o2_accepted_changes_are_visible(
+        [
+            _patch("name", "n1"),
+            _patch("description", "d1"),
+            _state(name="n1", description="d1"),
+        ]
+    )
+    assert verdict.ok, verdict.detail
+
+
+def test_o2_names_the_lost_field() -> None:
+    verdict = o2_accepted_changes_are_visible(
+        [
+            _patch("name", "n1"),
+            _patch("description", "d1"),
+            _state(name="n1", description="old"),
+        ]
+    )
+    assert not verdict.ok
+    assert not verdict.env
+    assert "description" in verdict.detail
+    assert "lost" in verdict.detail
+
+
+def test_o2_rejects_a_write_that_was_not_accepted() -> None:
+    verdict = o2_accepted_changes_are_visible([_patch("name", "n1", status=500), _state(name="n1")])
+    assert not verdict.ok
+    assert not verdict.env
+    assert "500" in verdict.detail
+
+
+def test_o2_a_row_that_vanished_after_accepted_changes_is_a_violation() -> None:
+    verdict = o2_accepted_changes_are_visible([_patch("name", "n1"), _state(404)])
+    assert not verdict.ok
+    assert not verdict.env
+    assert "404" in verdict.detail
+
+
+def test_o2_without_a_readback_is_environment() -> None:
+    assert o2_accepted_changes_are_visible([_patch("name", "n1")]).env
+    assert o2_accepted_changes_are_visible([_state(name="n1")]).env
+    assert o2_accepted_changes_are_visible([]).env
+
+
+def test_o2_refuses_to_guess_without_a_parsable_payload() -> None:
+    untagged = Observation("PATCH", ROW, 200, check="write")
+    garbage = Observation("PATCH", ROW, 200, check="write", payload="{not json")
+    assert o2_accepted_changes_are_visible([untagged, _state(name="n1")]).env
+    assert o2_accepted_changes_are_visible([garbage, _state(name="n1")]).env

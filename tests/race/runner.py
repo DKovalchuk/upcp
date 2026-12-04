@@ -45,7 +45,7 @@ PROFILE_CLASSES: dict[str, frozenset[str] | None] = {
     "nightly": None,
 }
 CONFIRMED_VERDICTS = frozenset({"bug", "probabilistic bug"})
-SEVERITY = {"T1": "high", "T4": "high", "T5": "medium", "T6": "high", "T7": "high"}
+SEVERITY = {"T1": "high", "T2": "medium", "T4": "high", "T5": "medium", "T6": "high", "T7": "high"}
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "app", "nginx"})
 # TASK-0296: a single violation is a lead. Grow the sample to ten before
 # calling a probabilistic bug; never extend a deterministic failure.

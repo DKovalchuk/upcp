@@ -25,6 +25,16 @@ TASK-0302/0304 (backlog).
 1.3→1.10: backend **1760 passed**, `tests/race`+`tests/quality_gate` 180 passed.
 Апгрейд этих зависимостей — отдельный MR с перегенерацией контрактов.
 
+**Класс T2 закрыт, оракул O2 в контуре (2026-12-04, TASK-0273)**: проба
+`delivery-t2-project-lost-update` — четыре клиента за барьером патчат **разные**
+поля одного проекта (`name`/`slug`/`description`/`status`), затем read-back;
+`Observation.payload` несёт отправленный и возвращённый JSON, поэтому O2
+сравнивает значения, а не коды ответов. Честная сборка — `clean (0/5) — every
+accepted change is visible (4 field(s))`; мутант «запись всей строки из
+устаревшего снимка» (пауза 50 мс между чтением и записью) — `bug (5/5)` с
+именем потерянного поля. В smoke пробу не продвигали: T2 живёт в nightly.
+`tests/race`+`tests/quality_gate` — **187 passed**.
+
 **Контур слит в develop и закрыл пустой слот T5 (2026-12-03)**: MR **!183**
 слит (`130054a`), контур в develop. Следом — `delivery-t5-component-double-submit`
 (SPEC-0036 §16, TASK-0272): 8 клиентов отправляют один payload компонента
