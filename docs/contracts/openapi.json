@@ -8039,6 +8039,9 @@
           "404": {
             "description": "Task not found"
           },
+          "409": {
+            "description": "Task state changed under the request (SPEC-0041)"
+          },
           "422": {
             "description": "Validation error"
           }
@@ -9097,6 +9100,9 @@
           },
           "404": {
             "description": "Task not found"
+          },
+          "409": {
+            "description": "Task state changed under the request (SPEC-0041)"
           },
           "422": {
             "description": "Unreachable target status"
