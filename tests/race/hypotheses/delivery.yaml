@@ -132,3 +132,22 @@ hypotheses:
     scenario: delivery_t2_lost_update
     repeats: 5
     profile: nightly
+
+  # TASK-0274: the write-skew class (T3). A ready task may be claimed or
+  # cancelled; both paths read the status and write it unconditionally, so
+  # both can commit and break the invariant "an active claim means claimed".
+  - id: delivery-t3-claim-vs-cancel
+    class: T3
+    area: delivery
+    method: POST
+    endpoint: /api/v1/tasks/{task_id}/claim
+    provocation: >-
+      an agent claims a ready task while a human cancels it in the same
+      instant (one asyncio barrier), then the task and its claims are read back
+    oracle: O3
+    expected: >-
+      at most one of the mutually exclusive transitions is accepted, and after
+      the race an active claim exists if and only if the task is claimed
+    scenario: delivery_t3_claim_vs_cancel
+    repeats: 5
+    profile: nightly

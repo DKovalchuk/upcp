@@ -21,6 +21,7 @@ from race.oracles import (  # noqa: E402
     Observation,
     o1_created_row_is_visible,
     o2_accepted_changes_are_visible,
+    o3_mutually_exclusive_transitions,
     o6_success_then_visible,
 )
 
@@ -208,3 +209,98 @@ def test_o2_refuses_to_guess_without_a_parsable_payload() -> None:
     garbage = Observation("PATCH", ROW, 200, check="write", payload="{not json")
     assert o2_accepted_changes_are_visible([untagged, _state(name="n1")]).env
     assert o2_accepted_changes_are_visible([garbage, _state(name="n1")]).env
+
+
+# ── O3: mutually exclusive transitions must not both land (TASK-0274) ──
+
+TASK = "/api/v1/tasks/t1"
+
+
+def _claim(status: int = 201) -> Observation:
+    return Observation(
+        "POST",
+        f"{TASK}/claim",
+        status,
+        connection="claim",
+        check="write",
+        payload=json.dumps({"claim": True}),
+    )
+
+
+def _cancel(status: int = 200) -> Observation:
+    return Observation(
+        "PATCH",
+        TASK,
+        status,
+        connection="cancel",
+        check="write",
+        payload=json.dumps({"status": "cancelled"}),
+    )
+
+
+def _task(status: str, code: int = 200) -> Observation:
+    return Observation(
+        "GET",
+        TASK,
+        code,
+        connection="readback",
+        check="readback",
+        payload=json.dumps({"status": status}),
+    )
+
+
+def _claims(states: list[str], code: int = 200) -> Observation:
+    items = [{"id": f"c{i}", "state": state} for i, state in enumerate(states)]
+    return Observation(
+        "GET",
+        f"{TASK}/claims",
+        code,
+        connection="readback",
+        check="readback",
+        payload=json.dumps({"items": items}),
+    )
+
+
+def test_o3_passes_when_the_winner_and_the_claims_agree() -> None:
+    verdict = o3_mutually_exclusive_transitions(
+        [_claim(201), _cancel(409), _task("claimed"), _claims(["active"])]
+    )
+    assert verdict.ok, verdict.detail
+
+
+def test_o3_flags_an_active_claim_on_a_cancelled_task() -> None:
+    verdict = o3_mutually_exclusive_transitions(
+        [_claim(201), _cancel(200), _task("cancelled"), _claims(["active"])]
+    )
+    assert not verdict.ok
+    assert not verdict.env
+    assert "cancelled" in verdict.detail and "active" in verdict.detail
+
+
+def test_o3_flags_two_accepted_exclusive_targets() -> None:
+    # The cancel was accepted and then silently overwritten by the claim: the
+    # row looks consistent, but the state machine lost a transition it
+    # acknowledged to the client.
+    verdict = o3_mutually_exclusive_transitions(
+        [_claim(201), _cancel(200), _task("claimed"), _claims(["active"])]
+    )
+    assert not verdict.ok
+    assert "mutually exclusive" in verdict.detail
+
+
+def test_o3_flags_a_claimed_task_without_a_claim() -> None:
+    verdict = o3_mutually_exclusive_transitions(
+        [_claim(201), _cancel(409), _task("claimed"), _claims([])]
+    )
+    assert not verdict.ok
+    assert "active claim" in verdict.detail
+
+
+def test_o3_without_readbacks_is_environment() -> None:
+    assert o3_mutually_exclusive_transitions([_claim(201), _cancel(409)]).env
+    assert o3_mutually_exclusive_transitions([_task("claimed"), _claims(["active"])]).env
+
+
+def test_o3_refuses_to_guess_without_a_parsable_payload() -> None:
+    garbage = Observation("GET", TASK, 200, check="readback", payload="{not json")
+    assert o3_mutually_exclusive_transitions([_claim(201), garbage, _claims(["active"])]).env

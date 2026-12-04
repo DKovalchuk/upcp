@@ -26,6 +26,17 @@ TASK-0302/0304 (backlog).
 1.3→1.10: backend **1760 passed**, `tests/race`+`tests/quality_gate` 180 passed.
 Апгрейд этих зависимостей — отдельный MR с перегенерацией контрактов.
 
+**T3 подтвердил write skew: отменённая задача с живой заявкой (2026-12-04,
+TASK-0274)**: проба `delivery-t3-claim-vs-cancel` — агент клеймит задачу в
+`ready`, человек в тот же момент её отменяет, один `asyncio.Barrier` — дала
+`bug (5/5)`: `O3: the task is cancelled, but 1 claim(s) stay active`. Причина
+по коду: `VALID_TRANSITIONS["ready"]` разрешает и `claimed`, и `cancelled`;
+`claim` и `PATCH`/`move` читают `status` и пишут его безусловно, а уникальный
+индекс охраняет только строку claim. Находка: fingerprint `1cb1f6731903be6f`,
+severity high. Фикс по D5 — отдельная feature-задача: условная запись с
+`409` меняет контракт `PATCH`. `tests/race`+`tests/quality_gate` —
+**194 passed**; стенд снесён.
+
 **Класс T2 закрыт, оракул O2 в контуре (2026-12-04, TASK-0273)**: проба
 `delivery-t2-project-lost-update` — четыре клиента за барьером патчат **разные**
 поля одного проекта (`name`/`slug`/`description`/`status`), затем read-back;
