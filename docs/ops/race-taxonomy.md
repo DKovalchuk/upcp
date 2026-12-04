@@ -58,16 +58,17 @@ T7 остаётся без оракула до появления настоящ
 
 ## 3. Покрытие на 2026-12-04
 
-- **Реализовано 13 проб:** T1 ×4, T2 ×1, T3 ×1, T4 ×4, T5 ×1, T6 ×1, T8 ×1 (T1 —
+- **Реализовано 14 проб:** T1 ×4, T2 ×1, T3 ×1, T4 ×5, T5 ×1, T6 ×1, T8 ×1 (T1 —
   `project-then-feature`, `project-persisted`, `identity-t1-agent-then-token`,
   `identity-t1-token-then-use`; T2 — `project-lost-update`; T3 —
-  `claim-vs-cancel`; T4 — project/feature slug + PATCH + имя агента; T5 —
-  double submit компонента; T6 — claim; T8 — `quality-t8-complete-vs-cancel`).
+  `claim-vs-cancel`; T4 — project/feature slug + PATCH + имя агента + slug
+  модуля; T5 — double submit компонента; T6 — claim; T8 —
+  `quality-t8-complete-vs-cancel`).
 - **Smoke гейта:** классы T1, T4, T5 (`PROFILE_CLASSES`) — все три заполнены.
   T2 и T3 живут только в nightly: промоушена в гейт не было.
 - **Пробелы по приоритету (анализ `docs/drafts/race-contour-analysis-2026-12-02.md`):**
-  T7 (дедлок — ждёт latency-инвариант), T9–T15; область `quality` закрыта пробой
-  T8 (TASK-0342), `structure` (slug компонента/модуля) — следующая.
+  T7 (дедлок — ждёт latency-инвариант) и T9–T15. Области `quality` (TASK-0342,
+  проба T8) и `structure` (TASK-0343, проба T4) закрыты.
 - **Перф-профиль `concurrency`** остаётся без оракула: либо получает O5, либо
   убирается в пользу контура — иначе он даёт ложное чувство покрытия.
 
