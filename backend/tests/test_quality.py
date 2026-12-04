@@ -44,10 +44,12 @@ def _app() -> FastAPI:
     return app
 
 
-def _task_id(c: TestClient) -> str:
+def _task_id(c: TestClient, status: str = "backlog") -> str:
     pid = c.post("/api/v1/projects", json={"name": "P"}).json()["id"]
     fid = c.post(f"/api/v1/projects/{pid}/features", json={"name": "F"}).json()["id"]
-    return c.post(f"/api/v1/features/{fid}/tasks", json={"title": "T"}).json()["id"]
+    return c.post(f"/api/v1/features/{fid}/tasks", json={"title": "T", "status": status}).json()[
+        "id"
+    ]
 
 
 # ── Acceptance Criterion ──
@@ -130,7 +132,7 @@ def test_list_dods() -> None:
 
 def test_complete_task_with_all_dod_passed() -> None:
     c = TestClient(_app())
-    tid = _task_id(c)
+    tid = _task_id(c, status="in_progress")
     did = c.post(f"/api/v1/tasks/{tid}/dod-items", json={"name": "X"}).json()["id"]
     c.patch(f"/api/v1/dod-items/{did}", json={"status": "passed"})
     resp = c.post(f"/api/v1/tasks/{tid}/complete")
@@ -148,7 +150,7 @@ def test_complete_task_fails_when_dod_not_passed() -> None:
 
 def test_complete_task_without_dod_succeeds() -> None:
     c = TestClient(_app())
-    tid = _task_id(c)
+    tid = _task_id(c, status="in_progress")
     resp = c.post(f"/api/v1/tasks/{tid}/complete")
     assert resp.status_code == 200
     assert resp.json()["status"] == "done"

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.delivery.service import TaskService
+from app.delivery.service import InvalidTransition, TaskService
 from app.identity.permissions import require_permission
 from app.quality.schemas import (
     AcceptanceCriterionCreate,
@@ -204,11 +204,20 @@ def list_dods(
     "/tasks/{task_id}/complete",
     summary="Mark a task as complete",
     description="Mark a task as complete, updating its status to done.",
-    responses={404: {"description": "Task not found"}},
+    responses={
+        404: {"description": "Task not found"},
+        409: {"description": "Task state changed under the request (SPEC-0041)"},
+        422: {"description": "The task cannot move to done from its current status"},
+    },
     dependencies=[Depends(require_permission("update", "task"))],
 )
 def complete_task(task_id: str, session: Session = Depends(get_session)) -> dict[str, str]:  # noqa: B008
-    task = TaskService(session).complete(task_id)
+    try:
+        task = TaskService(session).complete(task_id)
+    except InvalidTransition as exc:
+        # `done` is a lifecycle edge: refusing it is a client error (422), not
+        # an unhandled exception. The same mapping as PATCH/move.
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     session.commit()
     return {"id": task.id, "status": task.status}
 

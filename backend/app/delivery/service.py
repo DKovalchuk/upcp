@@ -7,6 +7,9 @@ from sqlalchemy import update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+# `InvalidTransition` is re-exported on the public surface: routers in other
+# contexts map it to 422 (SPEC-0041, TASK-0342).
+from app.delivery.lifecycle import InvalidTransition as InvalidTransition  # noqa: F401
 from app.delivery.models import (
     AgentInboxEvent,
     ClarificationRequest,
@@ -230,7 +233,7 @@ class TaskService:
         persisted. A single ``task.status_changed`` event records the move
         together with the resolved path (TASK-0187).
         """
-        from app.delivery.lifecycle import HUMAN_TRANSITIONS, InvalidTransition, find_path
+        from app.delivery.lifecycle import HUMAN_TRANSITIONS, find_path
 
         t = self.get(task_id)
         if target_status == t.status:
@@ -357,6 +360,7 @@ class TaskService:
         return q.offset(offset).limit(limit).all(), total
 
     def complete(self, task_id: str) -> Task:
+        from app.delivery.lifecycle import validate_transition
         from app.quality.models import DoDItem
         from app.quality.service import QualityError
 
@@ -365,8 +369,12 @@ class TaskService:
         if dod_items and not all(d.status == "passed" for d in dod_items):
             failed = [d.name for d in dod_items if d.status != "passed"]
             raise QualityError(f"DoD not passed: {', '.join(failed)}")
-        task.status = "done"
-        self._session.flush()
+        # `done` is a lifecycle edge, not an assignment: the task must be in a
+        # state that allows it, and the write must be compare-and-set like
+        # PATCH/move (SPEC-0041). Without both, a concurrent cancel was
+        # acknowledged and then overwritten — probe quality-t8-complete-vs-cancel.
+        validate_transition(task.status, "done")
+        apply_status(self._session, task, "done", path="complete")
         return task
 
 
