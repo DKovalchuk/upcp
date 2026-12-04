@@ -208,7 +208,7 @@ def test_the_order_of_states_probe_is_wired_end_to_end() -> None:
     assert 'check="write"' in body and 'check="readback"' in body, (
         "O7 compares the accepted target with the read-back row"
     )
-    assert "/complete" in body and '"status": "cancelled"' in body, (
+    assert "/complete" in body and '"status": "needs_clarification"' in body, (
         "the probe must run both exclusive targets"
     )
 
