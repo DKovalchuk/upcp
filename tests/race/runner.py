@@ -21,6 +21,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -372,8 +373,18 @@ async def health_ok(ctx: RunContext) -> bool:
     return response.status_code == 200
 
 
-async def run(profile: str, area: str | None, only: str | None, notify: bool = False) -> int:
+async def run(
+    profile: str,
+    area: str | None,
+    only: str | None,
+    notify: bool = False,
+    history_in: Path | None = None,
+    history_out: Path | None = None,
+) -> int:
     base_url = os.environ.get("RACE_BASE_URL", "http://localhost:3072")
+    # Another runner's nights, fetched as a GitLab artifact (TASK-0345): the
+    # local file only knows this machine, the artifact travels with the job.
+    previous = history.load_artifact(history_in) if history_in else []
     _ensure_local(base_url)
     ctx = RunContext(
         base_url=base_url,
@@ -397,6 +408,8 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
             outcome="stand_unhealthy",
             base_url=base_url,
             notify=notify,
+            previous=previous,
+            history_out=history_out,
         )
         print(f"env: stand {base_url} is not healthy; report written, nothing provoked")
         return 2
@@ -414,6 +427,8 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
             outcome="auth_failed",
             base_url=base_url,
             notify=notify,
+            previous=previous,
+            history_out=history_out,
         )
         print(f"env: authentication failed ({exc}); report written, nothing provoked")
         return 2
@@ -435,6 +450,8 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
             outcome="no_hypotheses",
             base_url=base_url,
             notify=notify,
+            previous=previous,
+            history_out=history_out,
         )
         return 0
 
@@ -462,6 +479,8 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
         base_url=base_url,
         skipped=skipped,
         notify=notify,
+        previous=previous,
+        history_out=history_out,
     )
     confirmed = [f for f in findings if f.verdict in CONFIRMED_VERDICTS]
     return 1 if confirmed else 0
@@ -478,6 +497,8 @@ def _write_report(
     base_url: str = "",
     skipped: list[str] | None = None,
     notify: bool = False,
+    previous: Sequence[Mapping[str, Any]] = (),
+    history_out: Path | None = None,
 ) -> dict:
     payload = {
         "run_id": run_id,
@@ -490,19 +511,19 @@ def _write_report(
         "context": run_context(),
         "skipped_hypotheses": skipped or [],
         "findings": [f.as_dict() for f in findings],
-        "history": _history_block(findings),
+        "history": _history_block(findings, previous),
     }
     (run_dir / "findings.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    _record_history(payload)
+    _record_history(payload, previous, history_out)
     _push_metrics(payload)
     if notify:
         _notify(payload, run_dir)
     return payload
 
 
-def _history_block(findings: list[Finding]) -> dict[str, Any]:
+def _history_block(findings: list[Finding], previous: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """What the last runs said about these probes (TASK-0341).
 
     The block is computed before this run is appended, so it is strictly the
@@ -511,15 +532,22 @@ def _history_block(findings: list[Finding]) -> dict[str, Any]:
     """
     probes = list(dict.fromkeys(finding.probe for finding in findings if finding.probe))
     try:
-        block = history.probe_history(probes, path=RESULTS_ROOT / history.HISTORY_NAME)
+        records = history.merge_runs(
+            previous, history.read_runs(RESULTS_ROOT / history.HISTORY_NAME)
+        )
+        block = history.probe_history_records(records, probes)
     except Exception as exc:  # noqa: BLE001 — a damaged history may not end a run
         print(f"event=race_history status=failed reason={exc}")
         block = {}
     return {"window": history.HISTORY_WINDOW, "probes": block}
 
 
-def _record_history(payload: dict) -> None:
-    """Append this run to the durable history — best-effort, like the notify."""
+def _record_history(
+    payload: dict,
+    previous: Sequence[Mapping[str, Any]] = (),
+    history_out: Path | None = None,
+) -> None:
+    """Append this run locally, then publish the merged artifact (best-effort)."""
     try:
         history.append_run(
             history.run_record(
@@ -534,6 +562,16 @@ def _record_history(payload: dict) -> None:
         )
     except Exception as exc:  # noqa: BLE001 — history is evidence, not a gate
         print(f"event=race_history status=failed reason={exc}")
+    if history_out is None:
+        return
+    try:
+        merged = history.merge_runs(
+            previous, history.read_runs(RESULTS_ROOT / history.HISTORY_NAME)
+        )
+        history.write_artifact(history_out, merged)
+        print(f"event=race_history status=merged runs={len(merged)} out={history_out}")
+    except Exception as exc:  # noqa: BLE001 — a lost artifact is not a verdict
+        print(f"event=race_history status=artifact_failed reason={exc}")
 
 
 def _push_metrics(payload: dict) -> None:
@@ -616,12 +654,31 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="notify about an existing run directory (after app logs are collected)",
     )
+    parser.add_argument(
+        "--history-in",
+        default=None,
+        help="previous portable history (a GitLab artifact from the last run)",
+    )
+    parser.add_argument(
+        "--history-out",
+        default=None,
+        help="write the merged portable history here, to be uploaded as an artifact",
+    )
     args = parser.parse_args(argv)
     if args.notify_run:
         return notify_only(Path(args.notify_run))
     if not args.profile:
         parser.error("--profile is required unless --notify-run is given")
-    return asyncio.run(run(args.profile, args.area, args.only, args.notify))
+    return asyncio.run(
+        run(
+            args.profile,
+            args.area,
+            args.only,
+            args.notify,
+            Path(args.history_in) if args.history_in else None,
+            Path(args.history_out) if args.history_out else None,
+        )
+    )
 
 
 if __name__ == "__main__":

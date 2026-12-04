@@ -286,6 +286,23 @@ def test_the_hunt_ships_metrics_to_a_scraped_gateway() -> None:
     )
 
 
+def test_the_hunt_carries_history_between_runners() -> None:
+    """TASK-0345: `history.jsonl` only knows this machine; the artifact travels.
+
+    The job must fetch the previous artifact, feed it as `--history-in`, publish
+    the merged file as `--history-out`, and print the coverage map so the gaps
+    are visible in the nightly trace instead of living in someone's head.
+    """
+    ci = (REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
+    job = ci[ci.index("race:hunt:") :]  # race:hunt is the last job in the file
+    assert "--history-in" in job, "the hunt ignores the history of other runners"
+    assert "--history-out race-history.json" in job, "the hunt publishes no portable history"
+    assert "race-history.json" in job.split("artifacts:")[-1], (
+        "the merged history is not uploaded as an artifact"
+    )
+    assert "tests/race/coverage.py" in job, "the nightly trace does not show the coverage map"
+
+
 def test_quality_gate_aggregates_the_race_suite() -> None:
     """TASK-0223: the gate report must see the race suite like the other three."""
     from tests.quality_gate import aggregate
