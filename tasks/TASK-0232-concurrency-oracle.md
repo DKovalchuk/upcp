@@ -274,6 +274,9 @@ Red evidence (до реализации): `ImportError: cannot import name
   `verdict=bug`, `rc=3`, `concurrency-verdict.md` с находкой `two_winners`.
 - Гейт: профиль `concurrency` **не** добавлен ни в `quality:gate`, ни в
   `perf:verdict` (D4); изменений в `.gitlab-ci.yml` нет.
+- Тесты лежат в `tests/quality_gate/` (рядом с `test_perf_verdict.py`), а не
+  в `tests/performance/`: CI-шаг гоняет `pytest tests/quality_gate tests/race`,
+  и тест рядом с модулем не собирался бы. Красная фаза и `ruff` — см. отчёт.
 
 
 ## Open questions
