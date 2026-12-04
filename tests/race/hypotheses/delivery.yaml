@@ -112,3 +112,23 @@ hypotheses:
     scenario: delivery_t5_component_double_submit
     repeats: 5
     profile: smoke
+
+  # TASK-0273: the lost-update class (T2). Four clients patch a *different*
+  # field of one project; a writer that saves the whole row from a stale
+  # snapshot reverts another client's accepted change. Codes look healthy, so
+  # the oracle compares the accepted values with the read-back.
+  - id: delivery-t2-project-lost-update
+    class: T2
+    area: delivery
+    method: PATCH
+    endpoint: /api/v1/projects/{project_id}
+    provocation: >-
+      four clients patch a different field (name, slug, description, status)
+      of the same project behind a barrier, then the row is read back
+    oracle: O2
+    expected: >-
+      every change the server accepted is visible in the read-back; a field
+      that reverted to an older value was overwritten from a stale snapshot
+    scenario: delivery_t2_lost_update
+    repeats: 5
+    profile: nightly

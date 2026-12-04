@@ -8,6 +8,7 @@ set is an `env` problem, not a product bug.
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -112,8 +113,75 @@ def o6_success_then_visible(observations: Sequence[Observation]) -> Verdict:
     return Verdict(True, f"O6: every 2xx write is readable ({len(readbacks)}/{len(writes)})")
 
 
+def o2_accepted_changes_are_visible(observations: Sequence[Observation]) -> Verdict:
+    """O2: every field a 2xx PATCH accepted must be visible in the next GET.
+
+    The lost-update class (T2, TASK-0273): two clients patch *different* fields
+    of one row, and a writer that saves the whole row from a stale snapshot
+    silently reverts the other's accepted change. Codes look healthy — only a
+    field-by-field comparison sees it, so the probe sends what it wrote in
+    ``payload`` and the read-back returns the row.
+
+    A non-2xx write is a violation: the probe patches non-conflicting fields by
+    construction, so a 409/5xx is not a legitimate loser. Missing tags or an
+    unparsable payload is a probe bug (`env`), never a product verdict.
+    """
+    writes = [o for o in observations if o.check == "write"]
+    readbacks = [o for o in observations if o.check == "readback"]
+    if not writes:
+        return Verdict(False, "O2: the probe tagged no write observation", env=True)
+    failed = [o for o in writes if not o.ok_status]
+    if failed:
+        o = failed[0]
+        return Verdict(
+            False, f"O2: {o.method} {o.path} answered {o.status} — the change was not accepted"
+        )
+    if not readbacks:
+        return Verdict(False, "O2: accepted changes were never read back", env=True)
+    readback = readbacks[-1]
+    if not readback.ok_status:
+        return Verdict(
+            False,
+            f"O2: {len(writes)} accepted change(s), but {readback.method} "
+            f"{readback.path} answered {readback.status} — the row is gone",
+        )
+    state = _json_object(readback.payload)
+    if state is None:
+        return Verdict(False, "O2: the read-back payload is not a JSON object", env=True)
+    lost: list[tuple[str, object, object]] = []
+    checked = 0
+    for write in writes:
+        sent = _json_object(write.payload)
+        if sent is None:
+            return Verdict(False, "O2: a write payload is not a JSON object", env=True)
+        for field, value in sent.items():
+            checked += 1
+            if state.get(field) != value:
+                lost.append((field, value, state.get(field)))
+    if not checked:
+        return Verdict(False, "O2: the writes carried no fields to check", env=True)
+    if lost:
+        field, sent_value, actual = lost[0]
+        suffix = f" (+{len(lost) - 1} more)" if len(lost) > 1 else ""
+        return Verdict(
+            False,
+            f"O2: {field} was accepted as {sent_value!r} but the read-back shows "
+            f"{actual!r} — an accepted change was lost{suffix}",
+        )
+    return Verdict(True, f"O2: every accepted change is visible ({checked} field(s))")
+
+
+def _json_object(payload: str) -> dict[str, object] | None:
+    try:
+        parsed = json.loads(payload)
+    except (TypeError, ValueError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 ORACLES: dict[str, Oracle] = {
     "O1": o1_created_row_is_visible,
+    "O2": o2_accepted_changes_are_visible,
     "O4": o4_exactly_one_unique_create,
     "O5": o5_exactly_one_claim,
     "O6": o6_success_then_visible,

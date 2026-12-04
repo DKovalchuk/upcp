@@ -93,6 +93,29 @@ def test_every_hypothesis_names_a_registered_oracle_and_an_existing_scenario() -
         assert scenario.is_file(), f"{hypothesis.id} points at missing {scenario.name}"
 
 
+def test_the_lost_update_probe_is_wired_end_to_end() -> None:
+    """TASK-0273: T2/O2 — an accepted PATCH must survive a concurrent one.
+
+    The probe patches a different field per worker, so a lost update shows up
+    as a field that reverted to an older value. O2 needs the payloads: codes
+    alone cannot tell "accepted" from "visible".
+    """
+    from race.oracles import ORACLES
+
+    assert "O2" in ORACLES, "O2 is not registered"
+    hypotheses = (RACE_DIR / "hypotheses" / "delivery.yaml").read_text(encoding="utf-8")
+    assert "delivery-t2-project-lost-update" in hypotheses
+    assert "class: T2" in hypotheses and "oracle: O2" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "delivery_t2_lost_update.py"
+    assert scenario.is_file(), "missing the lost-update scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert 'check="write"' in body and 'check="readback"' in body, (
+        "O2 compares values: the probe must tag both the writes and the read-back"
+    )
+    assert "payload=" in body, "the probe must send what it wrote, not just the status"
+
+
 def test_the_taxonomy_document_exists_and_names_the_implemented_oracles() -> None:
     """Draft knowledge must live in the repo, not in a stash (TASK-0299 follow-up)."""
     taxonomy = REPO_ROOT / "docs" / "ops" / "race-taxonomy.md"
