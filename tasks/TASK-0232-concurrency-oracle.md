@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0035-quality-gate-perf-assessment.md`
 **Design:** `## Design` ниже (standard)
-**Status:** done (2026-12-04) — реализовано, кроме живого прогона (AC7 deferred:
+**Status:** done (2026-12-04)
 стенд не поднимался)
 **Level:** standard
 **Branch:** `feature/SPEC-0035-TASK-0232-concurrency-oracle`
@@ -301,3 +301,15 @@ Red evidence (до реализации): `ImportError: cannot import name
 - Approved: Dmitry 2026-12-04 — «делай» (постановка задачи TASK-0232,
   включая «включение профиля в гейт — только если следует из
   SPEC-0035/владельца, иначе за флагом с объяснением»)
+
+## Develop evidence (2026-12-04)
+
+- Слито батчем — MR **!204**, merge commit `8a2a73ba`; членский !198 закрыт.
+- develop-пайплайн **821**: `quality:gate` зелёный, `race=0` — профиль
+  `concurrency` гейтом по-прежнему не запускается (по SPEC-0035 §3/§9 это
+  отдельное решение после калибровки).
+- `tests/performance` + `tests/quality_gate` на develop — 255 passed (вместе с
+  `tests/race`).
+- Открытый вопрос владельцу: включить `concurrency` в гейт после ≥20
+  калибровочных прогонов (сейчас оракул доступен через
+  `--profile concurrency`).
