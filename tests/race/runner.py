@@ -65,6 +65,9 @@ MAX_EXTENSIONS = 2
 # 90 s; the run gets 45 min, leaving the hour-long job enough for the stack.
 ATTEMPT_TIMEOUT_S = 90.0
 RUN_BUDGET_S = 2700.0
+# TASK-0341: hypotheses may overlap, but the default is one lane — a verdict
+# outweighs seconds, and cross traffic on the stand can turn `clean` into noise.
+MAX_PARALLEL = 4
 
 
 def _env_seconds(name: str, default: float) -> float:
@@ -82,6 +85,16 @@ def attempt_timeout() -> float:
 
 def run_budget() -> float:
     return _env_seconds("RACE_RUN_BUDGET", RUN_BUDGET_S)
+
+
+def parallel_hypotheses() -> int:
+    """`RACE_PARALLEL`: 1 by default, capped at `MAX_PARALLEL`, garbage is 1."""
+    raw = (os.environ.get("RACE_PARALLEL") or "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return 1
+    return max(1, min(value, MAX_PARALLEL))
 
 
 @dataclass(frozen=True)
@@ -300,6 +313,56 @@ async def run_hypothesis(hypothesis: Hypothesis, ctx: RunContext, run_dir: Path)
     )
 
 
+async def _execute(
+    selected: list[Hypothesis],
+    ctx: RunContext,
+    run_dir: Path,
+    *,
+    started: float,
+    budget: float,
+    parallel: int,
+) -> tuple[list[Finding], list[str]]:
+    """Run the selected hypotheses with at most ``parallel`` in flight.
+
+    Findings keep the order of ``selected`` whatever the finish order, so a
+    report reads the same at any parallelism. The budget is checked when a
+    worker takes the next hypothesis — never at submit time — so a queued
+    hypothesis cannot outlive it; what was taken before the deadline may
+    finish. With ``parallel=1`` this is the plain sequential loop.
+    """
+    findings: list[Finding | None] = [None] * len(selected)
+    taken = [False] * len(selected)
+    cursor = 0
+    lock = asyncio.Lock()
+    semaphore = asyncio.Semaphore(max(1, parallel))
+
+    async def worker() -> None:
+        nonlocal cursor
+        while True:
+            async with lock:
+                if cursor >= len(selected) or time.monotonic() - started > budget:
+                    return
+                index = cursor
+                cursor += 1
+                taken[index] = True
+            hypothesis = selected[index]
+            async with semaphore:
+                finding = await run_hypothesis(hypothesis, ctx, run_dir)
+            findings[index] = finding
+            print(
+                f"{hypothesis.id}: {finding.verdict} "
+                f"({finding.reproducibility}) — {finding.detail}"
+            )
+
+    await asyncio.gather(*(worker() for _ in range(max(1, parallel))))
+    skipped = [
+        hypothesis.id
+        for hypothesis, was_taken in zip(selected, taken, strict=True)
+        if not was_taken
+    ]
+    return [finding for finding in findings if finding is not None], skipped
+
+
 async def health_ok(ctx: RunContext) -> bool:
     try:
         async with httpx.AsyncClient(base_url=ctx.base_url, timeout=10.0) as client:
@@ -375,22 +438,18 @@ async def run(profile: str, area: str | None, only: str | None, notify: bool = F
         )
         return 0
 
-    findings: list[Finding] = []
-    skipped: list[str] = []
-    budget = run_budget()
-    for index, hypothesis in enumerate(selected):
-        if time.monotonic() - started > budget:
-            # SPEC-0036 §2.4: no new hypothesis starts past the budget; the
-            # report says which ones were not checked instead of looking whole.
-            skipped = [h.id for h in selected[index:]]
-            print(
-                f"WARN: run budget {budget:.0f}s exceeded; "
-                f"{len(skipped)} hypothesis(es) not started"
-            )
-            break
-        finding = await run_hypothesis(hypothesis, ctx, run_dir)
-        findings.append(finding)
-        print(f"{hypothesis.id}: {finding.verdict} ({finding.reproducibility}) — {finding.detail}")
+    findings, skipped = await _execute(
+        selected,
+        ctx,
+        run_dir,
+        started=started,
+        budget=run_budget(),
+        parallel=parallel_hypotheses(),
+    )
+    if skipped:
+        # SPEC-0036 §2.4: the report says which hypotheses were not checked
+        # instead of looking whole.
+        print(f"WARN: run budget exceeded; {len(skipped)} hypothesis(es) not started")
 
     duration = time.monotonic() - started
     _write_report(
