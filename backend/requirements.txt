@@ -1,8 +1,12 @@
-fastapi>=0.115,<1.0
+# Pinned: openapi.json is generated from the live app, so an unpinned FastAPI/
+# Pydantic pair changes the committed schema (TASK-0308). Upgrade deliberately.
+fastapi==0.165.1
+# FastAPI's ASGI base; pinned explicitly so the generated schema cannot drift.
+starlette==1.10.0
 uvicorn[standard]>=0.30,<1.0
 PyYAML>=6.0,<7.0
-pydantic>=2.8,<3.0
-pydantic-settings>=2.4,<3.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
 email-validator>=2.0,<3.0
 SQLAlchemy>=2.0,<3.0
 alembic>=1.13,<2.0

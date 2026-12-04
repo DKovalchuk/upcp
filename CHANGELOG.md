@@ -7,6 +7,12 @@ Versioning: [SemVer 2.0](https://semver.org/) — 0.x.y for pre-1.0 development,
 
 ## [Unreleased]
 
+### Build — schema-affecting dependencies pinned (TASK-0308)
+- `fastapi==0.165.1`, `starlette==1.10.0`, `pydantic==2.14.4`, `pydantic-settings==2.16.4` in `backend/requirements.txt`: `docs/contracts/openapi.json` is generated from the live app, so unpinned versions made the committed schema depend on when and where `pip install` ran (the same job passed in the morning and failed after lunch)
+- Verified identical output in the local venv (3.14) and a fresh `python:3.12-slim`: `contracts: OK (4 file(s))`
+- Full suites on the upgraded stack: backend 1760 passed, `tests/race`+`tests/quality_gate` 180 passed
+- Upgrades of these four are now a deliberate MR that regenerates the contracts
+
 ### Race contour — T5 double submit fills the last empty smoke slot (TASK-0272)
 - New probe `delivery-t5-component-double-submit` (class T5, O4): eight clients post the same component payload **without a slug** behind a barrier, then the payload is retried once — exactly one 201 and the rest 409, one component
 - UPCP has no `Idempotency-Key`, so T5's observable contract is the unique key the server derives itself (slug from name); SPEC-0036 §16 records that boundary
