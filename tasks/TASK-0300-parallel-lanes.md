@@ -2,7 +2,7 @@
 
 **Spec:** — (процессная задача; продуктовая идея управления работой — `docs/drafts/work-management-capability.md`)
 **Design:** `## Design` ниже (standard)
-**Status:** in_progress — механизм реализован, идёт MR
+**Status:** done (2026-12-04) — `lane:check` зелёный в MR и в develop
 **Level:** standard
 **Branch:** `feature/TASK-0300-parallel-lanes`
 **Created:** 2026-11-16
@@ -55,7 +55,8 @@ MR-пайплайнах и на `develop` + пункт в чек-листе за
       предупреждает про `shared`/бесхозный путь/устаревшую базу.
 - [x] **AC3** `worktree add` создаёт изолированную копию на `origin/develop`
       и печатает отставание базы; `journal add` пишет в журнал дорожки.
-- [ ] **AC4** Джоб `lane:check` зелёный в MR этого трека и в `develop`.
+- [x] **AC4** Джоб `lane:check` зелёный в MR этого трека и в `develop`:
+      MR-пайплайны 764/768/774 и develop-пайплайн 775 — `lane:check success`.
 - [x] **AC5** `docs/ops/parallel-work.md` + строка в `docs/INDEX.md` +
       указатель в `AGENTS.md` (2 строки, файл ровно 400 — на пределе).
 - [x] **AC6** Коллизия 0228 зафиксирована, диапазоны переразбиты:
@@ -78,3 +79,10 @@ MR-пайплайнах и на `develop` + пункт в чек-листе за
 - Open questions: 0
 - Approved: Dmitry 2026-11-16 — «создай механизм, который будет обеспечивать
   эффективную параллельную работу» (прямое поручение)
+
+## Closure (2026-12-04)
+
+Слито в develop (`a7bd049`). AC4 закрыт фактом: `lane:check` — `success` в
+MR-пайплайнах 764, 768, 774 и в develop-пайплайне **775** (`9d728db`).
+Локально `tests/quality_gate tests/race` — **180 passed**; `lane.py check`
+на текущей ветке — чисто.

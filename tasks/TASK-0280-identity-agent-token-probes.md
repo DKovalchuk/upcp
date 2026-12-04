@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0040-identity-probes.md` (R1–R5, AC1–AC5)
 **Design:** `design/DESIGN-0040-identity-probes.md` (D1–D6)
-**Status:** in_progress
+**Status:** done (2026-12-04) — обе пробы в smoke, clean 0/5
 **Level:** feature (в рамках SPEC-0040)
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -75,3 +75,10 @@ TASK-0211. Записано в SPEC-0040 AC1/AC2 и DESIGN-0040 §4.2.
 - D2 revised 2026-12-02 по замеру (одна цепочка не чувствительна): N цепочек
   за барьером, O1 судит представительную пару — это реализация внутри той же
   цели/AC, гейт не переоткрывался
+
+## Closure (2026-12-04)
+
+Слито в develop (`130054a`, MR !183). Подтверждено develop-пайплайном **775**
+(`9d728db`): `identity-t1-agent-then-token` и `identity-t1-token-then-use` —
+`clean (0/5)`; `quality:gate` `exit 0`, `race=0`. Локально
+`tests/quality_gate tests/race` — **180 passed**.

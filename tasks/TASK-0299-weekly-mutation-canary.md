@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0039-contour-trust.md` (R9, AC9)
 **Design:** `design/DESIGN-0039-contour-trust.md` (D10–D12); `## Design` ниже — as-built
-**Status:** in_progress
+**Status:** done (2026-12-04) — канарейка в develop, расписание id 2
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -83,3 +83,11 @@ TASK-0298 в 2026-12-02): поднять стенд, подменить обра
 - Red evidence: unit-тесты `test_canary.py` пишутся первыми (модуля нет)
 - Open questions: 0
 - Approved: Dmitry 2026-12-02 — «Оформи недельную мутация-канарейку.»
+
+## Closure (2026-12-04)
+
+Слито в develop (`130054a`, MR !183). Шаги канарейки в `race:hunt` огорожены
+`RACE_CANARY=1`, поэтому обычные прогоны (в т.ч. 775) их не запускают;
+недельное расписание живо — **id 2**, `17 4 * * 1`, next run 2026-12-07.
+Локально `tests/quality_gate tests/race` — **180 passed** (в т.ч.
+`test_canary.py`, 12 тестов).

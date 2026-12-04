@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0039-contour-trust.md` (R5–R7, AC5–AC7)
 **Design:** `design/DESIGN-0039-contour-trust.md` (D5–D7); `## Design` ниже — as-built
-**Status:** in_progress
+**Status:** done (2026-12-04) — таймаут, изоляция и бюджет в develop
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -75,3 +75,10 @@ SPEC-0036 §2.4 уже требует таймаут гипотезы и бюд�
   без бюджета — AC1–AC3 падают)
 - Open questions: 0
 - Approved: Dmitry 2026-12-02 — «Оформи таймаут и изоляцию гипотез.»
+
+## Closure (2026-12-04)
+
+Слито в develop (`130054a`, MR !183). Develop-пайплайн **775** (`9d728db`):
+прогон уложился целиком, `outcome` не `budget_exhausted`, ни одна из 10 проб
+не ушла в `env` по таймауту; `race=0`. Локально `tests/quality_gate tests/race`
+— **180 passed** (в т.ч. `test_isolation.py`, 7 тестов).

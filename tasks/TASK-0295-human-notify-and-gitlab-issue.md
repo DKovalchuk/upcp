@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0038-finding-delivery.md` (R1–R7, AC1–AC7)
 **Design:** `design/DESIGN-0038-finding-delivery.md`; `## Design` ниже — as-built
-**Status:** in_progress
+**Status:** done (2026-12-04) — код и контракты; живой issue — на первой находке
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -111,3 +111,17 @@
 - Approved: Dmitry 2026-12-02 — требование в чате: «Сделай уведомления в
   телеграм более человечными… Создавай issue в GitLab… В уведомлении пусть
   будет номер issue или work item»
+
+## Closure (2026-12-04)
+
+Слито в develop (`130054a`, MR !183). `test_notify.py` (13) и `test_issue.py`
+(4) зелёные; `tests/quality_gate tests/race` — **180 passed**. CI-шаг стоит
+после сбора app-логов: на чистом прогоне 775 он печатает
+`event=race_notify skipped run=20261204T114649Z-smoke reason=not_news` — находки
+не было, issue не требовался.
+
+**Операционный долг:** наличие masked-переменной `GITLAB_TOKEN` в проекте 10
+не подтверждено (мой токен получает 403 на `/projects/10/variables`), а чистый
+прогон канал не активирует по определению. Живая проверка «issue реально
+создаётся» остаётся до первой находки в CI; без переменной шаг деградирует в
+Telegram-only (AC4) и issue не заводится.

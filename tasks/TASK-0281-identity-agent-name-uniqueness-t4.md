@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0040-identity-probes.md` (R6, AC6; reopen 2026-12-02)
 **Design:** `design/DESIGN-0040-identity-probes.md` (D7)
-**Status:** in_progress
+**Status:** done (2026-12-04) — находка + фикс, проба clean 0/5
 **Level:** feature (в рамках SPEC-0040)
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -58,3 +58,10 @@
 - Red evidence: проба на стенде до фикса
 - Open questions: 0
 - Approved: Dmitry 2026-12-02 — «Бери T4 на уникальность имени агента»
+
+## Closure (2026-12-04)
+
+Фикс и проба в develop (`130054a`, MR !183). Develop-пайплайн **775**
+(`9d728db`): `identity-t4-agent-name: clean (0/5) — exactly one winner among 8`;
+`quality:gate` `exit 0`, `race=0`. Backend после правки — **1760 passed**;
+`tests/race`+`tests/quality_gate` — **180 passed**.
