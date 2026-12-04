@@ -2,7 +2,7 @@
 
 **Spec:** — (продолжение TASK-0210, AC2)
 **Design:** `## Design` ниже (standard/feature — см. §Уровень)
-**Status:** design (ждёт approval)
+**Status:** in_progress (approved 2026-12-04)
 **Level:** standard
 **Branch:** `feature/TASK-0211-commit-before-response-audit`
 **Created:** 2026-11-13
@@ -123,14 +123,15 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
 
 ## Acceptance Criteria
 
-- [ ] **AC1** Design с решением (A/B/C) и матрицей рисков утверждён до
+- [x] **AC1** Design с решением (A/B/C) и матрицей рисков утверждён до
       production-кода.
-- [ ] **AC2** Контракт «commit до ответа» закреплён AST-тестом-стражем:
+- [x] **AC2** Контракт «commit до ответа» закреплён AST-тестом-стражем:
       новый пишущий хендлер без `commit(` падает, а `EXEMPT` не растёт.
 - [ ] **AC3** Существующий бэкенд-сьют зелёный; perf smoke в
       `quality:gate` без `FK 500`-класса.
-- [ ] **AC4** Список всех пишущих хендлеров и их состояние (commit /
-      teardown / явно исключён) приложен к задаче.
+- [x] **AC4** Список всех пишущих хендлеров и их состояние (commit /
+      teardown / явно исключён) приложен к задаче —
+      `docs/ops/commit-before-response.md` (59 ручек, 54 в `EXEMPT`).
 
 ## Design gate
 
@@ -138,4 +139,15 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
 - Design: `## Design` выше
 - Red evidence: n/a (тесты появятся с design)
 - Open questions: 0 (A/B/C решено: C)
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-12-04 — «Утверждаю, начинай с этапа 1»
+
+## Stage log
+
+| Stage | State |
+|---|---|
+| 1. guard + inventory | done 2026-12-04: AST-тест, `EXEMPT` = 54, инвентарь; red — 54 нарушения, green — 2 passed |
+| 2. projects/structure | pending |
+| 3. delivery | pending |
+| 4. quality | pending |
+| 5. task_workflow/notifications | pending |
+| 6. reporting/gitread/reaper | pending |
