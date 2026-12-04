@@ -1277,9 +1277,40 @@ race:hunt:
       fi
     - docker compose --env-file .env.race-ci --profile tools run --rm seeder
     - python -c "import httpx,sys; sys.exit(0 if httpx.get('http://app:8080/health',timeout=5).status_code==200 else 1)"
+    # ── previous nights, carried between runners (TASK-0345) ──
+    # Best-effort: a missing or expired artifact is "no history yet", never a
+    # failed hunt. The file is what makes the report's history block honest on
+    # a machine that has never seen the earlier runs.
+    - |
+      python - <<'PY'
+      import os
+      import urllib.request
+
+      url = (
+          f"{os.environ['CI_API_V4_URL']}/projects/{os.environ['CI_PROJECT_ID']}"
+          f"/jobs/artifacts/{os.environ['CI_COMMIT_BRANCH']}/raw/race-history.json"
+          "?job=race:hunt"
+      )
+      try:
+          req = urllib.request.Request(
+              url, headers={"JOB-TOKEN": os.environ.get("CI_JOB_TOKEN", "")}
+          )
+          data = urllib.request.urlopen(req, timeout=15).read()
+          open("race-history.prev.json", "wb").write(data)
+          print("event=race_history status=artifact_fetched bytes=%d" % len(data))
+      except Exception as exc:  # noqa: BLE001 — no history is not a failure
+          print("event=race_history status=artifact_absent reason=%s" % exc)
+      PY
+    # ── coverage map: which write operations still have no probe (TASK-0345) ──
+    # A map, not a gate: "no probe yet" is backlog, and the report is the point.
+    - python tests/race/coverage.py --spec docs/contracts/openapi.json --json tests/race/results/coverage.json || true
     # ── the hunt: full taxonomy, verdict from the classifier, code carried out ──
     - RC_RACE=0
-    - python tests/race/runner.py --profile "$RACE_PROFILE" --report > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
+    - |
+      HISTORY_IN=""
+      [ -f race-history.prev.json ] && HISTORY_IN="--history-in race-history.prev.json"
+      python tests/race/runner.py --profile "$RACE_PROFILE" --report \
+        $HISTORY_IN --history-out race-history.json > /tmp/race_hunt.log 2>&1 || RC_RACE=$?
     - tail -n 60 /tmp/race_hunt.log
     # artifacts first, then the owner: the issue must carry the app log of the
     # very run that failed (TASK-0295), so logs are captured before notifying.
@@ -1340,3 +1371,4 @@ race:hunt:
     expire_in: 2 weeks
     paths:
       - tests/race/results/
+      - race-history.json

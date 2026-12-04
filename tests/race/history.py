@@ -101,12 +101,23 @@ def read_runs(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
 def probe_history(
     probe_ids: Sequence[str], *, path: Path, runs: int = HISTORY_WINDOW
 ) -> dict[str, dict[str, Any]]:
+    """Window over the file; see :func:`probe_history_records`."""
+    return probe_history_records(read_runs(path, limit=runs), probe_ids)
+
+
+def probe_history_records(
+    records: Sequence[Mapping[str, Any]],
+    probe_ids: Sequence[str],
+    runs: int = HISTORY_WINDOW,
+) -> dict[str, dict[str, Any]]:
     """`{probe_id: {runs, last_verdicts}}` over the last ``runs`` records.
 
     Only the runs where the probe actually reported count: a budget-exhausted
     night is a gap in the series, not a verdict. Keys keep the caller's order.
+    The records may come from the portable artifact, not only the local file
+    (TASK-0345), which is why this takes them directly.
     """
-    records = read_runs(path, limit=runs)
+    records = list(records)[-runs:] if runs is not None else list(records)
     block: dict[str, dict[str, Any]] = {}
     for probe_id in probe_ids:
         verdicts: list[Any] = []
@@ -121,3 +132,57 @@ def probe_history(
         if verdicts:
             block[probe_id] = {"runs": len(verdicts), "last_verdicts": verdicts}
     return block
+
+
+ARTIFACT_NAME = "race-history.json"
+ARTIFACT_KEEP = 200
+
+
+def load_artifact(path: Path) -> list[dict[str, Any]]:
+    """Read a portable history artifact: a JSON list, or JSONL when in doubt.
+
+    The artifact travels between runners through GitLab job artifacts
+    (TASK-0345), so it may arrive truncated or absent; both are "no history".
+    """
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return []
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return read_runs(path)
+    if isinstance(parsed, list):
+        return [item for item in parsed if isinstance(item, dict)]
+    return []
+
+
+def merge_runs(
+    previous: Sequence[Mapping[str, Any]],
+    current: Sequence[Mapping[str, Any]],
+    keep: int = ARTIFACT_KEEP,
+) -> list[dict[str, Any]]:
+    """Union by `run_id`, newest wins, oldest dropped past ``keep``.
+
+    A run that reached two runners (local file plus artifact) must appear once:
+    the later copy replaces the earlier one rather than the history growing by
+    duplicates on every merge.
+    """
+    merged: dict[str, dict[str, Any]] = {}
+    for record in [*previous, *current]:
+        run_id = str(record.get("run_id", ""))
+        if not run_id:
+            continue
+        merged[run_id] = dict(record)
+    ordered = sorted(merged.items(), key=lambda item: (item[1].get("started_at") or "", item[0]))
+    return [record for _, record in ordered[-keep:]]
+
+
+def write_artifact(path: Path, runs: Sequence[Mapping[str, Any]]) -> None:
+    """Write the portable artifact (compact JSON list); parent dirs are created."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(list(runs), ensure_ascii=False, sort_keys=True), encoding="utf-8"
+    )
