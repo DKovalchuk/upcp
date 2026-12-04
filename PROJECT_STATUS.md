@@ -26,6 +26,15 @@ TASK-0302/0304 (backlog).
 1.3→1.10: backend **1760 passed**, `tests/race`+`tests/quality_gate` 180 passed.
 Апгрейд этих зависимостей — отдельный MR с перегенерацией контрактов.
 
+**Write skew закрыт: статус пишется условно (2026-12-04, SPEC-0041 /
+TASK-0275)**: `apply_status` делает `UPDATE … WHERE id=:id AND status=:expected`;
+проигравший получает `409`, не публикует событие и не оставляет claim.
+`claim` пишет статус **до** вставки заявки; `PATCH`/`move` отдают 409, контракт
+перегенерирован (`docs/contracts/openapi.json`). Проверки: проба
+`delivery-t3-claim-vs-cancel` на стенде — `clean (0/5) — state and claims
+agree (status=claimed, active=1)`; `backend/tests` — **1765 passed**;
+5 новых тестов на шве `apply_status`. Фронтенд для 409 — TASK-0276.
+
 **T3 подтвердил write skew: отменённая задача с живой заявкой (2026-12-04,
 TASK-0274)**: проба `delivery-t3-claim-vs-cancel` — агент клеймит задачу в
 `ready`, человек в тот же момент её отменяет, один `asyncio.Barrier` — дала

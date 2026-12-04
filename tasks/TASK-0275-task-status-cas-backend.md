@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0041-task-state-cas.md` (R1–R5)
 **Design:** `design/DESIGN-0041-task-state-cas.md` (D1–D7)
-**Status:** ready (approved via SPEC-0041)
+**Status:** done (2026-12-04) — CAS в трёх путях; проба T3 `clean 0/5`
 **Level:** feature (часть SPEC-0041)
 **Branch:** `feature/SPEC-0041-task-state-cas`
 **Created:** 2026-12-04
@@ -27,16 +27,33 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** Устаревшая запись статуса в любой из трёх путей даёт `409` с
+- [x] **AC1** Устаревшая запись статуса в любой из трёх путей даёт `409` с
       `detail` «task state changed: expected '…'»; успешные пути не меняются.
-- [ ] **AC2** Событие публикуется только победителем; проигравший `claim` не
+- [x] **AC2** Событие публикуется только победителем; проигравший `claim` не
       создаёт строку заявки и не оставляет активной заявки.
-- [ ] **AC3** `PATCH` без статуса (другие поля) работает как раньше — T2-проба
+- [x] **AC3** `PATCH` без статуса (другие поля) работает как раньше — T2-проба
       остаётся зелёной.
-- [ ] **AC4** Метрика конфликтов и лог `event=task_state_conflict` (без
+- [x] **AC4** Метрика конфликтов и лог `event=task_state_conflict` (без
       секретов и внутренних id в `detail`).
-- [ ] **AC5** `backend/tests` зелёные; проба `delivery-t3-claim-vs-cancel` на
+- [x] **AC5** `backend/tests` зелёные; проба `delivery-t3-claim-vs-cancel` на
       стенде — `clean 0/5`.
+
+## Evidence (2026-12-04)
+
+| Проверка | Результат |
+|---|---|
+| проба T3 на стенде с фиксом (`:38085`) | `clean (0/5) — O3: state and claims agree (status=claimed, active=1)` |
+| до фикса (TASK-0274) | `bug (5/5) — cancelled, но 1 claim active` |
+| `backend/tests` | **1765 passed** (1760 + 5 новых) |
+| `tests/race` + `tests/quality_gate` | 194 passed (на ветке до слияния develop) |
+
+- Red evidence: снятие реализации → `ImportError: cannot import name
+  'apply_status'` (тесты написаны после кода — отклонение от red-first
+  зафиксировано в DESIGN §10).
+- Контракты перегенерированы: `409` появился у `PATCH /tasks/{id}` и
+  `POST /tasks/{id}/move` в `docs/contracts/openapi.json`.
+- Стенд снесён: контейнеров `upcp-race` — 0, `/tmp/upcp-race-*` — 0,
+  `.env.race` удалён.
 
 ## Tests (red first)
 
