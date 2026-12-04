@@ -1,6 +1,6 @@
 # SPEC-0041 — Условная запись статуса задачи (compare-and-set)
 
-**Status:** draft (design review pending)
+**Status:** approved (2026-12-04)
 **Level:** feature (меняет публичный контракт `PATCH`/`move`, трогает три пути записи)
 **Created:** 2026-12-04
 **Source:** находка контура гонок T3 — `bug (5/5)`, fingerprint `1cb1f6731903be6f` (TASK-0274, SPEC-0036 §таксономия)
@@ -145,4 +145,4 @@ AC1–AC6, дизайн утверждён до кода, красные тес�
 - Level: feature
 - Design: `design/DESIGN-0041-task-state-cas.md`
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-12-04 — «Утверждаю SPEC-0041»

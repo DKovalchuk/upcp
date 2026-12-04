@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0041-task-state-cas.md` (R1–R5)
 **Design:** `design/DESIGN-0041-task-state-cas.md` (D1–D7)
-**Status:** design (ждёт approval SPEC-0041)
+**Status:** ready (approved via SPEC-0041)
 **Level:** feature (часть SPEC-0041)
 **Branch:** `feature/SPEC-0041-task-state-cas`
 **Created:** 2026-12-04
@@ -61,4 +61,4 @@
 - Level: feature (наследует approval SPEC-0041)
 - Design: DESIGN-0041 §1–§3
 - Open questions: 0
-- Approved: — (ожидается вместе со SPEC-0041)
+- Approved: унаследован из SPEC-0041 — Dmitry 2026-12-04 «Утверждаю SPEC-0041»

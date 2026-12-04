@@ -1,7 +1,7 @@
 # DESIGN-0041 — Условная запись статуса задачи
 
 **Spec:** `specs/SPEC-0041-task-state-cas.md`
-**Status:** draft (review pending)
+**Status:** approved (2026-12-04)
 **Created:** 2026-12-04
 
 ## 1. Current state
@@ -115,4 +115,4 @@ def apply_status(session, task, target, *, expected=None) -> None:  # raises Con
 
 ## 9. Approval log
 
-- — (ожидается)
+- Dmitry 2026-12-04 — «Утверждаю SPEC-0041» (design approved with the spec).
