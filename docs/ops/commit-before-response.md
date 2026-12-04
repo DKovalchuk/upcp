@@ -4,8 +4,8 @@ Contract (TASK-0211): a handler decorated with `@router.post|patch|put|delete`
 calls `commit(` in its own body, so the row is durable before the response
 leaves. `get_session` commits in the yield-teardown, i.e. after the response.
 
-Measured 2026-12-04: **59** mutating handlers, **11**
-with an explicit commit, **48** on teardown-commit (the `EXEMPT` list).
+Measured 2026-12-04: **59** mutating handlers, **21**
+with an explicit commit, **38** on teardown-commit (the `EXEMPT` list).
 
 The guard is `backend/tests/test_commit_before_response.py`: a new handler
 without `commit(` fails, a migrated handler left in `EXEMPT` fails as stale,
@@ -14,17 +14,17 @@ and the list may not grow past its baseline.
 | File | Handler | Method | Commit | Stage |
 |---|---|---|---|---|
 | `delivery.py` | `create_feature` | POST | explicit | — |
-| `delivery.py` | `update_feature` | PATCH | teardown | stage 3 |
-| `delivery.py` | `delete_feature` | DELETE | teardown | stage 3 |
+| `delivery.py` | `update_feature` | PATCH | explicit | — |
+| `delivery.py` | `delete_feature` | DELETE | explicit | — |
 | `delivery.py` | `create_task` | POST | explicit | — |
-| `delivery.py` | `bulk_update_tasks` | PATCH | teardown | stage 3 |
-| `delivery.py` | `update_task` | PATCH | teardown | stage 3 |
-| `delivery.py` | `move_task` | POST | teardown | stage 3 |
-| `delivery.py` | `delete_task` | DELETE | teardown | stage 3 |
-| `delivery.py` | `create_subtask` | POST | teardown | stage 3 |
-| `delivery.py` | `update_subtask` | PATCH | teardown | stage 3 |
-| `delivery.py` | `delete_subtask` | DELETE | teardown | stage 3 |
-| `delivery.py` | `create_comment` | POST | teardown | stage 3 |
+| `delivery.py` | `bulk_update_tasks` | PATCH | explicit | — |
+| `delivery.py` | `update_task` | PATCH | explicit | — |
+| `delivery.py` | `move_task` | POST | explicit | — |
+| `delivery.py` | `delete_task` | DELETE | explicit | — |
+| `delivery.py` | `create_subtask` | POST | explicit | — |
+| `delivery.py` | `update_subtask` | PATCH | explicit | — |
+| `delivery.py` | `delete_subtask` | DELETE | explicit | — |
+| `delivery.py` | `create_comment` | POST | explicit | — |
 | `gitread.py` | `create_provider` | POST | teardown | stage 6 |
 | `gitread.py` | `delete_provider` | DELETE | teardown | stage 6 |
 | `gitread.py` | `update_provider` | PATCH | teardown | stage 6 |
@@ -73,5 +73,5 @@ and the list may not grow past its baseline.
 | `task_workflow.py` | `create_clarification` | POST | teardown | stage 5 |
 | `task_workflow.py` | `answer_clarification` | POST | teardown | stage 5 |
 
-Stages: 2 `projects/structure` (done), 3 `delivery`, 4 `quality`,
+Stages: 2 `projects/structure` (done), 3 `delivery` (done), 4 `quality`,
 5 `task_workflow/notifications`, 6 `reporting/gitread/reaper`.

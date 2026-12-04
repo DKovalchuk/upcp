@@ -147,7 +147,7 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
 |---|---|
 | 1. guard + inventory | done 2026-12-04: AST-тест, `EXEMPT` = 54, инвентарь; red — 54 нарушения, green — 2 passed |
 | 2. projects/structure | done 2026-12-04: 6 commit-ов, `EXEMPT` 54 → 48, 1769 passed |
-| 3. delivery | pending |
+| 3. delivery | done 2026-12-04: 10 commit-ов (feature/task/subtask/comment), `EXEMPT` 48 → 38, 1769 passed |
 | 4. quality | pending |
 | 5. task_workflow/notifications | pending |
 | 6. reporting/gitread/reaper | pending |

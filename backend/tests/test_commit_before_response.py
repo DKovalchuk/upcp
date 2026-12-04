@@ -23,16 +23,6 @@ API_DIR = REPO_ROOT / "backend" / "app" / "api" / "v1"
 BASELINE = 54
 
 EXEMPT: dict[tuple[str, str], str] = {
-    ("delivery.py", "update_feature"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "delete_feature"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "bulk_update_tasks"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "update_task"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "move_task"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "delete_task"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "create_subtask"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "update_subtask"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "delete_subtask"): "stage 3 — teardown-commit, contract pending",
-    ("delivery.py", "create_comment"): "stage 3 — teardown-commit, contract pending",
     ("gitread.py", "create_provider"): "stage 6 — teardown-commit, contract pending",
     ("gitread.py", "delete_provider"): "stage 6 — teardown-commit, contract pending",
     ("gitread.py", "update_provider"): "stage 6 — teardown-commit, contract pending",
