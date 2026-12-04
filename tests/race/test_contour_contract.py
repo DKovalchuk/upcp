@@ -216,6 +216,33 @@ def test_the_promotion_criterion_is_written_down() -> None:
     assert "10 прогонов подряд" in section, "promotion criterion has no clean-run threshold"
     assert "clean" in section and "nightly" in section, (
         "the criterion must say which profile proves the probe stable"
+        "the criterion must say which profile proves the probe stable"
+    )
+
+
+def test_the_order_of_states_probe_is_wired_end_to_end() -> None:
+    """TASK-0342: T8/O7 — `complete` must not land on top of a cancel.
+
+    The quality context had no probe. `POST /tasks/{id}/complete` writes the
+    status directly, while `PATCH` goes through the SPEC-0041 compare-and-set;
+    O7 needs each write to say which target it aimed at, plus one read-back.
+    """
+    from race.oracles import ORACLES
+
+    assert "O7" in ORACLES, "O7 is not registered"
+    hypotheses = (RACE_DIR / "hypotheses" / "quality.yaml").read_text(encoding="utf-8")
+    assert "quality-t8-complete-vs-cancel" in hypotheses
+    assert "class: T8" in hypotheses and "oracle: O7" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "quality_t8_complete_vs_cancel.py"
+    assert scenario.is_file(), "missing the order-of-states scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert 'check="write"' in body and 'check="readback"' in body, (
+        "O7 compares the accepted target with the read-back row"
+    )
+    assert "/complete" in body and '"status": "needs_clarification"' in body, (
+        "the probe must run both exclusive targets"
+        "the probe must run both exclusive targets"
     )
 
 

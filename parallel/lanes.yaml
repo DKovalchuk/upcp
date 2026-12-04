@@ -28,7 +28,7 @@ lanes:
     # 219-227 and 270-299 are spent, and 300-339 belong to platform; the next
     # race tasks therefore take 340+ (declared below until a range is carved).
     reserved: [270, 299]
-    extra_tasks: [219, 220, 221, 222, 223, 224, 227, 340, 341]
+    extra_tasks: [219, 220, 221, 222, 223, 224, 227, 340, 341, 342]
     slots:
       # SPEC-0036 is the original contour; its classes T1-T6 are delivered, so
       # the block is narrowed to the numbers already spent.

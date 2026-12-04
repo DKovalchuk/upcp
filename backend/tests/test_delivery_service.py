@@ -224,22 +224,22 @@ class TestTaskService:
         assert tasks[0].title == "Task in F1"
 
     def test_complete_task_without_dod_succeeds(self, db_session: Session) -> None:
-        """Task can be completed when no DoD items exist."""
+        """Task can be completed when no DoD items exist (TASK-0342: from in_progress)."""
         project = _make_project(db_session)
         fs = FeatureService(db_session)
         feature = fs.create(project_id=str(project.id), name="Auth")
         ts = TaskService(db_session)
-        task = ts.create(feature_id=str(feature.id), title="Implement login")
+        task = ts.create(feature_id=str(feature.id), title="Implement login", status="in_progress")
         completed = ts.complete(str(task.id))
         assert completed.status == "done"
 
     def test_complete_task_with_all_dod_passed(self, db_session: Session) -> None:
-        """Task can be completed when all DoD items are passed."""
+        """Task can be completed when all DoD items are passed (TASK-0342: from in_progress)."""
         project = _make_project(db_session)
         fs = FeatureService(db_session)
         feature = fs.create(project_id=str(project.id), name="Auth")
         ts = TaskService(db_session)
-        task = ts.create(feature_id=str(feature.id), title="Implement login")
+        task = ts.create(feature_id=str(feature.id), title="Implement login", status="in_progress")
         # Create DoD items
         dod1 = DoDItem(task_id=str(task.id), name="Tests pass", status="passed")
         dod2 = DoDItem(task_id=str(task.id), name="Code reviewed", status="passed")
