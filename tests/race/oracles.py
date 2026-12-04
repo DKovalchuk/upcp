@@ -179,9 +179,78 @@ def _json_object(payload: str) -> dict[str, object] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def o3_mutually_exclusive_transitions(observations: Sequence[Observation]) -> Verdict:
+    """O3: two legal-but-exclusive transitions must not both land (TASK-0274).
+
+    The write-skew class (T3): a task in ``ready`` may be claimed *or*
+    cancelled, but the invariant "an active claim means ``claimed``" holds
+    only if the two are serialised. Both paths read the status and write it
+    unconditionally, so under READ COMMITTED they can both commit:
+    ``cancelled`` plus a live claim, or an acknowledged cancel silently
+    overwritten by the claim.
+
+    The oracle judges the invariant, not the codes: the probe reads the task
+    and its claims back, and O3 compares them with what it was told was
+    accepted. Missing read-backs or unparsable payloads are `env` — a broken
+    probe is not a product verdict, and `env` outranks a finding.
+    """
+    writes = [o for o in observations if o.check == "write"]
+    readbacks = [o for o in observations if o.check == "readback"]
+    if not writes:
+        return Verdict(False, "O3: the probe tagged no write observation", env=True)
+    task_readback = next((o for o in reversed(readbacks) if not o.path.endswith("/claims")), None)
+    claims_readback = next((o for o in reversed(readbacks) if o.path.endswith("/claims")), None)
+    if task_readback is None or claims_readback is None:
+        return Verdict(False, "O3: the probe must read back the task and its claims", env=True)
+    for readback in (task_readback, claims_readback):
+        if not readback.ok_status:
+            return Verdict(
+                False,
+                f"O3: {readback.method} {readback.path} answered {readback.status} after the race",
+            )
+    state = _json_object(task_readback.payload)
+    claims = _json_object(claims_readback.payload)
+    if state is None or claims is None:
+        return Verdict(False, "O3: a read-back payload is not a JSON object", env=True)
+    items = claims.get("items")
+    if not isinstance(items, list):
+        return Verdict(False, "O3: the claims read-back has no items list", env=True)
+
+    status = state.get("status")
+    active = [c for c in items if isinstance(c, dict) and c.get("state") == "active"]
+    if status == "cancelled" and active:
+        return Verdict(
+            False,
+            f"O3: the task is cancelled, but {len(active)} claim(s) stay active — write skew",
+        )
+    if status == "claimed" and len(active) != 1:
+        return Verdict(False, f"O3: the task is claimed, but {len(active)} active claim(s)")
+
+    accepted: list[str] = []
+    for write in writes:
+        if not write.ok_status:
+            continue
+        sent = _json_object(write.payload)
+        if sent is None:
+            return Verdict(False, "O3: a write payload is not a JSON object", env=True)
+        if sent.get("claim"):
+            accepted.append("claimed")
+        elif sent.get("status"):
+            accepted.append(str(sent["status"]))
+    if not accepted:
+        return Verdict(False, f"O3: none of {len(writes)} legal transitions was accepted")
+    if len(set(accepted)) > 1:
+        targets = ", ".join(sorted(set(accepted)))
+        return Verdict(
+            False, f"O3: mutually exclusive transitions were both accepted ({targets})"
+        )
+    return Verdict(True, f"O3: state and claims agree (status={status}, active={len(active)})")
+
+
 ORACLES: dict[str, Oracle] = {
     "O1": o1_created_row_is_visible,
     "O2": o2_accepted_changes_are_visible,
+    "O3": o3_mutually_exclusive_transitions,
     "O4": o4_exactly_one_unique_create,
     "O5": o5_exactly_one_claim,
     "O6": o6_success_then_visible,

@@ -116,6 +116,27 @@ def test_the_lost_update_probe_is_wired_end_to_end() -> None:
     assert "payload=" in body, "the probe must send what it wrote, not just the status"
 
 
+def test_the_write_skew_probe_is_wired_end_to_end() -> None:
+    """TASK-0274: T3/O3 — claim and cancel must not both land.
+
+    The invariant is visible over HTTP: an active claim means `claimed`. The
+    scenario needs both a user token (PATCH) and an agent token (claim), and
+    O3 needs the task and its claims as separate read-backs.
+    """
+    from race.oracles import ORACLES
+
+    assert "O3" in ORACLES, "O3 is not registered"
+    hypotheses = (RACE_DIR / "hypotheses" / "delivery.yaml").read_text(encoding="utf-8")
+    assert "delivery-t3-claim-vs-cancel" in hypotheses
+    assert "class: T3" in hypotheses and "oracle: O3" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "delivery_t3_claim_vs_cancel.py"
+    assert scenario.is_file(), "missing the write-skew scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert "/claims" in body, "O3 needs the claims read-back, not just the status"
+    assert "agent_headers" in body, "the claim half must use the agent surface"
+
+
 def test_the_taxonomy_document_exists_and_names_the_implemented_oracles() -> None:
     """Draft knowledge must live in the repo, not in a stash (TASK-0299 follow-up)."""
     taxonomy = REPO_ROOT / "docs" / "ops" / "race-taxonomy.md"
