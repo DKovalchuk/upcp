@@ -2,7 +2,7 @@
 
 **Spec:** — (observability гейта; вытекает из TASK-0270)
 **Design:** `## Design` ниже (standard)
-**Status:** in_progress — реализовано, AC1/AC3 подтвердятся на первом падении гейта
+**Status:** done (2026-12-04) — реализовано и слито; AC1/AC3 подтверждаются на первом падении гейта
 **Level:** standard
 **Branch:** `feature/TASK-0303-gate-explains-500`
 **Created:** 2026-11-17
@@ -90,4 +90,6 @@
 - Design: `## Design` выше
 - Red evidence: будет red-тест на `request_id` в 500
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-12-04 — «Утверждаю дизайн TASK-0303»
+- Deferred evidence: AC1/AC3 проверяются на первом реальном падении гейта
+  (сейчас гейт зелёный); реализация сверена по коду и тесту `request_id`.

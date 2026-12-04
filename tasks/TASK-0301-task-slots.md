@@ -2,7 +2,7 @@
 
 **Spec:** — (продолжение TASK-0300; продуктовая идея — `docs/drafts/work-management-capability.md`)
 **Design:** `## Design` ниже (standard)
-**Status:** in_progress — реализовано, идёт MR
+**Status:** done (2026-12-04) — `lane:check` зелёный в MR и в develop
 **Level:** standard
 **Branch:** `feature/TASK-0301-task-slots`
 **Created:** 2026-11-16
@@ -53,7 +53,8 @@
 - [x] **AC4** `check` падает на несовпадении `Spec:` и слота, молчит на tail.
 - [x] **AC5** Реестр: race 270–279 SPEC-0036 + 290–299 tail,
       platform 300–309 tail; документация в `docs/ops/parallel-work.md` §3a.
-- [ ] **AC6** `lane:check` зелёный в MR.
+- [x] **AC6** `lane:check` зелёный в MR: пайплайны 764/768/774 —
+      `lane:check success` (и develop 775).
 
 ## Tests
 
@@ -76,3 +77,10 @@
   появления `allocate_slot`/`find_slot`/`next_free_number` (2026-11-16)
 - Open questions: 0
 - Approved: Dmitry 2026-11-16 — «то, что не ломает давай делать»
+
+## Closure (2026-12-04)
+
+Слито в develop (`cfc4a78`). AC6 закрыт фактом: `lane:check` — `success` в
+MR-пайплайнах 764, 768, 774 и в develop-пайплайнe **775** (`9d728db`).
+Слоты работают: побочный эффект — появление SPEC-0040 в слоте 280–289 без
+правки кода (`docs/ops/parallel-work.md` §3a).

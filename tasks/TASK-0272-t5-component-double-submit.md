@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (§16, T5)
 **Design:** `## Design` ниже (standard, в рамках SPEC-0036)
-**Status:** in_progress
+**Status:** done (2026-12-04) — проба в smoke, clean 0/5 на честной сборке
 **Level:** standard
 **Branch:** `feature/TASK-0272-t5-double-submit`
 **Created:** 2026-12-03
@@ -61,3 +61,11 @@
 - Red evidence: контракт-тест падает до появления гипотезы и сценария
 - Open questions: 0
 - Approved: Dmitry 2026-12-03 — «Сливай !183, потом T5 в smoke»
+
+## Closure (2026-12-04)
+
+Слито в develop (`91abb29`, MR !184). Подтверждено develop-пайплайном **775**
+(`9d728db`): `success`, `quality:gate` `exit 0`,
+`RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0 race=0`,
+`delivery-t5-component-double-submit: clean (0/5) — exactly one winner among 9`.
+Локально `tests/quality_gate tests/race` — **180 passed**.

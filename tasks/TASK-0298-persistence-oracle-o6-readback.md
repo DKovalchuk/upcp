@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0039-contour-trust.md` (R8, AC8)
 **Design:** `design/DESIGN-0039-contour-trust.md` (D8–D9); `## Design` ниже — as-built
-**Status:** in_progress
+**Status:** done (2026-12-04) — O6 в develop, проба в smoke
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -74,3 +74,10 @@ id и убедиться, что он там.
 - Red evidence: тесты O6 пишутся первыми (оракула нет — красные)
 - Open questions: 0
 - Approved: Dmitry 2026-12-02 — «Оракул follow-up GET после 2xx — давай.»
+
+## Closure (2026-12-04)
+
+Слито в develop (`130054a`, MR !183). Develop-пайплайн **775** (`9d728db`):
+`delivery-t1-project-persisted: clean (0/5) — O6: every 2xx write is readable
+(8/8)`; `race=0`. Локально `tests/quality_gate tests/race` — **180 passed**
+(в т.ч. 5 тестов O6 в `test_oracles.py`).

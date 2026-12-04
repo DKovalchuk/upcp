@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0039-contour-trust.md` (R1–R4, AC1–AC4)
 **Design:** `design/DESIGN-0039-contour-trust.md` (D1–D4); `## Design` ниже — as-built
-**Status:** in_progress
+**Status:** done (2026-12-04) — порог в develop, 16 тестов классификатора
 **Level:** standard
 **Branch:** `feature/SPEC-0036-race-contour-finish`
 **Created:** 2026-12-02
@@ -74,3 +74,10 @@
 - Open questions: 0
 - Approved: Dmitry 2026-12-02 — «Оформи шумовой порог отдельной задачей и
   сделай.»
+
+## Closure (2026-12-04)
+
+Слито в develop (`130054a`, MR !183). На develop-пайплайне **775** (`9d728db`)
+все 10 проб `clean (0/5)`: порог не потребовал ни одного добивочного блока,
+`race=0`. Локально `tests/quality_gate tests/race` — **180 passed** (в т.ч.
+`test_classifier.py`, 16 тестов).
