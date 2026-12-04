@@ -4,6 +4,23 @@ Updated: 2026-12-04
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Контур помнит прогоны, умеет метрики и параллель (2026-12-04, TASK-0341)**:
+`tests/race/results/history.jsonl` — append-only регистр прогонов (одна
+JSON-строка: run_id, profile, started_at UTC ISO, duration_s, outcome,
+skipped, probes), пишется после отчёта best-effort; `maintenance:cleanup`
+щадит файл по имени, иначе 30-дневная чистка TASK-0340 стирала бы
+единственную память между прогонами. `findings.json` получил блок `history`
+по каждой пробе (`runs`, `last_verdicts`) по последним 20 прогонам. Метрики
+(`tests/race/metrics.py`) без зависимостей пушатся в `RACE_PUSHGATEWAY_URL`
+(job `upcp_race_<profile>`): длительность прогона, вердикты проб, находки;
+переменной нет — чистый no-op, сбой сети не меняет ни вердикт, ни exit-код.
+`RACE_PARALLEL` (дефолт 1, максимум 4) включает параллельные гипотезы:
+порядок findings детерминирован, бюджет проверяется перед стартом каждой
+новой гипотезы; дефолт 1 — потому что перекрёстная нагрузка на стенд может
+превратить `clean` в шум. `tests/quality_gate` + `tests/race` — **228
+passed**; `lane.py check` зелёный. Ветка стоит на ещё не слитой TASK-0340
+(шаг cleanup живёт там), MR зависит от её мержа.
+
 **Обещанное контуром стало правдой: хранение артефактов и критерий промоушена
 (2026-12-04, TASK-0340)**: `maintenance:cleanup` получил шаг 4 — удаляет
 `tests/race/results/*` старше 30 дней (SPEC-0036 §9 обещал это «по образцу
