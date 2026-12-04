@@ -158,7 +158,8 @@ openapi.json + стенд (изолированный)
 - Подтверждённый баг → регрессионный тест в постоянном наборе (`AGENTS.md` §6);
   промоушен отдельным коммитом со ссылкой на находку.
 - Неиспользованные сценарии удаляются через 30 дней (по образцу
-  `maintenance:cleanup`).
+  `maintenance:cleanup`; артефакты прогонов — `tests/race/results/`, шаг 4
+  джоба, TASK-0340).
 - Документы: `docs/ops/race-hunting.md` (runbook, таксономия, журнал),
   `docs/INDEX.md`, `docs/09-testing-standards.md`, `docs/ops/ci-quality-gates.md`.
 

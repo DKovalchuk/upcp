@@ -188,6 +188,34 @@ def test_identity_probes_are_wired() -> None:
         assert path.is_file(), f"missing scenario {path.name}"
 
 
+def test_the_cleanup_job_retains_race_artifacts_for_30_days() -> None:
+    """SPEC-0036 §9 promised retention through `maintenance:cleanup` (TASK-0340).
+
+    The artifacts live in the job's build dir and are gitignored, so nothing
+    else on the runner host ever removes them; without this step the promise
+    is only a sentence in a spec.
+    """
+    ci = (REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
+    start = ci.index("maintenance:cleanup:")
+    job = ci[start : ci.index("\nrace:hunt:", start)]
+    assert "tests/race/results" in job, "cleanup job does not mention tests/race/results"
+    assert "-mtime +30" in job, "cleanup job does not age out race artifacts"
+
+
+def test_the_promotion_criterion_is_written_down() -> None:
+    """Smoke gates merges, so promotion needs a rule, not a mood (TASK-0340).
+
+    The gap after TASK-0273/0274: `race:hunting.md` said "a separate decision"
+    without saying on what evidence.
+    """
+    doc = (REPO_ROOT / "docs" / "ops" / "race-hunting.md").read_text(encoding="utf-8")
+    section = doc[doc.index("## 6. Промоушен") : doc.index("## 7. Где и когда запускается")]
+    assert "10 прогонов подряд" in section, "promotion criterion has no clean-run threshold"
+    assert "clean" in section and "nightly" in section, (
+        "the criterion must say which profile proves the probe stable"
+    )
+
+
 def test_quality_gate_aggregates_the_race_suite() -> None:
     """TASK-0223: the gate report must see the race suite like the other three."""
     from tests.quality_gate import aggregate
