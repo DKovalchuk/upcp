@@ -39,6 +39,18 @@ opentelemetry (!202, TASK-0306) — `c18f19b9`, без него развивал
 Открыто по контуру: классы T7 (дедлок — нужен latency-инвариант) и T9–T15;
 включение перф-профиля `concurrency` в гейт (оракул готов, MR !198 ждёт).
 
+**Дорожки и перф закрыты следом (2026-12-04, TASK-0304 + TASK-0232, MR !204 →
+`8a2a73ba`)**: `lane.py` теперь владеет `backend/**` и `docs/contracts/**`
+(дорожка platform) и падает **ERROR**, если правка бэкенда не заявлена ни одной
+дорожкой (`must_own`); профиль `concurrency` получил оракул (один победитель,
+ноль 5xx, согласованное пост-состояние) и остаётся вне гейта до решения
+владельца. В том же батче — пип-настройки CI (`PIP_TIMEOUT=60`,
+`PIP_RETRIES=10`, `PIP_DISABLE_PIP_VERSION_CHECK=1`): четыре джоба за вечер
+умирали на `ReadTimeoutError` к `files.pythonhosted.org` и требовали ручного
+ретрая. Проверки: пайплайн **821** — `success`, включая `lane:check` и
+`quality:gate` (`race=0`, 10 smoke-проб `clean`); ручная охота **7397** —
+**14/14 `clean (0/5)`**, `RC_RACE=0`; `backend/tests` — 1780 passed.
+
 **Контур помнит прогоны, умеет метрики и параллель (2026-12-04, TASK-0341)**:
 `tests/race/results/history.jsonl` — append-only регистр прогонов (одна
 JSON-строка: run_id, profile, started_at UTC ISO, duration_s, outcome,

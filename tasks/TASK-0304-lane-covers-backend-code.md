@@ -2,7 +2,7 @@
 
 **Spec:** — (механизм параллельной работы, TASK-0300)
 **Design:** `## Design` ниже
-**Status:** done (2026-12-04) — `backend/**` у platform, `must_own` делает немой путь ошибкой
+**Status:** done (2026-12-04)
 **Level:** standard
 **Branch:** `feature/TASK-0304-lane-covers-backend`
 **Created:** 2026-11-17
@@ -165,3 +165,13 @@ lane check: FAILED (1 error(s))
 делает её дефолтной дорожкой для бэкенда (конфликты при параллельных правках
 кода). Это фактическое состояние, названное явно; продуктовая дорожка со
 своим диапазоном номеров сузит глоб отдельной правкой реестра.
+
+## Develop evidence (2026-12-04)
+
+- Слито батчем — MR **!204**, merge commit `8a2a73ba`; членский !197 закрыт.
+- develop-пайплайн **821** (`8a2a73ba`): `lane:check` success — контракт
+  «незаявленный путь в `backend/**` — ERROR» живёт на develop.
+- Живая проверка правила: `lane.py check --lane perf --files
+  backend/app/delivery/service.py` → `ERROR … owned by lane(s) ['platform',
+  'race'], not 'perf'`.
+- `backend/tests/test_parallel_lanes.py` — 32 passed.
