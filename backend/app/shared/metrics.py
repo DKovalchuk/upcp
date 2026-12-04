@@ -76,6 +76,12 @@ claims_total = Counter(
     ["result"],
 )
 
+task_status_conflicts_total = Counter(
+    "upcp_task_status_conflicts_total",
+    "Status writes rejected because the task changed under the request",
+    ["path"],
+)
+
 evidence_uploads_total = Counter(
     "upcp_evidence_uploads_total",
     "Total evidence uploads",

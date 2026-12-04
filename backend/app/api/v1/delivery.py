@@ -248,6 +248,7 @@ def get_task(task_id: str, session: Session = Depends(get_session)) -> TaskRespo
     description="Partially update a task. Only provided fields are changed.",
     responses={
         404: {"description": "Task not found"},
+        409: {"description": "Task state changed under the request (SPEC-0041)"},
         422: {"description": "Validation error"},
     },
 )
@@ -275,6 +276,7 @@ def update_task(
     ),
     responses={
         404: {"description": "Task not found"},
+        409: {"description": "Task state changed under the request (SPEC-0041)"},
         422: {"description": "Unreachable target status"},
     },
 )

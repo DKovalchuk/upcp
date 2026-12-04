@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.delivery.lifecycle import validate_transition
 from app.delivery.models import ClarificationRequest, Heartbeat, Task, TaskClaim
+from app.delivery.service import apply_status
 from app.shared.errors import Conflict, NotFound
 from app.shared.events import event_bus
 from app.shared.integrity import conflict_on_unique
@@ -48,6 +49,12 @@ class WorkflowService:
             claims_total.labels(result="conflict").inc()
             raise Conflict("task is already claimed")
 
+        # SPEC-0041: the status is the serialisation point. The conditional
+        # write happens before the claim row exists, so a loser leaves no
+        # trace; the partial unique index below stays as a second guard.
+        validate_transition(task.status, "claimed")
+        apply_status(self._session, task, "claimed", path="claim")
+
         claim = TaskClaim(
             id=new_id(),
             task_id=task_id,
@@ -56,11 +63,6 @@ class WorkflowService:
             context_snapshot=context_snapshot,
         )
         self._session.add(claim)
-        validate_transition(task.status, "claimed")
-        task.status = "claimed"
-        # check-then-insert is a TOCTOU: the partial unique index
-        # uq_task_claim_active is the real guard, so losing it is a 409,
-        # never a 500 (TASK-0294, same class as TASK-0227 for slugs).
         with conflict_on_unique(self._session, "task is already claimed"):
             self._session.flush()
 

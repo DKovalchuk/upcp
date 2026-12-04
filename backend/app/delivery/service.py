@@ -1,7 +1,10 @@
 import logging
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any, cast
 
+from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.delivery.models import (
@@ -17,9 +20,37 @@ from app.delivery.models import (
 from app.shared.errors import Conflict, NotFound, ValidationError
 from app.shared.events import event_bus
 from app.shared.integrity import conflict_on_unique
+from app.shared.metrics import task_status_conflicts_total
 from app.shared.text import slugify
 
 logger = logging.getLogger(__name__)
+
+
+def apply_status(session: Session, task: Task, target: str, *, path: str) -> None:
+    """Write the status only if it still has the value this request read.
+
+    SPEC-0041: the old code read ``task.status``, validated it and then wrote
+    unconditionally, so two legal-but-exclusive transitions (claim vs cancel)
+    could both commit. The conditional ``UPDATE`` makes the database the
+    arbiter: the loser matches no row, gets ``Conflict`` (409) and leaves no
+    event or claim row behind.
+    """
+    expected = task.status
+    if target == expected:
+        return
+    result = cast(
+        "CursorResult[Any]",
+        session.execute(
+            update(Task).where(Task.id == task.id, Task.status == expected).values(status=target)
+        ),
+    )
+    if result.rowcount == 0:
+        task_status_conflicts_total.labels(path=path).inc()
+        logger.info(
+            "event=task_state_conflict task_id=%s expected=%s path=%s", task.id, expected, path
+        )
+        raise Conflict(f"task state changed: expected '{expected}'")
+    session.refresh(task)
 
 
 class FeatureService:
@@ -163,10 +194,14 @@ class TaskService:
         t = self.get(task_id)
         old_status = t.status
         new_status = fields.get("status")
-        if new_status is not None and new_status != t.status:
-            from app.delivery.lifecycle import validate_transition
+        if new_status is not None:
+            fields = {key: value for key, value in fields.items() if key != "status"}
+            if str(new_status) != old_status:
+                from app.delivery.lifecycle import validate_transition
 
-            validate_transition(t.status, str(new_status))
+                validate_transition(old_status, str(new_status))
+                apply_status(self._session, t, str(new_status), path="patch")
+
         for key, value in fields.items():
             if value is not None:
                 setattr(t, key, value)
@@ -206,7 +241,7 @@ class TaskService:
             raise InvalidTransition(t.status, target_status)
 
         old_status = t.status
-        t.status = target_status
+        apply_status(self._session, t, target_status, path="move")
         self._session.flush()
         event_bus.publish(
             "task.status_changed",

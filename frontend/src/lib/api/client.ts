@@ -60,6 +60,16 @@ export function paginationParams(params?: { offset?: number; limit?: number }): 
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export async function apiRequest<T>(
   url: string,
   options: RequestInit = {},
@@ -97,7 +107,10 @@ export async function apiRequest<T>(
       error: response.statusText,
       detail: 'Unknown error',
     }));
-    throw new Error(error.detail || error.error || response.statusText);
+    throw new ApiError(
+      error.detail || error.error || response.statusText,
+      response.status,
+    );
   }
 
   if (response.status === 204) {
