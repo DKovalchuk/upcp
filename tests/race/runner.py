@@ -35,7 +35,7 @@ RESULTS_ROOT = RACE_ROOT / "results"
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(RACE_ROOT.parent))
 
-from race import history  # noqa: E402
+from race import history, metrics  # noqa: E402
 from race.contract import Observation, RunContext, Verdict  # noqa: E402
 from race.notify import notify_report  # noqa: E402
 from race.oracles import ORACLES  # noqa: E402
@@ -437,6 +437,7 @@ def _write_report(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     _record_history(payload)
+    _push_metrics(payload)
     if notify:
         _notify(payload, run_dir)
     return payload
@@ -474,6 +475,14 @@ def _record_history(payload: dict) -> None:
         )
     except Exception as exc:  # noqa: BLE001 — history is evidence, not a gate
         print(f"event=race_history status=failed reason={exc}")
+
+
+def _push_metrics(payload: dict) -> None:
+    """Push the exposition if `RACE_PUSHGATEWAY_URL` is set (TASK-0341)."""
+    try:
+        metrics.push(payload)
+    except Exception as exc:  # noqa: BLE001 — metrics never change a verdict
+        print(f"event=race_metrics status=failed reason={exc}")
 
 
 def run_context() -> dict[str, str]:
