@@ -84,6 +84,28 @@ CI: the nightly schedule (id 1, 03:00 Europe/Moscow) runs `quality:gate`
 with `QUALITY_PROFILE=full`; `perf:verdict` then produces the load verdict.
 On demand: `POST /api/v4/projects/10/pipeline_schedules/1/play`.
 
+### 4.1 Contention oracle (`concurrency` profile, TASK-0232)
+
+The `concurrency` profile answers a different question than latency: *did the
+exclusive write hold*. `scenario_concurrency.py::contended_claim_group`
+records one group per episode (N concurrent `POST /tasks/{id}/claim` on one
+fresh `ready` task + the `/claims` readback) into
+`results/concurrency_observations.jsonl`, and
+`python tests/performance/runner.py --profile concurrency` judges it with
+`tests/performance/concurrency_oracle.py`:
+
+- `clean` — exactly one 2xx per decidable group, refusals are 409/403/422,
+  and the post-state names the winner;
+- `bug` — two winners, any 5xx under contention, or a 2xx without a persisted
+  claim (runner exit code 3);
+- `env` — nothing decidable (no groups, all refusals, 401/404/429/timeouts);
+  reported loudly, never fails the run.
+
+Artifacts: `results/concurrency-verdict.{json,md}` plus a section in the
+markdown report. The profile is **not** part of `quality:gate` (gate profiles
+are `verdict` and `load`, SPEC-0035 §6/AC3); enabling it is an owner decision
+after calibration (TASK-0232, open question 1).
+
 **Not run in this task:** a live `verdict` profile on the test stack (recorded
 for TASK-0218 AC2) — the CI gate requires an idle daemon and is exercised by
 the next develop pipeline instead.

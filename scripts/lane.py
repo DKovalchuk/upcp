@@ -10,9 +10,10 @@ source of truth; this module makes it enforceable:
     python scripts/lane.py worktree add race 228 parallel-lanes --slug parallel-lanes
     python scripts/lane.py journal add race "находка: ..."
 
-`check` fails on a foreign path or a task id from another lane, warns on
-shared/unowned paths, and warns when the base is stale (a stale base silently
-swallows a branch's own commits).
+`check` fails on a foreign path or a task id from another lane, fails on an
+unowned path inside a `must_own` area (TASK-0304: code must have a named owner,
+silence is not an answer), warns on shared/unowned paths elsewhere, and warns
+when the base is stale (a stale base silently swallows a branch's own commits).
 """
 
 from __future__ import annotations
@@ -77,6 +78,8 @@ class Registry:
     lanes: dict[str, Lane]
     shared: frozenset[str]
     neutral: frozenset[str] = frozenset()
+    # Areas where an unowned path is an error, not a warning (TASK-0304).
+    must_own: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -124,9 +127,10 @@ def load_registry(path: Path | str = DEFAULT_REGISTRY) -> Registry:
         lanes[name] = lane
 
     neutral = frozenset(raw.get("neutral") or ())
+    must_own = frozenset(raw.get("must_own") or ())
     _reject_overlaps(lanes)
     _validate_slots(lanes)
-    return Registry(lanes=lanes, shared=frozenset(shared), neutral=neutral)
+    return Registry(lanes=lanes, shared=frozenset(shared), neutral=neutral, must_own=must_own)
 
 
 def _parse_deslot(entry: dict, lane_name: str) -> Slot:
@@ -335,7 +339,14 @@ def classify(
             continue
         owners = which_owns(registry, path)
         if not owners:
-            result.warnings.append(f"{path}: unowned path — add it to a lane or to shared")
+            area = next((p for p in sorted(registry.must_own) if _matches(path, p)), None)
+            if area is not None:
+                result.errors.append(
+                    f"{path}: unowned path in a must-own area ({area}) — declare it in your "
+                    f"lane or add a folder glob to parallel/lanes.yaml"
+                )
+            else:
+                result.warnings.append(f"{path}: unowned path — add it to a lane or to shared")
         elif lane not in owners:
             result.errors.append(f"{path}: owned by lane(s) {owners}, not '{lane}'")
     return result
@@ -392,6 +403,8 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"{name:10} {f'{low}-{high}{legacy}':12} {lane.stand:22} {lane.title}")
     print(f"shared: {', '.join(sorted(registry.shared))}")
     print(f"neutral: {', '.join(sorted(registry.neutral))}")
+    if registry.must_own:
+        print(f"must-own (unowned path is an error): {', '.join(sorted(registry.must_own))}")
     stands = [(name, lane.stand) for name, lane in registry.lanes.items() if lane.stand != "none"]
     if stands:
         print("stand lifecycle: raise it for one check, tear it down right after")

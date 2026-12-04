@@ -47,6 +47,13 @@ variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   npm_config_cache: "$CI_PROJECT_DIR/.cache/npm"
   DOCKER_BUILDKIT: "1"
+  # PyPI is the least reliable dependency of this pipeline: on 2026-12-04 four
+  # jobs across three pipelines died on ReadTimeoutError to
+  # files.pythonhosted.org, each time needing a manual retry. Fewer, longer
+  # attempts inside pip cost the job nothing when the index is healthy.
+  PIP_TIMEOUT: "60"
+  PIP_RETRIES: "10"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 # ── Retry policy ──────────────────────────────────────────────
 .retry-on-system-failure:
