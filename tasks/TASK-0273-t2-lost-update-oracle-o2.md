@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (таксономия: класс T2, оракул O2)
 **Design:** `## Design` ниже (standard, в рамках SPEC-0036 — как T5 §16)
-**Status:** in_progress (approved 2026-12-04)
+**Status:** done (2026-12-04) — O2 и проба T2 в nightly, калибровка мутантом
 **Level:** standard
 **Branch:** `feature/TASK-0273-t2-lost-update`
 **Created:** 2026-12-04
@@ -85,17 +85,31 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** O2 на подставных наблюдениях: все значения на месте → `ok`;
+- [x] **AC1** O2 на подставных наблюдениях: все значения на месте → `ok`;
       потеряно одно поле → красный с именем поля; не-2xx `write` → красный;
       `readback` 404 → красный; нет тегов/`payload` → `env`.
-- [ ] **AC2** Гипотеза объявлена (`class: T2`, `oracle: O2`), сценарий
+- [x] **AC2** Гипотеза объявлена (`class: T2`, `oracle: O2`), сценарий
       существует и размечает `write`/`readback`, контракт-тест зелёный.
-- [ ] **AC3** Живой прогон на стенде: честная сборка `clean 0/5`, мутант D5 —
+- [x] **AC3** Живой прогон на стенде: честная сборка `clean 0/5`, мутант D5 —
       `bug`; стенд погашен.
-- [ ] **AC4** `docs/ops/race-taxonomy.md` (строка T2 → имя пробы; O2 →
+- [x] **AC4** `docs/ops/race-taxonomy.md` (строка T2 → имя пробы; O2 →
       «реализован»), `SEVERITY["T2"]`, `PROJECT_STATUS.md`.
-- [ ] **AC5** `tests/race` + `tests/quality_gate` зелёные; `quality:gate` не
+- [x] **AC5** `tests/race` + `tests/quality_gate` зелёные; `quality:gate` не
       меняется (класс T2 в smoke не входит).
+
+## Evidence (2026-12-04, стенд `upcp-race` :38084)
+
+| Прогон | Итог |
+|---|---|
+| честная сборка | `clean (0/5) — O2: every accepted change is visible (4 field(s))` |
+| мутант: `update` пишет всю строку из снимка, взятого до `time.sleep(0.05)` | `bug (5/5) — O2: name was accepted as 'Lost update …' but the read-back shows 'Race T2 …' — an accepted change was lost (+2 more)` |
+
+- Red evidence: `ImportError: cannot import name 'o2_accepted_changes_are_visible'`
+  до реализации оракула.
+- `tests/race` + `tests/quality_gate`: **187 passed** (было 180, +7).
+- Стенд снесён: контейнеров `upcp-race` — 0, `/tmp/upcp-race-*` — 0,
+  `.env.race` и мутант удалены; образ не менялся (`docker cp` правил только
+  контейнер).
 
 ## Files
 
@@ -114,12 +128,13 @@
 
 | # | Test | Type | AC |
 |---|---|---|---|
-| T1 | `test_o2_all_accepted_fields_are_visible` | unit | AC1 |
+| T1 | `test_o2_passes_when_every_accepted_field_is_visible` | unit | AC1 |
 | T2 | `test_o2_names_the_lost_field` | unit | AC1 |
-| T3 | `test_o2_rejects_a_non_2xx_write` | unit | AC1 |
-| T4 | `test_o2_a_vanished_row_is_a_violation` | unit | AC1 |
-| T5 | `test_o2_without_readback_is_env` | unit | AC1 |
-| T6 | `test_the_lost_update_probe_is_wired_end_to_end` | contract | AC2 |
+| T3 | `test_o2_rejects_a_write_that_was_not_accepted` | unit | AC1 |
+| T4 | `test_o2_a_row_that_vanished_after_accepted_changes_is_a_violation` | unit | AC1 |
+| T5 | `test_o2_without_a_readback_is_environment` | unit | AC1 |
+| T6 | `test_o2_refuses_to_guess_without_a_parsable_payload` | unit | AC1 |
+| T7 | `test_the_lost_update_probe_is_wired_end_to_end` | contract | AC2 |
 
 ## Design gate
 
