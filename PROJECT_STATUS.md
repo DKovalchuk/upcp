@@ -37,6 +37,14 @@ agree (status=claimed, active=1)`; `backend/tests` — **1765 passed**;
 «Задача изменилась — обновляю» и refetch (TASK-0276; весь фронтенд —
 **504 passed**).
 
+**Стенд получил жизненный цикл (2026-12-04, TASK-0302)**: правило «поднял —
+погасил» в `docs/ops/parallel-work.md` §10, напоминание в `lane.py list`, и
+главное — предпроверка портов в `quality:gate`: при занятом host-порте печатается
+`event=stand_port_busy port=… holders=…` и строка `stand could not start … this
+is not a quality verdict`, вместо сырого `bind: address already in use` (инцидент
+793). Порты `UPCP_PORT_*` не тронуты — изоляция прогонов остаётся отдельным
+решением. `tests/parallel_lanes` — **25 passed**.
+
 **T3 подтвердил write skew: отменённая задача с живой заявкой (2026-12-04,
 TASK-0274)**: проба `delivery-t3-claim-vs-cancel` — агент клеймит задачу в
 `ready`, человек в тот же момент её отменяет, один `asyncio.Barrier` — дала

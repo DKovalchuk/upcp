@@ -149,3 +149,10 @@ RACE_BASE_URL=http://localhost:38084 RACE_EMAIL=admin@example.com \
 - Red evidence: `tests/race/test_contour_contract.py` — 5 failed (2026-11-13)
 - Open questions: 0
 - Approved: наследуется из SPEC-0036 — Dmitry 2026-11-13 «Согласен. Подтверждаю.»
+
+## Стенд: шаг «погасить» (TASK-0302)
+
+Рецепт калибровки обязан заканчиваться гашением: `docker compose … down -v
+--remove-orphans`, удаление worktree и `/tmp`-данных. Перед `up` — проверка
+занятости портов (`ss -ltn`), а не `/health`: на штатном порту может
+отвечать чужой CI-стек. Правило — `docs/ops/parallel-work.md` §10.

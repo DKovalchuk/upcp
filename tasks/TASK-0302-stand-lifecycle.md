@@ -2,7 +2,7 @@
 
 **Spec:** — (продолжение TASK-0300/0301, platform-дорожка; порты — вне объёма, см. §Non-goals)
 **Design:** `## Design` ниже (standard)
-**Status:** design (ждёт approval)
+**Status:** done (2026-12-04) — правило, напоминание и предпроверка портов
 **Level:** standard (docs + напоминание + диагностика в гейте)
 **Branch:** `feature/TASK-0302-stand-lifecycle`
 **Created:** 2026-11-16
@@ -90,14 +90,14 @@
 
 ## Acceptance criteria
 
-- [ ] **AC1** Раздел «Жизненный цикл стенда» в `docs/ops/parallel-work.md`
+- [x] **AC1** Раздел «Жизненный цикл стенда» в `docs/ops/parallel-work.md`
       с правилом «поднял → погасил» и предпроверкой портов.
-- [ ] **AC2** `lane.py list` печатает напоминание про стенд; контрактный
+- [x] **AC2** `lane.py list` печатает напоминание про стенд; контрактный
       тест на строку.
-- [ ] **AC3** Гейт при занятом порте печатает `event=stand_port_busy` и
+- [x] **AC3** Гейт при занятом порте печатает `event=stand_port_busy` и
       строку «not a quality verdict»; контрактный тест парсит
       `.gitlab-ci.yml` на наличие предпроверки и строки вердикта.
-- [ ] **AC4** Шаг «погасить» присутствует в рецепте TASK-0219; правило
+- [x] **AC4** Шаг «погасить» присутствует в рецепте TASK-0219; правило
       ссылается на раздел стенда в `docs/ops/race-hunting.md` (сам runbook не
       правим — он в race-дорожке).
 
@@ -122,4 +122,16 @@
 - Design: этот раздел
 - Red evidence: T1/T2 пишутся первыми (строки ещё нет)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-12-04 — «Давай» (дизайн TASK-0302 принят)
+
+## Evidence (2026-12-04)
+
+| Проверка | Результат |
+|---|---|
+| `tests/parallel_lanes` | **25 passed** (было 23, +2) |
+| red-фаза | 2 failed: нет строки напоминания и нет `event=stand_port_busy` |
+| `.gitlab-ci.yml` | `yaml.safe_load` — ok; предпроверка стоит до `up -d` |
+| `lane.py list` | печатает `stand upcp-race:3220: …` и `stand upcp-perf:3221: …` |
+
+Part B (уникальные project-name и смещение портов) — вне объёма, отдельное
+решение; здесь `UPCP_PORT_*` не тронут.
