@@ -54,6 +54,27 @@ make lighthouse
 | Search | scenario_search.py | Global search + pagination |
 | Concurrency | scenario_concurrency.py | Race conditions, rate limits, contention |
 
+### Concurrency oracle (`--profile concurrency`)
+
+The concurrency profile is not only a load generator. `contended_claim_group`
+creates one fresh `ready` task and fires N parallel claims at it
+(`UPCP_CONCURRENCY_GROUP_SIZE`, default 4), then reads `/tasks/{id}/claims`
+and appends one line per group to `results/concurrency_observations.jsonl`.
+The runner judges that journal with `concurrency_oracle.py` (a pure function,
+no log parsing) and writes `results/concurrency-verdict.{json,md}`:
+
+- `clean` — exactly one 2xx per group, refusals are 409/403/422, post-state
+  matches the winner;
+- `bug` — two winners, any 5xx under contention, or a 2xx with no persisted
+  claim (runner exit code 3);
+- `env` — nothing decidable (no groups, all refusals, 401/404/429/timeouts);
+  reported loudly, never fails the run.
+
+```bash
+python tests/performance/runner.py --profile concurrency --report
+cat tests/performance/results/concurrency-verdict.md
+```
+
 ## SLI/SLO
 
 Defined in `config/sli_slo.yaml`. Key targets:
