@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (таксономия: класс T2, оракул O2)
 **Design:** `## Design` ниже (standard, в рамках SPEC-0036 — как T5 §16)
-**Status:** design (красные тесты и код — после approval)
+**Status:** in_progress (approved 2026-12-04)
 **Level:** standard
 **Branch:** `feature/TASK-0273-t2-lost-update`
 **Created:** 2026-12-04
@@ -127,4 +127,4 @@
 - Design: этот раздел
 - Red evidence: тесты O2 пишутся первыми (оракула нет — красные)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-12-04 — «Утверждаю дизайн T2»
