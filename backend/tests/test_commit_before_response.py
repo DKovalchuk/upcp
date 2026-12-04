@@ -19,19 +19,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 API_DIR = REPO_ROOT / "backend" / "app" / "api" / "v1"
 
-# Baseline measured 2026-12-04: 59 mutating handlers, 54 on teardown-commit.
-BASELINE = 54
+# Debt paid 2026-12-04: all 59 mutating handlers commit; EXEMPT is empty by
+# design, and any entry in it is a regression, not a plan.
+BASELINE = 0
 
-EXEMPT: dict[tuple[str, str], str] = {
-    ("gitread.py", "create_provider"): "stage 6 — teardown-commit, contract pending",
-    ("gitread.py", "delete_provider"): "stage 6 — teardown-commit, contract pending",
-    ("gitread.py", "update_provider"): "stage 6 — teardown-commit, contract pending",
-    ("gitread.py", "create_link"): "stage 6 — teardown-commit, contract pending",
-    ("gitread.py", "delete_link"): "stage 6 — teardown-commit, contract pending",
-    ("reaper.py", "reaper_tick_endpoint"): "stage 6 — teardown-commit, contract pending",
-    ("reporting.py", "generate_daily_report"): "stage 6 — teardown-commit, contract pending",
-    ("reporting.py", "summarize_report"): "stage 6 — teardown-commit, contract pending",
-}
+EXEMPT: dict[tuple[str, str], str] = {}
 
 
 def _mutating_handlers() -> list[tuple[str, str, str, bool]]:

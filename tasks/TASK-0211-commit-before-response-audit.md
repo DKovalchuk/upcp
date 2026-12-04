@@ -127,8 +127,9 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
       production-кода.
 - [x] **AC2** Контракт «commit до ответа» закреплён AST-тестом-стражем:
       новый пишущий хендлер без `commit(` падает, а `EXEMPT` не растёт.
-- [ ] **AC3** Существующий бэкенд-сьют зелёный; perf smoke в
-      `quality:gate` без `FK 500`-класса.
+- [ ] **AC3** Существующий бэкенд-сьют зелёный (**1769 passed**); perf smoke
+      в `quality:gate` без `FK 500`-класса — подтверждается на develop-пайплайне
+      после мержа (MR-пайплайн гейт не гоняет).
 - [x] **AC4** Список всех пишущих хендлеров и их состояние (commit /
       teardown / явно исключён) приложен к задаче —
       `docs/ops/commit-before-response.md` (59 ручек, 54 в `EXEMPT`).
@@ -150,4 +151,13 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
 | 3. delivery | done 2026-12-04: 10 commit-ов (feature/task/subtask/comment), `EXEMPT` 48 → 38, 1769 passed |
 | 4. quality | done 2026-12-04: 17 commit-ов (AC/DoD/evidence/review), `EXEMPT` 38 → 21, 1769 passed |
 | 5. task_workflow/notifications | done 2026-12-04: 13 commit-ов, `EXEMPT` 21 → 8, 1769 passed |
-| 6. reporting/gitread/reaper | pending |
+| 6. reporting/gitread/reaper | done 2026-12-04: 8 commit-ов, `EXEMPT` 8 → 0, `BASELINE` = 0 — контракт абсолютный |
+
+## Final state (2026-12-04)
+
+- **59/59** пишущих хендлеров коммитят до ответа; `EXEMPT` пуст, `BASELINE = 0`,
+  контракт абсолютный.
+- Инвентарь — `docs/ops/commit-before-response.md` (59 строк, все `explicit`).
+- Страх: `backend/tests/test_commit_before_response.py` — падает на любом новом
+  пишущем хендлере без `commit(`.
+- Осталось AC3: perf smoke без FK-класса на develop-пайплайне после мержа.
