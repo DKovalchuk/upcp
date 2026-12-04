@@ -33,6 +33,14 @@ pipeline for both.
 - the concurrency profile stays **out of the gate**: enabling it is a separate
   owner decision after calibration (SPEC-0035 §3/§9).
 
+## Extra commit inside the batch
+
+`build(ci): let pip retry the index instead of the whole job` — `PIP_TIMEOUT=60`,
+`PIP_RETRIES=10`, `PIP_DISABLE_PIP_VERSION_CHECK=1`. Four jobs in three
+pipelines died on `ReadTimeoutError` to `files.pythonhosted.org` on 2026-12-04,
+each needing a manual retry; the knobs ride along because this batch already
+carries platform work and the MR has to spend a pipeline anyway.
+
 ## Verification on the batch branch
 
 - `pytest tests/performance tests/quality_gate tests/race -q -o pythonpath=.` —
