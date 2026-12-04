@@ -75,6 +75,7 @@ def create_channel(
         ch = svc.create(body.channel_type, body.name, body.config)
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    session.commit()
     return _to_response(ch)
 
 
@@ -95,6 +96,7 @@ def update_channel(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    session.commit()
     return _to_response(ch)
 
 
@@ -112,6 +114,7 @@ def delete_channel(
         svc.delete(channel_id)
     except NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    session.commit()
     return {"status": "deleted"}
 
 
@@ -129,6 +132,7 @@ def toggle_channel(
         ch = svc.toggle_active(channel_id)
     except NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    session.commit()
     return _to_response(ch)
 
 
@@ -148,4 +152,5 @@ def test_channel(
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Test failed: {exc}") from None
+    session.commit()
     return {"status": "sent"}

@@ -4,8 +4,8 @@ Contract (TASK-0211): a handler decorated with `@router.post|patch|put|delete`
 calls `commit(` in its own body, so the row is durable before the response
 leaves. `get_session` commits in the yield-teardown, i.e. after the response.
 
-Measured 2026-12-04: **59** mutating handlers, **38**
-with an explicit commit, **21** on teardown-commit (the `EXEMPT` list).
+Measured 2026-12-04: **59** mutating handlers, **51**
+with an explicit commit, **8** on teardown-commit (the `EXEMPT` list).
 
 The guard is `backend/tests/test_commit_before_response.py`: a new handler
 without `commit(` fails, a migrated handler left in `EXEMPT` fails as stale,
@@ -30,13 +30,13 @@ and the list may not grow past its baseline.
 | `gitread.py` | `update_provider` | PATCH | teardown | stage 6 |
 | `gitread.py` | `create_link` | POST | teardown | stage 6 |
 | `gitread.py` | `delete_link` | DELETE | teardown | stage 6 |
-| `notification_channels.py` | `create_channel` | POST | teardown | stage 5 |
-| `notification_channels.py` | `update_channel` | PATCH | teardown | stage 5 |
-| `notification_channels.py` | `delete_channel` | DELETE | teardown | stage 5 |
-| `notification_channels.py` | `toggle_channel` | POST | teardown | stage 5 |
-| `notification_channels.py` | `test_channel` | POST | teardown | stage 5 |
-| `notifications.py` | `mark_notification_read` | POST | teardown | stage 5 |
-| `notifications.py` | `mark_all_read` | POST | teardown | stage 5 |
+| `notification_channels.py` | `create_channel` | POST | explicit | — |
+| `notification_channels.py` | `update_channel` | PATCH | explicit | — |
+| `notification_channels.py` | `delete_channel` | DELETE | explicit | — |
+| `notification_channels.py` | `toggle_channel` | POST | explicit | — |
+| `notification_channels.py` | `test_channel` | POST | explicit | — |
+| `notifications.py` | `mark_notification_read` | POST | explicit | — |
+| `notifications.py` | `mark_all_read` | POST | explicit | — |
 | `projects.py` | `create_project` | POST | explicit | — |
 | `projects.py` | `update_project` | PATCH | explicit | — |
 | `projects.py` | `delete_project` | DELETE | explicit | — |
@@ -66,12 +66,12 @@ and the list may not grow past its baseline.
 | `structure.py` | `create_module` | POST | explicit | — |
 | `structure.py` | `update_module` | PATCH | explicit | — |
 | `structure.py` | `delete_module` | DELETE | explicit | — |
-| `task_workflow.py` | `claim_task` | POST | teardown | stage 5 |
-| `task_workflow.py` | `release_task` | POST | teardown | stage 5 |
-| `task_workflow.py` | `heartbeat_task` | POST | teardown | stage 5 |
-| `task_workflow.py` | `progress_task` | POST | teardown | stage 5 |
-| `task_workflow.py` | `create_clarification` | POST | teardown | stage 5 |
-| `task_workflow.py` | `answer_clarification` | POST | teardown | stage 5 |
+| `task_workflow.py` | `claim_task` | POST | explicit | — |
+| `task_workflow.py` | `release_task` | POST | explicit | — |
+| `task_workflow.py` | `heartbeat_task` | POST | explicit | — |
+| `task_workflow.py` | `progress_task` | POST | explicit | — |
+| `task_workflow.py` | `create_clarification` | POST | explicit | — |
+| `task_workflow.py` | `answer_clarification` | POST | explicit | — |
 
 Stages: 2 `projects/structure` (done), 3 `delivery` (done), 4 `quality` (done),
-5 `task_workflow/notifications`, 6 `reporting/gitread/reaper`.
+5 `task_workflow/notifications` (done), 6 `reporting/gitread/reaper`.

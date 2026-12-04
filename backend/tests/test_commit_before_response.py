@@ -28,22 +28,9 @@ EXEMPT: dict[tuple[str, str], str] = {
     ("gitread.py", "update_provider"): "stage 6 — teardown-commit, contract pending",
     ("gitread.py", "create_link"): "stage 6 — teardown-commit, contract pending",
     ("gitread.py", "delete_link"): "stage 6 — teardown-commit, contract pending",
-    ("notification_channels.py", "create_channel"): "stage 5 — teardown-commit, contract pending",
-    ("notification_channels.py", "update_channel"): "stage 5 — teardown-commit, contract pending",
-    ("notification_channels.py", "delete_channel"): "stage 5 — teardown-commit, contract pending",
-    ("notification_channels.py", "toggle_channel"): "stage 5 — teardown-commit, contract pending",
-    ("notification_channels.py", "test_channel"): "stage 5 — teardown-commit, contract pending",
-    ("notifications.py", "mark_notification_read"): "stage 5 — teardown-commit, contract pending",
-    ("notifications.py", "mark_all_read"): "stage 5 — teardown-commit, contract pending",
     ("reaper.py", "reaper_tick_endpoint"): "stage 6 — teardown-commit, contract pending",
     ("reporting.py", "generate_daily_report"): "stage 6 — teardown-commit, contract pending",
     ("reporting.py", "summarize_report"): "stage 6 — teardown-commit, contract pending",
-    ("task_workflow.py", "claim_task"): "stage 5 — teardown-commit, contract pending",
-    ("task_workflow.py", "release_task"): "stage 5 — teardown-commit, contract pending",
-    ("task_workflow.py", "heartbeat_task"): "stage 5 — teardown-commit, contract pending",
-    ("task_workflow.py", "progress_task"): "stage 5 — teardown-commit, contract pending",
-    ("task_workflow.py", "create_clarification"): "stage 5 — teardown-commit, contract pending",
-    ("task_workflow.py", "answer_clarification"): "stage 5 — teardown-commit, contract pending",
 }
 
 

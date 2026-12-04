@@ -149,5 +149,5 @@ SSE (`notifications` stream) и `FileResponse` — там «до ответа» 
 | 2. projects/structure | done 2026-12-04: 6 commit-ов, `EXEMPT` 54 → 48, 1769 passed |
 | 3. delivery | done 2026-12-04: 10 commit-ов (feature/task/subtask/comment), `EXEMPT` 48 → 38, 1769 passed |
 | 4. quality | done 2026-12-04: 17 commit-ов (AC/DoD/evidence/review), `EXEMPT` 38 → 21, 1769 passed |
-| 5. task_workflow/notifications | pending |
+| 5. task_workflow/notifications | done 2026-12-04: 13 commit-ов, `EXEMPT` 21 → 8, 1769 passed |
 | 6. reporting/gitread/reaper | pending |
