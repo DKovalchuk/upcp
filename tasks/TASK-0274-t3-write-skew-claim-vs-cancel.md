@@ -2,7 +2,7 @@
 
 **Spec:** `specs/SPEC-0036-race-hunting-contour.md` (таксономия: класс T3, оракул O3)
 **Design:** `## Design` ниже (standard, в рамках SPEC-0036 — как T5 §16 и T2)
-**Status:** design (жду approval)
+**Status:** done (2026-12-04) — проба нашла настоящий write skew (5/5)
 **Level:** standard
 **Branch:** `feature/TASK-0274-t3-write-skew`
 **Created:** 2026-12-04
@@ -102,18 +102,44 @@ AND status=:old`, `rowcount == 0 → 409`) меняет публичный ко�
 
 ## Acceptance criteria
 
-- [ ] **AC1** O3 на подставных наблюдениях: `cancelled` + активный claim →
+- [x] **AC1** O3 на подставных наблюдениях: `cancelled` + активный claim →
       красный; два принятых разных статуса → красный; `claimed` без заявки →
       красный; нет read-back → `env`.
-- [ ] **AC2** Гипотеза объявлена (`class: T3`, `oracle: O3`), сценарий
+- [x] **AC2** Гипотеза объявлена (`class: T3`, `oracle: O3`), сценарий
       существует и размечает `write`/`readback`, контракт-тест зелёный.
-- [ ] **AC3** Живой прогон на стенде `upcp-race`: вердикт записан как есть
+- [x] **AC3** Живой прогон на стенде `upcp-race`: вердикт записан как есть
       (`clean` или находка с долей), при `clean` — мутант D4 даёт `bug`;
       стенд погашен.
-- [ ] **AC4** Таксономия: T3 → имя пробы, O3 → «реализован», покрытие
+- [x] **AC4** Таксономия: T3 → имя пробы, O3 → «реализован», покрытие
       обновлено; `SEVERITY["T3"]`; `PROJECT_STATUS.md`.
-- [ ] **AC5** `tests/race` + `tests/quality_gate` зелёные; `quality:gate`
+- [x] **AC5** `tests/race` + `tests/quality_gate` зелёные; `quality:gate`
       не меняется.
+
+## Evidence (2026-12-04, стенд `upcp-race` :38084)
+
+| Прогон | Итог |
+|---|---|
+| честная сборка | `bug (5/5) — O3: the task is cancelled, but 1 claim(s) stay active — write skew` |
+| находка | fingerprint `1cb1f6731903be6f`, класс T3, severity high, `5/5` |
+
+Мутант D4 не понадобился: дефект воспроизводится на честной сборке в каждом
+повторе, то есть проба чувствительна по факту находки.
+
+- Red evidence: `ImportError: cannot import name
+  'o3_mutually_exclusive_transitions'` до реализации оракула.
+- `tests/race` + `tests/quality_gate`: **194 passed** (было 187, +7).
+- Стенд снесён: контейнеров `upcp-race` — 0, `/tmp/upcp-race-*` — 0,
+  `.env.race` удалён.
+- Уведомление владельцу в этом прогоне не отправлялось: канал требует
+  внешней отправки, а она в этом ходе не запрашивалась (политика). В CI путь
+  штатный (`--notify-run` после сбора app-логов).
+
+## Фикс
+
+По D5 — отдельная feature-задача: условная запись `UPDATE … WHERE status =
+:old` с `rowcount == 0 → 409` меняет публичный контракт `PATCH` и трогает
+`update`, `move`, `claim`. Проба остаётся красной в nightly до фикса — это
+сигнал, а не регрессия контура.
 
 ## Tests (red first)
 
@@ -131,4 +157,4 @@ AND status=:old`, `rowcount == 0 → 409`) меняет публичный ко�
 - Design: этот раздел
 - Red evidence: тесты O3 пишутся первыми (оракула нет)
 - Open questions: 0
-- Approved: — (ожидается)
+- Approved: Dmitry 2026-12-04 — «Утверждаю дизайн TASK-0274»
