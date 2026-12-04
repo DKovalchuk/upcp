@@ -272,11 +272,14 @@ def test_the_hunt_ships_metrics_to_a_scraped_gateway() -> None:
     """
     ci = (REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
     job = ci[ci.index("race:hunt:") :]  # race:hunt is the last job in the file
-    assert 'RACE_PUSHGATEWAY_URL: "http://pushgateway:9091"' in job, (
-        "the hunt does not know where to ship its metrics"
+    assert "--from-report" in job, "the hunt does not ship its metrics anywhere"
+    assert "--network upcp-dev_default" in job, (
+        "the pusher container must be on the dev network; the gateway is not reachable from the stand"
     )
-    assert "upcp-dev_default" in job, (
-        "the job container must join the dev network or pushgateway:9091 is unresolvable"
+    assert "docker network connect upcp-dev_default" not in job, (
+        "the JOB container must stay on the stand's network: the dev contour also "
+        "defines a host named `app`, and joining it pointed http://app:8080 at the "
+        "wrong database (TASK-0346: 401 on every login)"
     )
 
     prometheus = (REPO_ROOT / "observability" / "prometheus-dev.yml").read_text(encoding="utf-8")

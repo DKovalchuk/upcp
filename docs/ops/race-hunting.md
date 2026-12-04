@@ -381,14 +381,23 @@ reproducibility}]`. Пишется после отчёта, best-effort: сбо�
 печатает `event=race_metrics status=failed` и не меняет ни вердикт, ни
 отчёт, ни код выхода.
 
-**Реальное назначение (TASK-0344).** `race:hunt` пушит в **dev**-pushgateway
-(`RACE_PUSHGATEWAY_URL: http://pushgateway:9091`), для чего джоб-контейнер
-входит в сеть `upcp-dev_default` — иначе имя `pushgateway` не резолвится.
-Скрейпит его `observability/prometheus-dev.yml` (job `upcp-pushgateway`,
-`honor_labels: true`, `environment=dev`), поэтому в Grafana серии
-`upcp_race_*` лежат рядом с перф-метриками. Оба конца связи закреплены
-контрактным тестом `test_the_hunt_ships_metrics_to_a_scraped_gateway`: если
-джоб перестанет пушить или Prometheus перестанет скрейпить — тест краснеет.
+**Реальное назначение (TASK-0344, исправлено TASK-0346).** `race:hunt` пушит в
+**dev**-pushgateway, который скрейпит `observability/prometheus-dev.yml`
+(job `upcp-pushgateway`, `honor_labels: true`, `environment=dev`) — серии
+`upcp_race_*` лежат в Grafana рядом с перф-метриками.
+
+Пушит **одноразовый контейнер**: `docker run --rm --network upcp-dev_default
+… python /race/metrics.py --from-report <run>/findings.json --url
+http://pushgateway:9091`. Джоб-контейнер в dev-сеть **не входит** и не должен:
+в dev-контуре тоже есть хост `app`, и после `docker network connect` имя
+`http://app:8080` начинало указывать на dev-приложение вместо стенда — каждый
+прогон падал на логине с `401` (наблюдалось 2026-12-04, job 7479). Урок общий:
+подключая джоб к чужой сети, вы приносите в его DNS все её имена.
+
+Оба конца связи закреплены контрактным тестом
+`test_the_hunt_ships_metrics_to_a_scraped_gateway`: если джоб перестанет пушить,
+Prometheus перестанет скрейпить **или** джоб снова влезет в dev-сеть — тест
+краснеет.
 
 `quality:gate` метрики не пушит: 10 smoke-проб на каждый мерж дали бы «последний
 прогон» от гейта вместо истории ночей.

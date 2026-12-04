@@ -1193,11 +1193,10 @@ race:hunt:
     RACE_BASE_URL: "http://app:8080"
     RACE_EMAIL: "admin@example.com"
     RACE_PASSWORD: "TestAdmin123!"
-    # The contour's metrics are only as good as their destination: the hunt
-    # pushes to the dev pushgateway, which prometheus-dev.yml scrapes under
-    # honor_labels (TASK-0344). Best-effort by contract — no URL or no network
-    # means a no-op, never a failed run.
-    RACE_PUSHGATEWAY_URL: "http://pushgateway:9091"
+    # Metrics are pushed by a throwaway container AFTER the hunt (TASK-0346):
+    # the dev contour also defines a host named `app`, so joining its network
+    # from the job container pointed `http://app:8080` at the wrong database
+    # and every login answered 401.
   rules:
     # nightly: runs by itself
     - if: $CI_PIPELINE_SOURCE == "schedule"
@@ -1260,21 +1259,6 @@ race:hunt:
       if [ -z "$CID" ]; then echo "ERROR: cannot resolve own container id"; docker ps; exit 2; fi
       docker network connect upcp-race-ci_default "$CID"
       echo "stack: project=upcp-race-ci ports=$(grep -h UPCP_PORT_BACKEND .env.race-ci)"
-    # Metrics belong on the persistent contour, not on the ephemeral stand: the
-    # dev pushgateway is scraped by prometheus-dev.yml under honor_labels
-    # (TASK-0344). Best-effort — a stopped dev stack costs the push, not the run.
-    - |
-      MY_HOST=$(cat /etc/hostname)
-      CID=""
-      for c in $(docker ps -q); do
-        h=$(docker inspect -f '{{.Config.Hostname}}' "$c" 2>/dev/null || true)
-        if [ "$h" = "$MY_HOST" ]; then CID="$c"; break; fi
-      done
-      if [ -n "$CID" ] && docker network connect upcp-dev_default "$CID" 2>/dev/null; then
-        echo "metrics: joined upcp-dev_default"
-      else
-        echo "event=race_metrics status=skipped reason=dev_network_unreachable"
-      fi
     - docker compose --env-file .env.race-ci --profile tools run --rm seeder
     - python -c "import httpx,sys; sys.exit(0 if httpx.get('http://app:8080/health',timeout=5).status_code==200 else 1)"
     # ── previous nights, carried between runners (TASK-0345) ──
@@ -1320,6 +1304,22 @@ race:hunt:
       if [ -n "$RUN_DIR" ]; then
         RACE_APP_LOG=tests/race/results/app-hunt.log \
           python tests/race/runner.py --notify-run "${RUN_DIR%/}" || true
+      fi
+    # ── metrics: a container on the dev network, not this one (TASK-0346) ──
+    # The pushgateway lives on the dev contour; this job lives on the stand's.
+    # A throwaway container bridges the two without adding dev hostnames (such
+    # as `app`) to the job's DNS, which is what broke the login on TASK-0344.
+    - |
+      RUN_DIR=$(ls -1dt tests/race/results/*/ 2>/dev/null | head -1)
+      if [ -n "$RUN_DIR" ] && [ -f "${RUN_DIR%/}/findings.json" ]; then
+        docker run --rm --network upcp-dev_default \
+          -v "$CI_PROJECT_DIR/tests/race:/race:ro" \
+          -v "$CI_PROJECT_DIR/tests/race/results:/res:ro" \
+          --entrypoint python python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b \
+          /race/metrics.py --from-report "/res/$(basename "${RUN_DIR%/}")/findings.json" \
+          --url http://pushgateway:9091 || echo "event=race_metrics status=unavailable"
+      else
+        echo "event=race_metrics status=skipped reason=no_report"
       fi
     # ── weekly mutation canary (TASK-0299) ──
     # A blind contour looks exactly like a green night, so once a week the
