@@ -119,3 +119,29 @@ def push(payload: Mapping[str, Any], url: str | None = None) -> bool:
         print(f"event=race_metrics status=failed url={target} reason=http_{status}")
         return False
     return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Push the exposition of an existing run report (TASK-0346).
+
+    The hunt's own container must stay on the stand's network: the dev contour
+    also defines a host named `app`, so joining it silently pointed the probes
+    at the wrong database (401 on login). A throwaway container on the dev
+    network pushes the numbers instead, using the report the run already wrote.
+    """
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="Push race metrics from a run report")
+    parser.add_argument("--from-report", required=True, help="path to findings.json")
+    parser.add_argument("--url", default=None, help="pushgateway base URL")
+    args = parser.parse_args(argv)
+    with open(args.from_report, encoding="utf-8") as handle:  # noqa: PTH123
+        payload = json.load(handle)
+    pushed = push(payload, args.url)
+    print(f"event=race_metrics status={'pushed' if pushed else 'skipped'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

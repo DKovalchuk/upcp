@@ -8,6 +8,7 @@ may never change the verdict, the report or the exit code.
 
 from __future__ import annotations
 
+import json
 import sys
 import urllib.error
 from pathlib import Path
@@ -180,3 +181,21 @@ def test_a_bad_url_or_http_error_is_reported_not_raised(monkeypatch) -> None:
 
     monkeypatch.setattr(metrics, "urlopen", http_error)
     assert metrics.push(_payload()) is False
+
+
+def test_cli_pushes_the_report_and_skips_without_a_url(tmp_path: Path) -> None:
+    """TASK-0346: the push reads the run report, so the job itself never leaves."""
+    report = tmp_path / "findings.json"
+    report.write_text(
+        json.dumps(
+            {
+                "run_id": "20261204T210000Z-nightly",
+                "profile": "nightly",
+                "duration_s": 1.0,
+                "outcome": "ran",
+                "findings": [{"class": "T1", "verdict": "clean"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert metrics.main(["--from-report", str(report), "--url", ""]) == 0
