@@ -4,6 +4,15 @@ Updated: 2026-12-02
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Контракты больше не зависят от окружения (2026-12-04, TASK-0308)**: develop
+дважды краснел на `docs:contracts` без изменения схемы — CI разрешал
+`fastapi 0.165.1 / pydantic 2.14.4 / starlette 1.10.0`, а локальный venv держал
+`0.162.0 / 2.14.2 / 1.3.1`, и upload-поле рендерилось с `format: binary` и без.
+Версии запинены в `backend/requirements.txt`; проверка `contracts: OK` теперь
+одинакова в venv (3.14) и в свежем `python:3.12-slim`. После апгрейда starlette
+1.3→1.10: backend **1760 passed**, `tests/race`+`tests/quality_gate` 180 passed.
+Апгрейд этих зависимостей — отдельный MR с перегенерацией контрактов.
+
 **Контур слит в develop и закрыл пустой слот T5 (2026-12-03)**: MR **!183**
 слит (`130054a`), контур в develop. Следом — `delivery-t5-component-double-submit`
 (SPEC-0036 §16, TASK-0272): 8 клиентов отправляют один payload компонента

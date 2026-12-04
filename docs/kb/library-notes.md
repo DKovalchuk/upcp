@@ -1,6 +1,6 @@
 ---
 source: self-hosted, version-pinned (SPEC-0034 D3)
-last_verified: 2026-11-11
+last_verified: 2026-12-04
 ---
 
 # Library notes
@@ -11,10 +11,10 @@ below. Sources are official documentation URLs.
 
 | library | pinned | source |
 |---|---|---|
-| fastapi | >=0.115,<1.0 | https://fastapi.tiangolo.com/ |
+| fastapi | ==0.165.1 | https://fastapi.tiangolo.com/ |
 | sqlalchemy | >=2.0,<3.0 | https://docs.sqlalchemy.org/ |
 | alembic | >=1.13,<2.0 | https://alembic.sqlalchemy.org/ |
-| pydantic | >=2.8,<3.0 | https://docs.pydantic.dev/ |
+| pydantic | ==2.14.4 | https://docs.pydantic.dev/ |
 | httpx | >=0.27,<1.0 | https://www.python-httpx.org/ |
 | react | ^19.2.7 | https://react.dev/ |
 | vite | ^8.1.1 | https://vite.dev/ |

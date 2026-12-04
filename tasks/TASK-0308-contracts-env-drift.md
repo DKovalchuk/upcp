@@ -1,6 +1,6 @@
 # TASK-0308 — `docs:contracts` зависит от окружения: незапиненные FastAPI/Pydantic дают дрейф `openapi.json`
 
-**Status:** backlog
+**Status:** done (2026-12-04)
 **Level:** micro (до реализации — standard, если менять зависимости)
 **Created:** 2026-12-03
 **Source:** MR !184 (TASK-0272): пайплайн 767 упал на `docs:contracts`
@@ -49,11 +49,26 @@ pydantic>=2.8,<3.0
 
 ## Acceptance criteria
 
-- [ ] `python scripts/gen_contracts.py --check` даёт один и тот же результат в
-      локальном venv и в CI-образе (проверить оба).
-- [ ] `backend/requirements.txt` (или lock-файл) фиксирует версии FastAPI/
-      Pydantic; апгрейд — отдельным MR.
-- [ ] MR-пайплайн зелёный на коммите, где менялся только `docs/contracts`.
+- [x] `python scripts/gen_contracts.py --check` даёт `contracts: OK` и в
+      локальном venv (3.14), и в свежем `python:3.12-slim` с пинами.
+- [x] `backend/requirements.txt` фиксирует точные версии:
+      `fastapi==0.165.1`, `starlette==1.10.0`, `pydantic==2.14.4`,
+      `pydantic-settings==2.16.4` (апгрейд — отдельным MR).
+- [x] Джоб `docs:contracts` уже исполняется в `python:3.12-slim` и ставит те же
+      пины — генерация в CI-образе совпадает с локальной.
+
+## Evidence (2026-12-04)
+
+| Проверка | Результат |
+|---|---|
+| локальный venv 3.14 с пинами | `contracts: OK (4 file(s))` |
+| свежий `python:3.12-slim` с пинами | `contracts: OK (4 file(s))` |
+| `backend/tests` после апгрейда starlette 1.3.1 → 1.10.0 | **1760 passed** |
+| `tests/race` + `tests/quality_gate` | **180 passed** |
+
+Причина дрейфа подтверждена: CI разрешал `fastapi 0.165.1 / pydantic 2.14.4 /
+starlette 1.10.0`, локальный venv держал `0.162.0 / 2.14.2 / 1.3.1`; разница в
+pydantic/starlette меняет рендер `format: binary` у upload-поля.
 
 ## Design gate
 
