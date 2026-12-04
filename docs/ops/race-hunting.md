@@ -373,6 +373,23 @@ reproducibility}]`. Пишется после отчёта, best-effort: сбо�
 печатает `event=race_metrics status=failed` и не меняет ни вердикт, ни
 отчёт, ни код выхода.
 
+**Реальное назначение (TASK-0344).** `race:hunt` пушит в **dev**-pushgateway
+(`RACE_PUSHGATEWAY_URL: http://pushgateway:9091`), для чего джоб-контейнер
+входит в сеть `upcp-dev_default` — иначе имя `pushgateway` не резолвится.
+Скрейпит его `observability/prometheus-dev.yml` (job `upcp-pushgateway`,
+`honor_labels: true`, `environment=dev`), поэтому в Grafana серии
+`upcp_race_*` лежат рядом с перф-метриками. Оба конца связи закреплены
+контрактным тестом `test_the_hunt_ships_metrics_to_a_scraped_gateway`: если
+джоб перестанет пушить или Prometheus перестанет скрейпить — тест краснеет.
+
+`quality:gate` метрики не пушит: 10 smoke-проб на каждый мерж дали бы «последний
+прогон» от гейта вместо истории ночей.
+
+```bash
+curl -s 'http://127.0.0.1:39098/metrics' | grep '^upcp_race_'                        # pushgateway
+curl -s 'http://127.0.0.1:39096/api/v1/query?query=upcp_race_probe_verdicts_total'   # dev Prometheus
+```
+
 **Параллель.** `RACE_PARALLEL` (1 по умолчанию, максимум 4) — сколько
 гипотез идёт одновременно. Дефолт 1 не из осторожности кода, а из
 корректности вердиктов: пробы делят один стенд, и перекрёстная нагрузка
