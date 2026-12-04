@@ -5,7 +5,7 @@ import { ProjectOverview } from '../ProjectOverview';
 
 vi.mock('@/lib/api', () => ({
   fetchProjectHealth: vi.fn(),
-  fetchProjectTasks: vi.fn(),
+  fetchAllProjectTasks: vi.fn(),
 }));
 
 vi.mock('@/lib/api/audit', () => ({
@@ -16,11 +16,11 @@ vi.mock('@/lib/format', () => ({
   formatRelativeTime: vi.fn(() => '1 hour ago'),
 }));
 
-import { fetchProjectHealth, fetchProjectTasks } from '@/lib/api';
+import { fetchProjectHealth, fetchAllProjectTasks } from '@/lib/api';
 import { fetchAuditEvents } from '@/lib/api/audit';
 
 const mockHealth = vi.mocked(fetchProjectHealth);
-const mockTasks = vi.mocked(fetchProjectTasks);
+const mockTasks = vi.mocked(fetchAllProjectTasks);
 const mockAudit = vi.mocked(fetchAuditEvents);
 
 const PROJECT = {
@@ -57,6 +57,16 @@ describe('ProjectOverview', () => {
     const { findByText } = renderPage();
     expect(await findByText('Test Project')).toBeInTheDocument();
     expect(screen.getByText('test-project')).toBeInTheDocument();
+  });
+
+  it('queries health and tasks by UUID, not by slug (TASK-0186)', async () => {
+    const { findByText } = renderPage();
+    await findByText('Health Score');
+
+    expect(mockHealth).toHaveBeenCalledWith('p1');
+    expect(mockTasks).toHaveBeenCalledWith('p1');
+    expect(mockAudit).toHaveBeenCalledWith('p1', undefined, expect.anything());
+    expect(mockHealth).not.toHaveBeenCalledWith('test-project');
   });
 
   it('renders health score card', async () => {

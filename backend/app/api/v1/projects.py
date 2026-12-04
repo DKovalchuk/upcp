@@ -24,6 +24,10 @@ def create_project(body: ProjectCreate, session: Session = Depends(get_session))
     project = service.create(
         name=body.name, slug=body.slug, description=body.description, status=body.status
     )
+    # Commit BEFORE responding (same class as TASK-0140/TASK-0210): the
+    # get_session teardown commits after the 201 is sent, so a client that
+    # chains create-project → create-dependent-row hits FK 500.
+    session.commit()
     return ProjectResponse(
         id=project.id,
         name=project.name,
@@ -73,6 +77,7 @@ def update_project(
     service = ProjectService(session)
     fields = body.model_dump(exclude_unset=True)
     project = service.update(project_id, **fields)
+    session.commit()
     return ProjectResponse(
         id=project.id,
         name=project.name,
@@ -95,6 +100,7 @@ def update_project(
 def delete_project(project_id: str, session: Session = Depends(get_session)) -> None:  # noqa: B008
     service = ProjectService(session)
     service.delete(project_id)
+    session.commit()
 
 
 @router.get(

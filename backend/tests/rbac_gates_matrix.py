@@ -77,7 +77,7 @@ GATES: tuple[Gate, ...] = (
     Gate("quality-dod-create", "post", "/tasks/{task}/dod-items", "create", "dod_item", {"name": "Gate DoD"}, ("task",)),
     Gate("quality-dod-update", "patch", "/dod-items/{dod}", "update", "dod_item", {"name": "Gate DoD 2"}, ("dod",)),
     Gate("quality-dod-delete", "delete", "/dod-items/{dod}", "delete", "dod_item", None, ("dod",)),
-    Gate("quality-task-complete", "post", "/tasks/{task}/complete", "update", "task", {}, ("task",)),
+    Gate("quality-task-complete", "post", "/tasks/{task_ip}/complete", "update", "task", {}, ("task_ip",)),
     Gate("quality-submit-review", "post", "/tasks/{task_ip}/submit-review", "create", "review_round", {}, ("task_ip",)),
     Gate("quality-evidence-create", "post", "/tasks/{task}/evidence", "create", "evidence", {"type": "test", "title": "Gate Ev", "created_by_type": "human", "created_by_id": "gate"}, ("task",)),
     Gate("quality-evidence-agent-verify", "post", "/evidence/{evidence}/agent-verify", "update", "evidence", {}, ("evidence",)),

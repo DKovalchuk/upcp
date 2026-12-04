@@ -212,11 +212,19 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         check("SSE stream opens", False, str(exc)[:80])
 
-    # MCP smoke: initialize + tools/list over streamable HTTP
+    # MCP smoke: initialize + tools/list over streamable HTTP.
+    # SPEC-0028: the MCP surface authenticates agent keys (X-Agent-Token),
+    # not web JWTs — mint a scoped key first.
     try:
+        mcp_token = None
+        agents = (s.get("/api/v1/agents", params={"limit": 1}) or {}).get("items", [])
+        if agents:
+            issued = s.post(f"/api/v1/agents/{agents[0]['id']}/tokens",
+                            {"name": "verify-mcp", "scopes": ["agent:mcp"]}, expect=(201,))
+            mcp_token = (issued or {}).get("token")
         mcp = rq.post(f"{BASE}/mcp",
                       json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
-                      headers={"Authorization": f"Bearer {s._access}",
+                      headers={"X-Agent-Token": str(mcp_token or ""),
                                "Accept": "application/json, text/event-stream"},
                       timeout=15)
         check("MCP tools/list responds", mcp.status_code in (200, 400, 406),

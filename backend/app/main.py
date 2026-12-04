@@ -31,16 +31,24 @@ except ImportError:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001
     """Application lifespan — start background tasks on startup, cancel on shutdown."""
+    from app.delivery.metrics_sampler import task_status_metrics_loop
     from app.delivery.stale_reaper import stale_reaper_loop
     from app.shared.database import SessionLocal
+    from app.shared.db_metrics import db_pool_metrics_loop
     from app.shared.event_setup import setup_event_handlers
 
     setup_event_handlers()
-    reaper_task = asyncio.create_task(stale_reaper_loop(SessionLocal))
+    background_tasks = [
+        asyncio.create_task(stale_reaper_loop(SessionLocal)),
+        # TASK-0182: gauges the dashboards rely on (DB pool, task statuses)
+        asyncio.create_task(db_pool_metrics_loop()),
+        asyncio.create_task(task_status_metrics_loop(SessionLocal)),
+    ]
     try:
         yield
     finally:
-        reaper_task.cancel()
+        for task in background_tasks:
+            task.cancel()
 
 
 app = FastAPI(
@@ -67,6 +75,17 @@ app = FastAPI(
 )
 register_error_handlers(app)
 
+# Rate limiting middleware — Redis sliding window (lazy import).
+# Added FIRST so it stays INSIDE metrics/tracing: a 429 short-circuit must
+# still be counted and traced (TASK-0182 — rejections were invisible).
+try:
+    from app.shared.rate_limit_middleware import RateLimitMiddleware
+
+    if not settings.disable_rate_limit:
+        app.add_middleware(RateLimitMiddleware)
+except ImportError:
+    pass
+
 # Tracing middleware — creates spans for each request (lazy import)
 try:
     from app.shared.tracing_middleware import TracingMiddleware
@@ -78,20 +97,12 @@ except ImportError:
 # Correlation middleware — adds request_id to all logs
 app.add_middleware(CorrelationMiddleware)
 
-# Metrics middleware — Prometheus HTTP request instrumentation
+# Metrics middleware — Prometheus HTTP request instrumentation (outermost of
+# the observability stack, so it observes every response incl. 429)
 try:
     from app.shared.metrics_middleware import MetricsMiddleware
 
     app.add_middleware(MetricsMiddleware)
-except ImportError:
-    pass
-
-# Rate limiting middleware — Redis sliding window (lazy import)
-try:
-    from app.shared.rate_limit_middleware import RateLimitMiddleware
-
-    if not settings.disable_rate_limit:
-        app.add_middleware(RateLimitMiddleware)
 except ImportError:
     pass
 
@@ -175,6 +186,6 @@ def metrics() -> Response:
 try:
     from app.shared.metrics import app_info
 
-    app_info.info({"version": "0.22.0", "environment": settings.env})
+    app_info.info({"version": app.version, "environment": settings.env})
 except Exception:
     pass

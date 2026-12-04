@@ -76,6 +76,7 @@ def claim_task(
     except Conflict as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
 
+    session.commit()
     return {
         "id": claim.id,
         "task_id": claim.task_id,
@@ -110,6 +111,7 @@ def release_task(
     except InvalidTransition as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
 
+    session.commit()
     return {"ok": True}
 
 
@@ -144,6 +146,7 @@ def heartbeat_task(
     except Conflict as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
 
+    session.commit()
     return {"ok": True}
 
 
@@ -174,6 +177,7 @@ def progress_task(
     except Conflict as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
 
+    session.commit()
     return {"ok": True}
 
 
@@ -341,6 +345,7 @@ def create_clarification(
     except InvalidTransition as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
 
+    session.commit()
     return {
         "id": cr.id,
         "task_id": cr.task_id,
@@ -381,6 +386,7 @@ def answer_clarification(
     except InvalidTransition as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
 
+    session.commit()
     return {
         "id": cr.id,
         "state": cr.state,

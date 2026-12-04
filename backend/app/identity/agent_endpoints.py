@@ -19,6 +19,7 @@ from app.identity.permissions import require_permission
 from app.quality.service import EvidenceService, ReviewRoundService
 from app.shared.config import get_settings
 from app.shared.database import get_session
+from app.shared.integrity import conflict_on_unique
 from app.shared.text import new_id
 
 router = APIRouter(tags=["agents"])
@@ -63,7 +64,12 @@ def create_agent(
         created_by=user.user_id,
     )
     db.add(agent)
-    db.flush()
+    # The unique name is the authority — a pre-check would be a TOCTOU of its
+    # own. A duplicate must read as 409, not leak as an unhandled
+    # IntegrityError (500); race probe `identity-t4-agent-name` measured
+    # 7×500 (TASK-0281, same pattern as TASK-0227 for slugs).
+    with conflict_on_unique(db, "agent name already exists"):
+        db.flush()
     # commit before respond — teardown runs after the response, and the
     # client chains create→POST .../tokens immediately (404 "Agent not
     # found" in gate 3296; same class as TASK-0140 create→use races)

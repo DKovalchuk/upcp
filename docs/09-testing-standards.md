@@ -89,6 +89,25 @@ Covers:
 - accessibility (WCAG 2.1 AA);
 - visual regression.
 
+### 6. Concurrency (race) tests
+
+Deliberately provoke ordering, not load: N requests that must not interleave
+safely are released together and the *outcome* is judged by an oracle in code.
+
+- Harness: `tests/race/` (`runner.py`, `oracles.py`, `scenarios/`); runbook —
+  `ops/race-hunting.md`.
+- Not perf (throughput/latency), not chaos (fault injection): the stack is
+  healthy and fast; the only variable is order.
+- Provocations: duplicate slug, child right after parent, read-your-write,
+  claim/accept, delete-while-reading. Classes T1–T6, oracles O1–O13
+  (SPEC-0036).
+- A green run is not proof: every probe must be shown red on deliberately
+  broken behaviour before it is trusted.
+- Verdicts: `clean` / `flake` / `env` / `probabilistic bug` / `bug`; only a
+  reproduced violation is a finding. Triage rules — skill `flake-triage`.
+- In CI: the `quality:gate` runs the smoke subset on `develop`; only a
+  confirmed bug (exit 1) gats, an unreachable stand (exit 2) is a warning.
+
 ## Test naming
 
 ```text

@@ -1,4 +1,9 @@
 # OpenTelemetry Collector configuration — UPCP Test Environment
+#
+# One file serves all three stacks; the environment label comes from
+# OTEL_DEPLOYMENT_ENVIRONMENT (dev/test/stage compose services). The default
+# matches the test stack, which is the original consumer of this config
+# (TASK-0181 made the previously hardcoded `test` label env-driven).
 
 receivers:
   otlp:
@@ -13,7 +18,7 @@ exporters:
     endpoint: "0.0.0.0:8889"
     namespace: upcp
     const_labels:
-      environment: test
+      environment: ${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}
 
   otlphttp/loki:
     # TASK-0151 (grafana/loki:3.4.2, verified empirically):
@@ -44,7 +49,7 @@ processors:
         value: upcp
         action: upsert
       - key: deployment.environment
-        value: test
+        value: ${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}
         action: upsert
 
   memory_limiter:

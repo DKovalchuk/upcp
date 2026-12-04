@@ -98,6 +98,29 @@ UPCP uses finite state machines to manage the lifecycle of tasks, claims, clarif
 10. **changes_requested → in_progress**: Agent begins rework
 11. **Any → cancelled**: Owner/admin only, except `done`
 
+### Human board moves (TASK-0187)
+
+The kanban board and the task detail panel move cards through
+`POST /api/v1/tasks/{task_id}/move` with a target status. The endpoint walks
+the shortest valid path and persists only the final state (one
+`task.status_changed` event carrying `old_status`, `new_status` and `path`).
+`PATCH /tasks/{id}` keeps the strict agent graph — a direct
+`done → backlog` PATCH is still `422`.
+
+Humans need returns the agent workflow forbids; these extra edges live in
+`HUMAN_TRANSITIONS` (`app/delivery/lifecycle.py`):
+
+| From | Extra human edges |
+|------|-------------------|
+| `in_progress`, `blocked`, `needs_clarification`, `ready_for_review`, `changes_requested` | → `backlog`, → `cancelled` |
+| `done` | → `backlog` (reopen) |
+| `cancelled` | → `backlog` (restore) |
+
+Board column targets: Backlog → `backlog`; In Progress → `in_progress`;
+Review → `ready_for_review`; Done → `done`. A drag from Backlog to In
+Progress resolves as `backlog → ready → claimed → in_progress`, so no
+intermediate status is ever persisted or audited as a separate move.
+
 ---
 
 ## 2. TaskClaim State Machine

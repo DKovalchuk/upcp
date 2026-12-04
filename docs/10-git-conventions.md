@@ -33,6 +33,9 @@ feature/UPC-F<feature_number>-short-slug
 fix/UPC-<task_number>-short-slug
 docs/UPC-<task_number>-short-slug
 chore/UPC-<task_number>-short-slug
+batch/<area>-short-slug
+track/<epic-slug>
+spike/<topic-slug>
 ```
 
 Examples:
@@ -41,7 +44,52 @@ Examples:
 task/UPC-1-scaffold-health
 feature/UPC-F1-bootstrap
 fix/UPC-12-health-timeout
+batch/design-gate-docs
+track/agent-memory
+spike/context7-evaluation
 ```
+
+## Batch merges
+
+Merge to `develop` in logical batches of 2–5 approved MRs from one
+spec/feature area (or a dependent task chain) to run one heavy develop
+pipeline per batch. Full process: `docs/ops/merge-batches.md`.
+
+Flow:
+
+```text
+develop
+→ batch/<area>-<slug>
+→ draft batch MR → develop
+→ member MRs retargeted to the batch
+→ merge members in dependency order
+→ freeze → green MR-tier pipeline
+→ merge batch MR → develop (one quality:gate + build + deploy:dev)
+```
+
+Rules:
+
+- each member MR keeps its own approval and green MR pipeline;
+- retarget member MRs to the batch branch; if GitLab resets approval on
+  retarget, Dmitry re-approves (the diff does not change);
+- only conflict resolutions go on the batch branch; substantive fixes go
+  to the member branch;
+- the batch MR lists members, order, risks and rollback
+  (`docs/templates/BATCH-template.md`);
+- batch lifetime ≤ 48h; otherwise rebase on `develop` and rerun, or
+  dissolve the batch;
+- do not batch hotfixes, security incidents, rollbacks, or unrelated work;
+- record the batch in `docs/ops/merge-batches.md` after merge.
+
+## Track and spike branches
+
+Long work must not hide in a feature branch for weeks: `track/<epic-slug>`
+lives for weeks and returns via small slice MRs; `spike/<topic-slug>` is a
+throwaway branch outside promotion. `track/*` syncs `develop → track` every
+1–2 days, gets a blocking `sync:check` and a manual `promote:slice` before
+the owner merges; `spike/*` needs a time-box in the task, is
+knowledge-first and is deleted afterwards. Full process:
+`docs/ops/branch-tracks.md` (SPEC-0032).
 
 ## Commit format
 

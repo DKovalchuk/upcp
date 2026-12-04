@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { STATUS_COLORS } from '@/lib/constants';
+import { statusLabel } from '@/lib/task-status';
 
 interface StatusBadgeProps {
   status: string;
@@ -7,20 +8,26 @@ interface StatusBadgeProps {
   size?: 'sm' | 'default';
 }
 
-const STATUS_LABELS: Record<string, string> = {
+const PROJECT_STATUS_LABELS: Record<string, string> = {
   active: 'Active',
-  backlog: 'Backlog',
-  'in-progress': 'In Progress',
-  in_progress: 'In Progress',
-  blocked: 'Blocked',
-  done: 'Done',
-  cancelled: 'Cancelled',
   paused: 'Paused',
   archived: 'Archived',
-  ready: 'Ready',
-  needs_clarification: 'Needs Clarification',
-  ready_for_review: 'Ready for Review',
-  changes_requested: 'Changes Requested',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  ...PROJECT_STATUS_LABELS,
+  backlog: statusLabel('backlog'),
+  'in-progress': statusLabel('in_progress'),
+  in_progress: statusLabel('in_progress'),
+  claimed: statusLabel('claimed'),
+  blocked: statusLabel('blocked'),
+  done: statusLabel('done'),
+  cancelled: statusLabel('cancelled'),
+  ready: statusLabel('ready'),
+  needs_clarification: statusLabel('needs_clarification'),
+  ready_for_review: statusLabel('ready_for_review'),
+  changes_requested: statusLabel('changes_requested'),
+  review: statusLabel('review'),
 };
 
 export function StatusBadge({ status, showDot = true, size = 'default' }: StatusBadgeProps) {

@@ -23,6 +23,8 @@ TDD is mandatory for behavior-changing code.
 ## Rules
 
 - No production behavior without failing test.
+- Red tests may be written before design approval; production code,
+  migrations, configs, and CI changes may not (see `04-spec-flow.md`).
 - Bugfix requires regression test.
 - Do not test implementation details.
 - Prefer testing public contracts.

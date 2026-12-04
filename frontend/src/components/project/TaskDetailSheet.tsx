@@ -45,8 +45,15 @@ import {
   Pencil,
   Save,
   X,
+  FileText,
+  ListChecks,
+  MessageSquare,
+  MessagesSquare,
+  Paperclip,
+  ShieldCheck,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TASK_STATUSES, statusLabel } from '@/lib/task-status';
 
 interface TaskDetailSheetProps {
   taskId: string | null;
@@ -110,90 +117,97 @@ export function TaskDetailSheet({ taskId, projectId, onOpenChange }: TaskDetailS
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-full sm:max-w-[600px] overflow-y-auto">
+        <SheetContent className="w-full gap-0 overflow-hidden p-0 sm:max-w-3xl">
           {isLoading ? (
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 p-6">
               <Skeleton className="h-6 w-[200px]" />
               <Skeleton className="h-4 w-[300px]" />
               <Skeleton className="h-[200px] w-full" />
             </div>
           ) : task ? (
             <>
-              <SheetHeader>
-                <div className="flex items-center gap-2">
-                  <PriorityDot priority={task.priority} />
-                  <SheetTitle className="flex-1">{task.title}</SheetTitle>
-                  {!editing && (
-                    <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px]" onClick={startEdit} aria-label="Edit task">
-                      <Pencil className="h-4 w-4" />
+              <SheetHeader className="sticky top-0 z-10 gap-3 border-b bg-popover/95 px-5 py-4 pr-14 backdrop-blur">
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={task.status} />
+                      <PriorityDot priority={task.priority} showLabel size="sm" />
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {task.id.slice(0, 8)}
+                      </span>
+                    </div>
+                    <SheetTitle className="break-words text-lg leading-snug">
+                      {task.title}
+                    </SheetTitle>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {!editing && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="min-h-[40px] min-w-[40px]"
+                        onClick={startEdit}
+                        aria-label="Edit task"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-[40px] min-w-[40px] text-destructive"
+                      onClick={() => setConfirmDelete(true)}
+                      aria-label="Delete task"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="min-h-[44px] min-w-[44px] text-destructive"
-                    onClick={() => setConfirmDelete(true)}
-                    aria-label="Delete task"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={task.status} />
-                  <span className="text-xs text-muted-foreground font-mono">
-                    P{task.priority}
-                  </span>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span>Created {new Date(task.created_at).toLocaleDateString()}</span>
+                  <span>Updated {new Date(task.updated_at).toLocaleDateString()}</span>
+                  {task.component_id && (
+                    <span>Component: {componentMap.get(task.component_id) ?? task.component_id}</span>
+                  )}
+                  {task.module_id && (
+                    <span>Module: {moduleMap.get(task.module_id) ?? task.module_id}</span>
+                  )}
                 </div>
               </SheetHeader>
 
-              {/* ── Quick Info ── */}
-              <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Created</span>
-                  <p className="mt-0.5">{new Date(task.created_at).toLocaleDateString()}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Updated</span>
-                  <p className="mt-0.5">{new Date(task.updated_at).toLocaleDateString()}</p>
-                </div>
-                {task.component_id && (
-                  <div>
-                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Component</span>
-                    <p className="mt-0.5 text-xs">{componentMap.get(task.component_id) ?? task.component_id}</p>
-                  </div>
-                )}
-                {task.module_id && (
-                  <div>
-                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Module</span>
-                    <p className="mt-0.5 text-xs">{moduleMap.get(task.module_id) ?? task.module_id}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* ── Tabs ── */}
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
-                <TabsList className="w-full justify-start">
-                  <TabsTrigger value="details">Details</TabsTrigger>
-                  <TabsTrigger value="execution">
-                    <Bot className="mr-1 h-3 w-3" />
-                    Execution
-                  </TabsTrigger>
-                  <TabsTrigger value="clarifications">
-                    Clarifications
-                  </TabsTrigger>
-                  <TabsTrigger value="evidence">
-                    Evidence
-                  </TabsTrigger>
-                  <TabsTrigger value="reviews">
-                    Reviews
-                  </TabsTrigger>
-                  <TabsTrigger value="comments">
-                    Comments
-                  </TabsTrigger>
-                  <TabsTrigger value="quality">
-                    Quality
-                  </TabsTrigger>
-                </TabsList>
+              <div className="flex-1 overflow-y-auto px-5 py-4">
+                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                  <TabsList className="w-full justify-start overflow-x-auto">
+                    <TabsTrigger value="details">
+                      <FileText className="mr-1 h-3 w-3" />
+                      Details
+                    </TabsTrigger>
+                    <TabsTrigger value="execution">
+                      <Bot className="mr-1 h-3 w-3" />
+                      Execution
+                    </TabsTrigger>
+                    <TabsTrigger value="clarifications">
+                      <MessagesSquare className="mr-1 h-3 w-3" />
+                      Clarifications
+                    </TabsTrigger>
+                    <TabsTrigger value="evidence">
+                      <Paperclip className="mr-1 h-3 w-3" />
+                      Evidence
+                    </TabsTrigger>
+                    <TabsTrigger value="reviews">
+                      <ShieldCheck className="mr-1 h-3 w-3" />
+                      Reviews
+                    </TabsTrigger>
+                    <TabsTrigger value="comments">
+                      <MessageSquare className="mr-1 h-3 w-3" />
+                      Comments
+                    </TabsTrigger>
+                    <TabsTrigger value="quality">
+                      <ListChecks className="mr-1 h-3 w-3" />
+                      Quality
+                    </TabsTrigger>
+                  </TabsList>
 
                 {/* ── Details Tab ── */}
                 <TabsContent value="details" className="mt-4 space-y-4">
@@ -227,20 +241,42 @@ export function TaskDetailSheet({ taskId, projectId, onOpenChange }: TaskDetailS
                     </>
                   ) : (
                     <>
-                      {task.description ? (
-                        <p className="text-sm leading-relaxed">{task.description}</p>
-                      ) : (
-                        <p className="text-sm text-muted-foreground italic">No description provided.</p>
-                      )}
-                      <div className="space-y-2">
-                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</label>
-                        <Select value={task.status} onValueChange={(v) => v && handleStatusChange(v)}>
-                          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <div className="rounded-lg border bg-muted/20 p-4">
+                        <h4 className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                          Description
+                        </h4>
+                        {task.description ? (
+                          <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                            {task.description}
+                          </p>
+                        ) : (
+                          <p className="text-sm italic text-muted-foreground">
+                            No description provided.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="text-sm font-medium">Status</p>
+                          <p className="text-xs text-muted-foreground">
+                            Moves follow the task lifecycle; shortcuts through
+                            intermediate states are applied automatically.
+                          </p>
+                        </div>
+                        <Select
+                          value={task.status}
+                          onValueChange={(v) => v && handleStatusChange(v)}
+                        >
+                          <SelectTrigger className="h-9 w-full sm:w-56">
+                            <SelectValue />
+                          </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="backlog">Backlog</SelectItem>
-                            <SelectItem value="in-progress">In Progress</SelectItem>
-                            <SelectItem value="review">Review</SelectItem>
-                            <SelectItem value="done">Done</SelectItem>
+                            {TASK_STATUSES.map((status) => (
+                              <SelectItem key={status} value={status}>
+                                {statusLabel(status)}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>
@@ -471,7 +507,8 @@ export function TaskDetailSheet({ taskId, projectId, onOpenChange }: TaskDetailS
                     </div>
                   </div>
                 </TabsContent>
-              </Tabs>
+                </Tabs>
+              </div>
             </>
           ) : null}
         </SheetContent>

@@ -41,6 +41,11 @@ class TestFullLifecycle:
         task = ts.create(feature_id=str(feature.id), title="Implement login")
         assert task.status == "backlog"
 
+        # 2b. Pick it up: `done` is a lifecycle edge, reachable only from an
+        # active state (TASK-0342 — complete no longer assigns the status).
+        task = ts.move(str(task.id), "in_progress")
+        assert task.status == "in_progress"
+
         # 3. Add DoD items
         ds = DoDItemService(db_session)
         dod1 = ds.create(task_id=str(task.id), name="Tests pass")

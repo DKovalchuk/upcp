@@ -1,0 +1,30 @@
+[
+  {"id": "q-doc-01", "source": 1, "query": "batch merge limits 48 hours two to five merge requests", "relevant": ["docs/ops/merge-batches.md"]},
+  {"id": "q-doc-02", "source": 1, "query": "design gate approval before production code design review", "relevant": ["docs/04-spec-flow.md", "specs/SPEC-0030-design-gate.md"]},
+  {"id": "q-doc-03", "source": 1, "query": "track branch synchronization cadence merge develop slice", "relevant": ["docs/ops/branch-tracks.md", "docs/10-git-conventions.md"]},
+  {"id": "q-doc-04", "source": 1, "query": "model routing routine pro escalation light models", "relevant": ["docs/13-model-routing.md"]},
+  {"id": "q-doc-05", "source": 1, "query": "token economy prompt cache context packs", "relevant": ["docs/07-token-economy.md"]},
+  {"id": "q-doc-06", "source": 1, "query": "quality gate tiers failure policy reports local runs", "relevant": ["docs/ops/ci-quality-gates.md"]},
+  {"id": "q-doc-07", "source": 1, "query": "bounded contexts domain boundaries modular monolith", "relevant": ["docs/05-ddd.md"]},
+  {"id": "q-doc-08", "source": 1, "query": "test coverage positive negative boundary cases pyramid", "relevant": ["docs/09-testing-standards.md"]},
+  {"id": "q-doc-09", "source": 1, "query": "dev infrastructure vision agent teams knowledge base", "relevant": ["docs/14-dev-infra-vision.md"]},
+
+  {"id": "q-con-01", "source": 2, "query": "notification channel endpoints auth surface inventory", "relevant": ["docs/contracts/api-endpoints.md"]},
+  {"id": "q-con-02", "source": 2, "query": "alembic revision chain head migration summary", "relevant": ["docs/contracts/migrations.md"]},
+  {"id": "q-con-03", "source": 2, "query": "evidence table columns nullable foreign keys indexes", "relevant": ["docs/contracts/db-schema.md"]},
+  {"id": "q-con-04", "source": 2, "query": "openapi json operation paths list", "relevant": ["docs/contracts/openapi.json"]},
+
+  {"id": "q-lib-01", "source": 3, "query": "sqlalchemy declarative base metadata tables", "relevant": ["docs/kb/library-notes.md"]},
+  {"id": "q-lib-02", "source": 3, "query": "alembic offline sql upgrade head", "relevant": ["docs/kb/library-notes.md"]},
+  {"id": "q-lib-03", "source": 3, "query": "pydantic v2 field validator model config", "relevant": ["docs/kb/library-notes.md"]},
+  {"id": "q-lib-04", "source": 3, "query": "vite environment variables prefix exposed client", "relevant": ["docs/kb/library-notes.md"]},
+  {"id": "q-lib-05", "source": 3, "query": "react hooks unconditional top level component", "relevant": ["docs/kb/library-notes.md"]},
+  {"id": "q-lib-06", "source": 3, "query": "tailwind css theme configuration utilities", "relevant": ["docs/kb/library-notes.md"]},
+  {"id": "q-kb-01", "source": 3, "query": "knowledge conflict hierarchy agents specs memory instructions", "relevant": ["docs/kb/README.md"]},
+  {"id": "q-kb-02", "source": 3, "query": "layer 2 triggers pgvector hybrid bm25 before starting", "relevant": ["docs/kb/README.md"]},
+
+  {"id": "q-exp-01", "source": 4, "query": "login page race authenticated redirect auth guard", "relevant": ["tasks/TASK-0185-login-race.md"]},
+  {"id": "q-exp-02", "source": 4, "query": "project overview health widget uuid slug 404", "relevant": ["tasks/TASK-0186-project-overview-uuid.md"]},
+  {"id": "q-exp-03", "source": 4, "query": "schema integrity duplicate foreign key migration downgrade normalize", "relevant": ["tasks/TASK-0203-schema-integrity-migrations.md"]},
+  {"id": "q-exp-04", "source": 4, "query": "agent role catalog allowlist read only tools", "relevant": ["tasks/TASK-0198-agent-role-catalog.md"]}
+]

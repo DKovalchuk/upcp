@@ -1,9 +1,15 @@
 import logging
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any, cast
 
+from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+# `InvalidTransition` is re-exported on the public surface: routers in other
+# contexts map it to 422 (SPEC-0041, TASK-0342).
+from app.delivery.lifecycle import InvalidTransition as InvalidTransition  # noqa: F401
 from app.delivery.models import (
     AgentInboxEvent,
     ClarificationRequest,
@@ -16,9 +22,38 @@ from app.delivery.models import (
 )
 from app.shared.errors import Conflict, NotFound, ValidationError
 from app.shared.events import event_bus
+from app.shared.integrity import conflict_on_unique
+from app.shared.metrics import task_status_conflicts_total
 from app.shared.text import slugify
 
 logger = logging.getLogger(__name__)
+
+
+def apply_status(session: Session, task: Task, target: str, *, path: str) -> None:
+    """Write the status only if it still has the value this request read.
+
+    SPEC-0041: the old code read ``task.status``, validated it and then wrote
+    unconditionally, so two legal-but-exclusive transitions (claim vs cancel)
+    could both commit. The conditional ``UPDATE`` makes the database the
+    arbiter: the loser matches no row, gets ``Conflict`` (409) and leaves no
+    event or claim row behind.
+    """
+    expected = task.status
+    if target == expected:
+        return
+    result = cast(
+        "CursorResult[Any]",
+        session.execute(
+            update(Task).where(Task.id == task.id, Task.status == expected).values(status=target)
+        ),
+    )
+    if result.rowcount == 0:
+        task_status_conflicts_total.labels(path=path).inc()
+        logger.info(
+            "event=task_state_conflict task_id=%s expected=%s path=%s", task.id, expected, path
+        )
+        raise Conflict(f"task state changed: expected '{expected}'")
+    session.refresh(task)
 
 
 class FeatureService:
@@ -50,7 +85,10 @@ class FeatureService:
             component_id=component_id,
         )
         self._session.add(f)
-        self._session.flush()
+        # Same TOCTOU as ProjectService.create: the (project_id, slug) unique
+        # index is the real guard (TASK-0227).
+        with conflict_on_unique(self._session, f"slug '{final_slug}' already exists in project"):
+            self._session.flush()
         return f
 
     def get(self, feature_id: str) -> Feature:
@@ -61,10 +99,33 @@ class FeatureService:
 
     def update(self, feature_id: str, **fields: str | None | int) -> Feature:
         f = self.get(feature_id)
+        new_slug = fields.get("slug")
+        if isinstance(new_slug, str):
+            # create() has always checked this; update() did not, so renaming a
+            # feature onto a sibling's slug was a 500 even without a race.
+            existing = (
+                self._session.query(Feature)
+                .filter(
+                    Feature.project_id == f.project_id,
+                    Feature.slug == new_slug,
+                    Feature.id != feature_id,
+                )
+                .first()
+            )
+            if existing:
+                raise Conflict(f"slug '{new_slug}' already exists in project")
         for key, value in fields.items():
             if value is not None:
                 setattr(f, key, value)
-        self._session.flush()
+        # And the index still guards the window between the pre-check and the
+        # write (TASK-0290).
+        message = (
+            f"slug '{new_slug}' already exists in project"
+            if isinstance(new_slug, str)
+            else "feature update conflict"
+        )
+        with conflict_on_unique(self._session, message):
+            self._session.flush()
         return f
 
     def delete(self, feature_id: str) -> None:
@@ -136,10 +197,14 @@ class TaskService:
         t = self.get(task_id)
         old_status = t.status
         new_status = fields.get("status")
-        if new_status is not None and new_status != t.status:
-            from app.delivery.lifecycle import validate_transition
+        if new_status is not None:
+            fields = {key: value for key, value in fields.items() if key != "status"}
+            if str(new_status) != old_status:
+                from app.delivery.lifecycle import validate_transition
 
-            validate_transition(t.status, str(new_status))
+                validate_transition(old_status, str(new_status))
+                apply_status(self._session, t, str(new_status), path="patch")
+
         for key, value in fields.items():
             if value is not None:
                 setattr(t, key, value)
@@ -159,6 +224,41 @@ class TaskService:
                 },
             )
 
+        return t
+
+    def move(self, task_id: str, target_status: str) -> Task:
+        """Move a task to a board column, walking the human lifecycle path.
+
+        The final status is applied once; intermediate states are not
+        persisted. A single ``task.status_changed`` event records the move
+        together with the resolved path (TASK-0187).
+        """
+        from app.delivery.lifecycle import HUMAN_TRANSITIONS, find_path
+
+        t = self.get(task_id)
+        if target_status == t.status:
+            return t
+
+        path = find_path(t.status, target_status, HUMAN_TRANSITIONS)
+        if path is None:
+            raise InvalidTransition(t.status, target_status)
+
+        old_status = t.status
+        apply_status(self._session, t, target_status, path="move")
+        self._session.flush()
+        event_bus.publish(
+            "task.status_changed",
+            session=self._session,
+            entity_type="task",
+            entity_id=task_id,
+            actor_id="human",
+            metadata={
+                "old_status": old_status,
+                "new_status": target_status,
+                "task_title": t.title,
+                "path": path,
+            },
+        )
         return t
 
     def delete(self, task_id: str) -> None:
@@ -260,6 +360,7 @@ class TaskService:
         return q.offset(offset).limit(limit).all(), total
 
     def complete(self, task_id: str) -> Task:
+        from app.delivery.lifecycle import validate_transition
         from app.quality.models import DoDItem
         from app.quality.service import QualityError
 
@@ -268,8 +369,12 @@ class TaskService:
         if dod_items and not all(d.status == "passed" for d in dod_items):
             failed = [d.name for d in dod_items if d.status != "passed"]
             raise QualityError(f"DoD not passed: {', '.join(failed)}")
-        task.status = "done"
-        self._session.flush()
+        # `done` is a lifecycle edge, not an assignment: the task must be in a
+        # state that allows it, and the write must be compare-and-set like
+        # PATCH/move (SPEC-0041). Without both, a concurrent cancel was
+        # acknowledged and then overwritten — probe quality-t8-complete-vs-cancel.
+        validate_transition(task.status, "done")
+        apply_status(self._session, task, "done", path="complete")
         return task
 
 

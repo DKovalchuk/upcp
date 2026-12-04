@@ -40,6 +40,9 @@ exporters:
   prometheus:
     endpoint: "0.0.0.0:8889"
     namespace: upcp
+    const_labels:
+      # one config serves all stacks; dev/test/stage set the variable
+      environment: ${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}
 
   otlphttp/loki:
     # Native OTLP = HTTP on Loki's MAIN port (/otlp → /v1/logs); the
@@ -61,6 +64,9 @@ processors:
     actions:
       - key: service.name
         value: upcp
+        action: upsert
+      - key: deployment.environment
+        value: ${env:OTEL_DEPLOYMENT_ENVIRONMENT:-test}
         action: upsert
 
 service:
@@ -175,6 +181,34 @@ Push is best-effort (`PUSHGATEWAY_URL`, default
 `http://127.0.0.1:39092`) — an unreachable gateway never changes the
 suite exit code. Grafana dashboard: `dashboards/test/security.json`
 (uid `upcp-test-security`).
+
+### 3.3a Pushgateway (perf verdict results — dev contour)
+
+SPEC-0035 adds a second Pushgateway to the **dev** contour (the test one
+above is security-only, port 39092):
+
+```yaml
+pushgateway:
+  image: prom/pushgateway:latest
+  ports:
+    - "127.0.0.1:${UPCP_PORT_PUSHGATEWAY:-39098}:9091"
+  profiles:
+    - observability
+```
+
+The `perf:verdict` CI job joins `upcp-dev_default` through the Docker Engine
+API and PUTs `upcp_perf_*` gauges (grouping key
+`/metrics/job/upcp_perf/profile/<profile>`); `observability/prometheus-dev.yml`
+scrapes `pushgateway:9091` in job `upcp-pushgateway` with `honor_labels: true`.
+Grafana renders `dashboards/dev/perf-trends.json` through the dev-only
+provider. `deploy:dev` layers `docker-compose.dev.yml` over
+`docker-compose.stage.yml` (pushgateway + dev dashboard mounts);
+`deploy:stage` does not use the overlay, so stage gets neither. Every push step is best-effort: an unreachable contour never fails
+the pipeline, and the verdict artifacts remain the source of truth.
+
+Provisioning files under `observability/grafana/` must be world-readable
+(`0644`): Grafana runs as an unprivileged user and refuses to boot with
+"permission denied" on a `0600` provider file (hit live on 2026-11-13).
 
 ## 4. Grafana
 
@@ -378,15 +412,37 @@ def setup_telemetry(service_name: str, otlp_endpoint: str):
 
 ### 7.2 Key Application Metrics
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `upcp_http_requests_total` | counter | Total HTTP requests |
-| `upcp_http_request_duration_seconds` | histogram | Request latency |
-| `upcp_tasks_active` | gauge | Active tasks |
-| `upcp_tasks_stale_total` | counter | Stale detections |
-| `upcp_heartbeat_total` | counter | Heartbeats received |
-| `upcp_review_rounds_total` | counter | Review rounds completed |
-| `upcp_auth_failures_total` | counter | Failed auth attempts |
+| Metric | Labels | Emitted by (TASK-0182) |
+|--------|--------|------------------------|
+| `upcp_http_requests_total` | `method`, `handler`, `status`, `surface` | metrics middleware (429 included) |
+| `upcp_http_request_duration_seconds` | `method`, `handler`, `surface` | metrics middleware |
+| `upcp_http_requests_in_progress` | `method` | metrics middleware |
+| `upcp_auth_attempts_total` | `result` (success / invalid_credentials / account_locked) | `AuthService.login` |
+| `upcp_claims_total` | `result` (success / conflict / not_found) | `WorkflowService.claim` |
+| `upcp_heartbeat_total` | `status` (success / conflict / not_claimed) | `WorkflowService.heartbeat` |
+| `upcp_evidence_uploads_total` | `file_type` | `EvidenceService.upload_file` |
+| `upcp_rate_limit_hits_total` | `endpoint` (normalized path) | IP-floor + surface limiters |
+| `upcp_redis_operations_total` | `operation`, `result` | rate-limiter Redis calls |
+| `upcp_db_pool_connections` | `state` (checked_out / checked_in / overflow) | 15s pool sampler |
+| `upcp_tasks_active` | `status` | 30s task-status sampler |
+| `upcp_auth_subject_rejections_total`, `upcp_auth_token_denials_total`, `upcp_rbac_denials_total`, `upcp_agent_scope_denials_total` | reason/action/scope | auth blankets |
+
+Before TASK-0182 eight of these were declared but never written, so their
+panels were permanently empty.
+
+## 7.3 Alerting (TASK-0182)
+
+`observability/alerts.yml` is evaluated by Prometheus and forwarded to
+Alertmanager (`alertmanager.yml`, UI/API on `UPCP_PORT_ALERTMANAGER`):
+
+- rules use the exported `upcp_*` names (three rules were dead on unprefixed
+  names), while `pg_up` / `pg_stat_activity_count` / `redis_up` are backed by
+  the `postgres-exporter` / `redis-exporter` services in the contour;
+- `AppDown` inhibits the error-rate/latency rules for the same `environment`
+  (one page, not four);
+- no external pager is wired yet — firing alerts are grouped and visible in
+  the Alertmanager API (`/api/v2/alerts`); add a receiver (`webhook_configs`,
+  `slack_configs`, …) to deliver them.
 
 ## 8. Launch
 
@@ -394,7 +450,7 @@ def setup_telemetry(service_name: str, otlp_endpoint: str):
 # App only
 docker compose up -d
 
-# With full observability stack
+# With full observability stack (dev)
 docker compose --profile observability up -d
 
 # Verify endpoints
@@ -402,7 +458,127 @@ curl http://localhost:39090/api/v1/status/config  # Prometheus
 curl http://localhost:33000/api/health             # Grafana
 curl http://localhost:3100/ready                   # Loki
 curl http://localhost:3200/ready                   # Tempo
+curl http://localhost:39094/-/ready                # Alertmanager
 ```
+
+### 8.1 Stage environment (TASK-0180)
+
+The stage stack (`docker-compose.stage.yml`, project `upcp-stage`) carries the
+same five services under the `observability` profile. `deploy:stage` keeps the
+profile off; `deploy:dev` reuses the same compose file under the `upcp-dev`
+project **with** the profile (TASK-0188). Profiled containers survive a
+deploy-style `up -d --remove-orphans` (verified 2026-11-06):
+
+```bash
+# start (env-precedence: unset shell values BEFORE --env-file — see docs/11)
+env -u UPCP_PORT_PROMETHEUS -u UPCP_PORT_GRAFANA -u GRAFANA_ADMIN_PASSWORD \
+  -u UPCP_SECRET_KEY docker compose -f docker-compose.stage.yml \
+  --env-file .env.stage --profile observability \
+  up -d prometheus grafana loki tempo otel-collector
+
+# verify (stage ports)
+curl http://localhost:39093/-/ready                 # Prometheus
+curl http://localhost:33002/api/health              # Grafana (admin/admin_stage)
+curl http://localhost:3102/ready                    # Loki
+curl http://localhost:3202/ready                    # Tempo
+```
+
+Stage specifics:
+
+- scrape config: `observability/prometheus-stage.yml` (label
+  `environment: stage`, no pushgateway job — stage runs no security suites);
+- app → collector: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`
+  in the `app` service; traces reach Tempo only after the image build that
+  ships `opentelemetry-exporter-otlp-proto-grpc` (until then the app logs
+  `OTLP exporter not installed, using console` — TASK-0180 deviation);
+- Grafana password is seeded once per volume (`admin_stage` default);
+  reset via `docker volume rm upcp-stage_grafana-stage-data`.
+
+### 8.2 Dev environment (TASK-0181)
+
+The root `docker-compose.yml` (project `upcp`) carries the same five services
+under `observability`, on dev ports — disjoint from test and stage so all
+three stacks run side by side (SPEC-0024):
+
+```bash
+# start (root .env is auto-loaded; plain `up -d` never starts the contour)
+docker compose --profile observability up -d
+
+# verify (dev ports)
+curl http://localhost:39090/-/ready                 # Prometheus
+curl http://localhost:33000/api/health              # Grafana (admin/admin_change_me)
+curl http://localhost:3100/ready                    # Loki
+curl http://localhost:3200/ready                    # Tempo
+curl http://localhost:39094/-/ready                 # Alertmanager
+curl http://localhost:39094/api/v2/alerts           # firing/pending alerts
+```
+
+Dev specifics:
+
+- scrape config: `observability/prometheus-dev.yml` (label `environment: dev`,
+  `alerting:` → `alertmanager:9093`, exporter jobs `upcp-postgres` /
+  `upcp-redis`; no pushgateway job — dev runs no security suites);
+- app → collector: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`;
+  unlike `stage`/`test`, dev runs with `UPCP_ENV=local`, so `tracing.py`
+  selects the OTLP exporter **because the endpoint is set** (opt-in, verified
+  live: `service.name=upcp-backend` spans land in Tempo). The same endpoint
+  enables OTLP **logs** (`setup_logging` → collector → Loki,
+  `service_name=upcp-backend`); `OTEL_LOGS_EXPORTER=none` disables them.
+  The image must ship `opentelemetry-exporter-otlp-proto-grpc` — rebuild with
+  `docker compose build app` after pulling requirements changes; otherwise the
+  app logs `OTLP exporter not installed, using console`;
+- collector labels: `OTEL_DEPLOYMENT_ENVIRONMENT: dev` (the shared
+  `otel-collector-config.yaml` expands `${env:…:-test}`);
+- exporters: `postgres-exporter` / `redis-exporter` (internal only) back the
+  DB/Redis alert rules and `pg_up` / `redis_up`;
+- Grafana: shared dashboards live in `dashboards/common` (provider
+  `common.yaml`); the Pushgateway-backed security dashboard stays in
+  `dashboards/test` and is mounted by the test stack only. Panels resolve
+  datasources through the dashboard variables `${prometheus_ds}` /
+  `${loki_ds}` — no hardcoded uids (custom uids in provisioning break
+  existing volumes with "data source not found");
+- volumes: `prometheus-dev-data` / `grafana-dev-data` / `loki-dev-data` /
+  `tempo-dev-data` / `alertmanager-dev-data`; reset Grafana with
+  `docker volume rm upcp_grafana-dev-data`.
+
+### 8.3 Deployed dev environment (TASK-0188)
+
+The CI-deployed dev stack (`upcp-dev`, nginx `:3073`) runs from
+`docker-compose.stage.yml` under its own project. Before TASK-0188 it exposed
+`/metrics` on `app:8080` but had **no Prometheus scraping it** — the contour
+was unreachable. `deploy:dev` now starts the profile with dedicated ports:
+
+```bash
+# what deploy:dev runs (project/ports come from the CI job variables)
+COMPOSE_PROJECT_NAME=upcp-dev \
+UPCP_PROMETHEUS_CONFIG=prometheus-dev.yml \
+OTEL_DEPLOYMENT_ENVIRONMENT=dev \
+UPCP_PORT_PROMETHEUS=39096 UPCP_PORT_GRAFANA=33003 \
+UPCP_PORT_LOKI=3103 UPCP_PORT_TEMPO=3203 \
+UPCP_PORT_OTEL_GRPC=4323 UPCP_PORT_OTEL_HTTP=4324 \
+UPCP_PORT_ALERTMANAGER=39097 \
+  docker compose -f docker-compose.stage.yml --profile observability up -d
+
+# verify
+curl http://localhost:39096/-/ready                 # Prometheus
+curl http://localhost:39096/api/v1/targets          # upcp-app must be "up"
+curl http://localhost:33003/api/health              # Grafana (GRAFANA_ADMIN_PASSWORD)
+curl http://localhost:3103/ready                    # Loki
+curl http://localhost:3203/ready                    # Tempo
+```
+
+Details:
+
+- scrape config: `observability/prometheus-dev.yml` (label `environment: dev`,
+  same jobs as local dev: app, collector, postgres/redis exporters);
+- collector label: `OTEL_DEPLOYMENT_ENVIRONMENT=dev`;
+- Grafana admin password comes from the masked `GRAFANA_ADMIN_PASSWORD` CI
+  variable; with it unset the compose default (`admin_stage`) applies — set
+  the variable for the dev project instead of relying on the default;
+- volumes are per-project (`upcp-dev_prometheus-stage-data`, …) — they do
+  not mix with `upcp-stage` or the local `upcp` stack;
+- the app image bakes code at build time; a metrics change reaches `:3073`
+  only after the next `build:backend` + `deploy:dev` pipeline.
 
 ## 9. Ports (observability)
 
@@ -416,3 +592,16 @@ curl http://localhost:3200/ready                   # Tempo
 | Grafana | 33000 | UI |
 | Loki | 3100 | Log API |
 | Tempo | 3200 | Trace API |
+| Alertmanager | 39094 | Alert delivery (dev), 39095 (stage) |
+| postgres-exporter / redis-exporter | 9187 / 9121 | internal-only scrape targets |
+
+Stage host bindings (loopback only, `UPCP_PORT_*` → see docs/11):
+
+| Service | Dev | Test | Stage |
+|---------|-----|------|-------|
+| Prometheus | 39090 | 39091 | 39093 |
+| Grafana | 33000 | 33001 | 33002 |
+| Loki | 3100 | 3101 | 3102 |
+| Tempo | 3200 | 3201 | 3202 |
+| OTel gRPC / HTTP | 4317 / 4318 | 4319 / 4320 | 4321 / 4322 |
+| Alertmanager | 39094 | — | 39095 |

@@ -1,10 +1,15 @@
 """NotificationTrigger — auto-generate notifications from workflow events.
 
-TASK-0100 S18.1
+TASK-0100 S18.1, TASK-0293
 """
+
+from __future__ import annotations
+
+import logging
 
 from sqlalchemy.orm import Session
 
+logger = logging.getLogger(__name__)
 # Event → (title_template, message_template, default_target)
 _EVENT_TEMPLATES: dict[str, tuple[str, str, str]] = {
     "task.claimed": (
@@ -69,6 +74,20 @@ class NotificationTrigger:
                 return task.assignee_id
         return "system"
 
+    def _is_account(self, user_id: str) -> bool:
+        """Is ``user_id`` a real user account?
+
+        ``notification.user_id`` is an FK to ``user_account`` in the database
+        (migration 0024) even though the model declares a plain string, so
+        writing 'system' or an agent id failed at flush time *inside the
+        caller's transaction*. That failure was swallowed, the transaction
+        stayed aborted, and the caller answered 2xx without persisting
+        anything (TASK-0293). Agents have their own inbox table.
+        """
+        from app.identity.models import User
+
+        return self._session.get(User, user_id) is not None
+
     def trigger(
         self,
         event_type: str,
@@ -105,19 +124,28 @@ class NotificationTrigger:
             message = msg_tpl
 
         user_id = target_user_id or self._resolve_target(entity_type, entity_id)
+        if not self._is_account(user_id):
+            logger.warning(
+                "notification skipped: event=%s has no deliverable user (recipient=%s)",
+                event_type,
+                user_id,
+            )
+            return
 
-        notification = Notification(
-            user_id=user_id,
-            type=event_type,
-            title=title_tpl,
-            message=message,
-            entity_type=entity_type,
-            entity_id=entity_id,
-        )
-        self._session.add(notification)
         try:
-            self._session.flush()
-        except Exception:  # noqa: BLE001
-            # Table may not exist (e.g. in tests without migration).
-            # Remove the pending notification so it doesn't break session.commit().
-            self._session.expunge(notification)
+            notification = Notification(
+                user_id=user_id,
+                type=event_type,
+                title=title_tpl,
+                message=message,
+                entity_type=entity_type,
+                entity_id=entity_id,
+            )
+            # A delivery failure must roll back only the notification, never
+            # the caller's transaction: the claim/status write is the work.
+            with self._session.begin_nested():
+                self._session.add(notification)
+        except Exception:  # noqa: BLE001 — delivery is best-effort by contract
+            logger.warning(
+                "notification not persisted: event=%s (delivery failed)", event_type, exc_info=True
+            )

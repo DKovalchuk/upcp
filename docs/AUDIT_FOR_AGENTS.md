@@ -2,6 +2,10 @@
 
 > Audit date: 2026-08-08 | Auditor: AI Agent | Version audited: 0.16.0 (develop)
 > **Doc cleanup applied**: 2026-08-08 — 13 contradictions fixed (see §6 for status)
+>
+> **Historical snapshot.** Milestones after M14 and task statuses in this
+> document are frozen at 0.16.0. Current status: `PROJECT_STATUS.md` and
+> `ROADMAP_UNIFIED.md`. M15 was corrected here on 2026-11-12 by TASK-0207.
 
 ## 1. Project Identity
 
@@ -119,7 +123,7 @@ All contexts live under `backend/app/`:
 | M12 — Critical Fixes | 0.14.0 | DONE | DONE | DONE |
 | M13 — Architecture Cleanup | 0.15.0 | DONE | DONE | DONE |
 | M14 — Performance & A11y | 0.16.0 | DONE | DONE | **DONE (not version-bumped)** |
-| M15 — Production Ready | 0.17.0 | Planning | Planning | NOT STARTED |
+| M15 — Production Ready | 0.17.0 | DONE | DONE | DONE |
 
 **Overall project completion**: ~44.7% of tracked tasks (34/76), but ~70% of planned functionality is implemented when counting backend+frontend together.
 
@@ -316,7 +320,7 @@ All contexts live under `backend/app/`:
 | `specs/SPEC-0015-evidence-review.md` | Evidence/review spec |
 | `specs/SPEC-0016-human-control-ux.md` | UX spec |
 | `specs/SPEC-0015-m15-production-ready.md` | M15 spec (CONFLICTING ID) |
-| `tasks/TASK-0098-m15-production-ready.md` | M15 task (NEEDS REWRITE) |
+| `tasks/TASK-0098-m15-production-ready.md` | M15 umbrella (closed 2026-11-12; residuals — TASK-0208) |
 | `backend/app/main.py` | FastAPI entry point |
 | `backend/app/delivery/lifecycle.py` | Task state machine (source of truth) |
 | `backend/app/identity/auth.py` | Auth service (has TODO) |

@@ -114,13 +114,14 @@ def downgrade() -> None:
         ("git_commit", "provider_id", "git_provider", "id"),
         ("git_pull_request", "provider_id", "git_provider", "id"),
     ]
-    for table, col, ref_table, ref_col in _fk:
+    for table, col, ref_table, _ref_col in _fk:
+        # The ORIGINAL constraint (default name <table>_<col>_fkey) is still
+        # present in every database, because upgrade's DROP targeted a name
+        # Postgres never used. Dropping the added named constraint therefore
+        # restores the pre-0019 state; re-adding it here used to recreate the
+        # duplicate.
         fk_name = f"fk_{table}_{col}_{ref_table}"
         op.execute(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {fk_name}")
-        op.execute(
-            f"ALTER TABLE {table} ADD CONSTRAINT {fk_name} "
-            f"FOREIGN KEY ({col}) REFERENCES {ref_table}({ref_col})"
-        )
 
     # ── Drop indexes ─────────────────────────────────────────────
     _ix = [
@@ -143,4 +144,4 @@ def downgrade() -> None:
         ("ix_git_link_entity", "git_link"),
     ]
     for name, table in _ix:
-        op.drop_index(name, table_name=table)
+        op.drop_index(name, table_name=table, if_exists=True)

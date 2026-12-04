@@ -12,6 +12,8 @@ TASK-0112 разбор «dedup vs зафиксированные исключе�
   cross-connection commit visibility of agent creation.
 - ``test_auth_commit_before_respond.py`` — same pattern for the auth
   commit-before-respond contract.
+- ``test_project_create_commit.py`` — same pattern for the project
+  commit-before-respond contract (TASK-0210).
 - ``test_mcp_principal_binding.py`` — the principal-isolation test runs
   four requests concurrently; the shared StaticPool connection cannot
   serve parallel writers (sqlite3 ``InterfaceError: API misuse``), so
@@ -34,6 +36,7 @@ ALLOWED_OWN_ENGINES = frozenset(
         "test_agent_create_commit.py",
         "test_auth_commit_before_respond.py",
         "test_mcp_principal_binding.py",
+        "test_project_create_commit.py",
     }
 )
 

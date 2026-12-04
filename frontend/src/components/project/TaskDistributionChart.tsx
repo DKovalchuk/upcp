@@ -2,15 +2,19 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PieChart } from 'lucide-react';
-import { fetchProjectTasks } from '@/lib/api';
+import { fetchAllProjectTasks } from '@/lib/api';
 
 const STATUS_CONFIG = {
   done: { label: 'Done', color: '#10b981' },
-  'in-progress': { label: 'In Progress', color: '#3b82f6' },
+  in_progress: { label: 'In Progress', color: '#3b82f6' },
   claimed: { label: 'Claimed', color: '#8b5cf6' },
-  review: { label: 'Review', color: '#f59e0b' },
+  ready_for_review: { label: 'Ready for Review', color: '#f59e0b' },
+  changes_requested: { label: 'Changes Requested', color: '#f97316' },
+  needs_clarification: { label: 'Needs Clarification', color: '#eab308' },
+  ready: { label: 'Ready', color: '#0ea5e9' },
   backlog: { label: 'Backlog', color: '#6b7280' },
   blocked: { label: 'Blocked', color: '#ef4444' },
+  cancelled: { label: 'Cancelled', color: '#9ca3af' },
 } as const;
 
 function DonutSegment({
@@ -62,7 +66,7 @@ function DonutSegment({
 export function TaskDistributionChart({ projectId }: { projectId: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ['project-tasks', projectId],
-    queryFn: () => fetchProjectTasks(projectId),
+    queryFn: () => fetchAllProjectTasks(projectId),
     enabled: !!projectId,
   });
 

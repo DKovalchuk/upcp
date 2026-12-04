@@ -12,14 +12,35 @@ the first failed stage.
 
 | Tier | Trigger | Content |
 |------|---------|---------|
-| MR | `merge_request_event` | Unchanged: lint / typecheck / unit (pytest, vitest) / migrations / SAST (bandit, pip-audit, npm audit, trivy). No heavy stacks — `quality:gate` does **not** run on MRs (its rules are `develop` + `schedule` only). |
-| develop | push to `develop` | `quality:gate`, `QUALITY_PROFILE=quick`: e2e (root + frontend), chaos quick, security baseline, perf smoke — ephemeral stack. Sits before `build`, so once Phase B makes it a hard gate it blocks deploys. |
-| Nightly | pipeline schedule on `develop` (~03:00) | `quality:gate`, `QUALITY_PROFILE=full`: chaos full, security full (ZAP + Kali), perf load, e2e. |
+| MR | `merge_request_event` | Unchanged: lint / typecheck / unit (pytest, vitest) / migrations / SAST (bandit, pip-audit, npm audit, trivy). No heavy stacks by default — `quality:gate` does **not** run on MRs unless the `gate:full` label is present (§1.1). |
+| Batch MR | `merge_request_event` from `batch/*` | Same MR tier; `quality:gate` does **not** run unless labelled `gate:full`. The heavy gate runs once on `develop` after the batch merges — see `ops/merge-batches.md`. |
+| develop | push to `develop` | `quality:gate`, `QUALITY_PROFILE=quick`: e2e (root + frontend), chaos quick, security baseline, perf **verdict** profile (3×45 s, median), race **smoke** subset (T1/T4/T5, 5 repeats) — ephemeral stack. Sits before `build`, so once Phase B makes it a hard gate it blocks deploys. |
+| Nightly | pipeline schedule on `develop` (~03:00) | `quality:gate`, `QUALITY_PROFILE=full`: chaos full, security full (ZAP + Kali), perf load, race full nightly set (T1–T6), e2e. |
 | On demand | — | No dedicated manual job today: run the schedule from the GitLab UI, or run the suites locally (§6). |
+
+> **Batch merges:** 2–5 approved MRs from one spec/area (≤ 48h) merge to
+> `develop` once, so one heavy pipeline serves the whole batch. Full
+> process: `ops/merge-batches.md`.
 
 Job shape: `stage: quality`, image `python:3.12-slim` (docker CLI +
 compose plugin installed in `before_script`), `needs: backend:test,
 backend:migrations`, `timeout: 1h30`, `resource_group: quality-gate`.
+
+### 1.1 MR tier — `gate:mr` (opt-in)
+
+Attach the **`gate:full`** label to a merge request to run the same quick gate
+on the MR commit, **before** merge:
+
+- `gate:mr` `extends: quality:gate` — one script, no copy; the label rule is
+  `/gate:full/` on `CI_MERGE_REQUEST_LABELS` (anchored: `gate:full-ish` does
+  not match);
+- `allow_failure: false`, `interruptible: false` (a new push does not cancel
+  it), `needs: []` (it builds its own ephemeral stack, `QUALITY_PROFILE=quick`);
+- cost: ~7–10 minutes on the shared `quality-gate` resource group; without the
+  label the job does not exist in the pipeline at all.
+
+Use it for changes that touch auth, DB migrations, concurrency-sensitive
+paths, or a large diff — everything else stays on the fast MR tier.
 
 ## 2. Failure policy (two phases)
 
@@ -43,8 +64,13 @@ backend:migrations`, `timeout: 1h30`, `resource_group: quality-gate`.
 What counts toward the gate exit (the script's RC logic):
 
 - **always:** root e2e, frontend e2e, chaos, security;
-- **quick profile only:** perf smoke (`RC_PERF` joins the max only when
-  `QUALITY_PROFILE=quick` — smoke must pass; on `full` perf is excluded).
+- **quick profile only:** perf verdict profile (`RC_PERF` joins the max only
+  when `QUALITY_PROFILE=quick` — the verdict profile must pass; on `full` perf
+  is excluded);
+- **race, confirmed bugs only:** `RC_RACE=1` joins the max; `RC_RACE=2`
+  (health/login failed — the contour could not run) prints a warning and does
+  not gate. A flaky probe must not become a flaky pipeline
+  (`ops/race-hunting.md`, SPEC-0036).
 
 ## 3. What `quality:gate` does, step by step
 
@@ -66,11 +92,15 @@ What counts toward the gate exit (the script's RC logic):
    (nginx does not proxy `/openapi.json`, `/metrics`); frontend e2e runs
    with `PLAYWRIGHT_BASE_URL=http://localhost:5173` (its own vite) and
    `VITE_API_URL=http://app:8080`. Each suite's RC is captured with
-   `|| RC_X=$?` so one failure never skips the rest.
+   `|| RC_X=$?` so one failure never skips the rest. The race contour runs
+   last (`tests/race/runner.py --profile smoke --report`,
+   `RACE_BASE_URL=http://app:8080`); its log is tailed into the job log and
+   `tests/race/results/` lands in the artifacts.
 5. **Aggregate + verdict** — `tests/quality_gate/aggregate.py
    --results-root tests --out-dir .` writes `quality-report.{md,json}`
    (always runs), then `GATE = max(RC_e2e, RC_e2e_fe, RC_chaos,
-   RC_sec)` + `RC_perf` on quick only; the job exits with `GATE`.
+   RC_sec)` + `RC_perf` on quick only + `RC_RACE` when it equals 1; the job
+   exits with `GATE`.
 6. **Teardown** (`after_script`, runs even on failure) —
    `docker compose --env-file .env.ci --profile tools --profile ci
    --profile security down -v --remove-orphans`.
@@ -83,7 +113,7 @@ stack) from the repo root.
 ## 4. Artifacts and results versioning
 
 CI artifacts (`when: always`, `expire_in: 30 days`): `quality-report.md`,
-`quality-report.json`, `tests/{chaos,security,performance}/results/`, and
+`quality-report.json`, `tests/{chaos,security,performance,race}/results/`, and
 `tests/*/reports/*.md`.
 
 Versioning convention:
@@ -206,3 +236,26 @@ pipeline-schedules API. Trigger it on demand with
 `POST /api/v4/projects/:id/pipeline_schedules/1/play` (or the ▶ button
 in Settings → CI/CD → Schedules) — that manual trigger doubles as the
 "manual tier" of §1.
+
+## 8. Performance verdict (SPEC-0035 / TASK-0214)
+
+After `quality:gate`, the advisory `perf:verdict` job turns the perf artifacts
+into a per-merge assessment:
+
+- **Tier:** runs on `develop` (profile `verdict`, 20 users × 45 s × 3 repeats)
+  and on the nightly schedule (profile `load`, one 5-minute run).
+- **Inputs:** gate artifacts (`tests/performance/results/*_stats.csv`) via
+  `needs: quality:gate`; the newest successful `perf-history.json` on the
+  branch via the jobs-artifacts API (`JOB-TOKEN`, best-effort).
+- **Outputs:** `perf-verdict.{json,md}` (schema `upcp-perf-verdict/v1`,
+  verdict `improved|neutral|regressed|insufficient_data`), `perf-history.json`
+  (carry-forward, ≤5 entries per profile), 90-day retention.
+- **Gating:** `allow_failure: true`; not part of the gate RC expression —
+  advisory policy (§2 above, SPEC-0035 §9).
+- **Metrics:** `upcp_perf_*` gauges are pushed to the dev pushgateway
+  (best-effort; an unreachable contour never fails the job) and visualized in
+  the Grafana «Perf Trends» dashboard (dev-only).
+- **Baselines/budgets:** `docs/testing/performance-baselines.md`.
+- **Narrative:** only on a material event (sharp drop or a two-run SLO breach)
+  the perf-review agent publishes one live-language report to Telegram; quiet
+  merges produce no notes and no model turn (`docs/ops/perf-review-agent.md`).

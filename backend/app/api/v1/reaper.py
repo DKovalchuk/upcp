@@ -25,4 +25,5 @@ router = APIRouter(tags=["reaper"])
 def reaper_tick_endpoint(
     session: Session = Depends(get_session),
 ) -> dict[str, int]:
+    session.commit()
     return reaper_tick(session)

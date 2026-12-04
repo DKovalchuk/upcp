@@ -141,6 +141,12 @@ async function openDeliveryTask(
       continue;
     }
 
+    // Delivery opens on the board (TASK-0187); feature accordions live in
+    // the list view. Click with auto-wait — an isVisible() probe races the
+    // first render under load.
+    await page.getByRole('button', { name: 'List view' }).click();
+    await page.waitForTimeout(300);
+
     const feature = page.getByText(featureName).first();
     const featureVisible = await feature
       .waitFor({ state: 'visible', timeout: 10000 })

@@ -1,0 +1,138 @@
+# Parallel work lanes — single source of truth (TASK-0300).
+#
+# A lane owns paths and a reserved task-id range. `scripts/lane.py check`
+# enforces it in CI; `scripts/lane.py worktree add` gives every lane its own
+# checkout. Adding a lane is a reviewed change to this file: ranges must not
+# overlap, shared files are edited by everyone and therefore conflict-prone.
+version: 1
+
+shared:
+  - AGENTS.md
+  - PROJECT_STATUS.md
+  - docs/INDEX.md
+  - .gitlab-ci.yml
+  - pyproject.toml
+  - README.md
+  # Every lane may edit the registry — but only its own entry: declaring a new
+  # slot/extra task is part of taking work (lane.py slot new prints the line).
+  - parallel/lanes.yaml
+
+# Paths any lane may touch: task files are unique by name, drafts are free.
+neutral:
+  - tasks/**
+  - docs/drafts/**
+
+# Areas where an unowned path is an ERROR, not a warning (TASK-0304). Without
+# this the whole code tree was "unowned" and the warning meant nothing: a
+# foreign edit of backend code looked exactly like a legitimate one. Extending
+# this list (frontend, tests, tooling) is a separate reviewed decision.
+must_own:
+  - backend/**
+
+lanes:
+  race:
+    title: "Контур охоты за гонками и конкурентные дефекты (SPEC-0036)"
+    # 219-227 and 270-299 are spent, and 300-339 belong to platform; the next
+    # race tasks therefore take 340+ (declared below until a range is carved).
+    reserved: [270, 299]
+    extra_tasks: [219, 220, 221, 222, 223, 224, 227, 340, 341, 342, 343, 344, 345]
+    slots:
+      # SPEC-0036 is the original contour; its classes T1-T6 are delivered, so
+      # the block is narrowed to the numbers already spent.
+      - {range: [270, 274], spec: SPEC-0036}
+      # SPEC-0041 is the fix born from the contour's own T3 finding.
+      - {range: [275, 279], spec: SPEC-0041}
+      - {range: [280, 289], spec: SPEC-0040}
+      - {range: [290, 299], tail: true}
+    paths:
+      - tests/race/**
+      # The race suite's reporting/CI wiring (TASK-0223) lives in the perf
+      # lane's gate directory; both lanes own the files they actually change.
+      - tests/quality_gate/aggregate.py
+      - tests/quality_gate/markdown_report.py
+      - tests/quality_gate/test_aggregate.py
+      - tests/quality_gate/test_ci_gate_race_contract.py
+      - specs/SPEC-0036*
+      - design/DESIGN-0036*
+      # Feature specs born from the contour's own findings (TASK-0295…0299):
+      # delivering a finding to the owner, and trusting the verdicts.
+      - specs/SPEC-0038*
+      - design/DESIGN-0038*
+      - specs/SPEC-0039*
+      - design/DESIGN-0039*
+      # Coverage expansion into a new area (SPEC-0040, slot 280-289).
+      - specs/SPEC-0040*
+      - design/DESIGN-0040*
+      # The state-CAS fix produced by the contour's T3 finding (SPEC-0041).
+      - specs/SPEC-0041*
+      - design/DESIGN-0041*
+      - backend/app/delivery/lifecycle.py
+      - backend/app/delivery/service.py
+      - backend/app/delivery/workflow.py
+      - backend/tests/test_task_state_cas.py
+      - docs/ops/race-taxonomy.md
+      - docs/ops/journal/race.md
+      - docs/ops/race-hunting.md
+      # TASK-0222's own CI contract lived only under the perf glob; the hunt
+      # is the race lane's surface, so name it explicitly like its gate
+      # sibling (TASK-0220).
+      - tests/quality_gate/test_ci_race_hunt_contract.py
+      # The contour's operator role and its three skills (TASK-0221). The
+      # catalog itself stays with platform; these four files are the race
+      # lane's own surface.
+      - .qwen/agents/race-hunter.md
+      - .qwen/skills/openapi-race-hypotheses/**
+      - .qwen/skills/concurrency-scenario-generator/**
+      - .qwen/skills/flake-triage/**
+    stand: upcp-race:3220
+    branches: ["feature/SPEC-0036-*", "feature/SPEC-0041-*"]
+    journal: docs/ops/journal/race.md
+
+  perf:
+    title: "Перф-механизм, метрики, вердикт и тренд регрессий (SPEC-0035/0037)"
+    # 225-231 are spent (verdict trust, MR-tier gate, telemetry, dashboards).
+    reserved: [232, 269]
+    extra_tasks: [225, 226, 228, 229, 230, 231]
+    slots:
+      # TASK-0232: the concurrency profile's contention oracle.
+      - {range: [232, 241], spec: SPEC-0035}
+    paths:
+      - tests/performance/**
+      - tests/quality_gate/**
+      - scripts/perf*
+      - specs/SPEC-0035*
+      - specs/SPEC-0037*
+      - design/DESIGN-0035*
+      - design/DESIGN-0037*
+      - docs/ops/journal/perf.md
+      # Perf baselines/budget doc — the lane's own reference page.
+      - docs/testing/performance-baselines.md
+    stand: upcp-perf:3221
+    journal: docs/ops/journal/perf.md
+
+  platform:
+    title: "Процессы, роли агентов, параллельная работа, документация процесса, общий код `backend/**`"
+    reserved: [300, 339]
+    slots:
+      - {range: [300, 309], tail: true}
+    paths:
+      - .qwen/agents/**
+      - .qwen/skills/**
+      - parallel/**
+      - scripts/lane.py
+      # The code tree (TASK-0304): platform owns it as a folder, so any
+      # backend edit has a name. A domain lane that changes a specific file
+      # declares that file too (race: app/delivery/*, test_task_state_cas.py);
+      # co-ownership is allowed and visible — `lane check` reports both owners.
+      - backend/**
+      - backend/tests/test_parallel_lanes.py
+      # Generated from backend/app — an edit here is an edit of the code tree.
+      - docs/contracts/**
+      - docs/ops/parallel-work.md
+      - docs/ops/merge-batches.md
+      - docs/templates/**
+      - docs/04-spec-flow.md
+      - docs/10-git-conventions.md
+      - docs/ops/journal/platform.md
+    stand: none
+    journal: docs/ops/journal/platform.md

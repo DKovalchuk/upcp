@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp } from 'lucide-react';
-import { fetchProjectTasks } from '@/lib/api';
+import { fetchAllProjectTasks } from '@/lib/api';
 
 export function VelocitySparkline({ projectId }: { projectId: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ['project-tasks', projectId],
-    queryFn: () => fetchProjectTasks(projectId),
+    queryFn: () => fetchAllProjectTasks(projectId),
     enabled: !!projectId,
   });
 

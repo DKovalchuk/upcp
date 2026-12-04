@@ -1,7 +1,12 @@
-fastapi>=0.115,<1.0
+# Pinned: openapi.json is generated from the live app, so an unpinned FastAPI/
+# Pydantic pair changes the committed schema (TASK-0308). Upgrade deliberately.
+fastapi==0.165.1
+# FastAPI's ASGI base; pinned explicitly so the generated schema cannot drift.
+starlette==1.10.0
 uvicorn[standard]>=0.30,<1.0
-pydantic>=2.8,<3.0
-pydantic-settings>=2.4,<3.0
+PyYAML>=6.0,<7.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
 email-validator>=2.0,<3.0
 SQLAlchemy>=2.0,<3.0
 alembic>=1.13,<2.0
@@ -20,6 +25,12 @@ pytest-cov>=5.0,<8.0
 pytest-xdist>=3.5,<4.0
 ruff>=0.6,<1.0
 mypy>=1.11,<2.0
-opentelemetry-api>=1.0.0
-opentelemetry-sdk>=1.0.0
+# Pinned, not ranged (TASK-0308/TASK-0306): 1.46.0 turned
+# `opentelemetry.sdk._logs` into a deprecated alias that no longer re-exports
+# `LoggingHandler`, and CI resolved it between two green pipelines — the same
+# way the FastAPI/Pydantic ranges reddened `docs:contracts`. The stdlib log
+# bridge needs a migration before moving to 1.46.
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
 redis>=5.0.0

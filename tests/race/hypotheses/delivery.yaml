@@ -1,0 +1,153 @@
+# Versioned race hypotheses (SPEC-0036, DESIGN-0036 §2.2).
+#
+# Each entry is knowledge, not a log: class (T1..T15), the provocation, the
+# oracle that judges it and the expected contract behaviour. Hypotheses are
+# reviewed in git; the runner only executes them.
+hypotheses:
+  - id: delivery-t1-project-then-feature
+    class: T1
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects
+    provocation: >-
+      create a project, then immediately create a feature in it from another
+      connection
+    oracle: O1
+    expected: >-
+      the dependent create must answer 2xx; a 404/5xx means the project row
+      was not committed before the response (TASK-0210 class)
+    scenario: delivery_t1
+    repeats: 5
+    profile: smoke
+
+  # TASK-0298: the phantom-success class. A create answers 2xx and the row is
+  # gone (TASK-0293 found exactly this on claim, by hand in Postgres). Codes
+  # alone look healthy; the read-back is the oracle.
+  - id: delivery-t1-project-persisted
+    class: T1
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects
+    provocation: >-
+      every worker creates a project with a unique slug behind a barrier and
+      immediately reads it back by id
+    oracle: O6
+    expected: >-
+      every 2xx create must be readable by id on the next request; a 404 means
+      the response was sent before the write was persisted
+    scenario: delivery_t1_project_persisted
+    repeats: 5
+    profile: smoke
+
+  - id: delivery-t4-project-slug
+    class: T4
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects
+    provocation: >-
+      N clients post a project with the same slug behind an asyncio barrier
+    oracle: O4
+    expected: exactly one 201 and the rest 409 (never a 500)
+    scenario: delivery_t4
+    repeats: 5
+    profile: nightly
+
+  - id: delivery-t4-feature-slug
+    class: T4
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects/{project_id}/features
+    provocation: >-
+      N clients post a feature with the same slug into one project behind an
+      asyncio barrier
+    oracle: O4
+    expected: exactly one 201 and the rest 409 (never a 500)
+    scenario: delivery_t4_features
+    repeats: 5
+    profile: nightly
+
+  - id: delivery-t4-project-slug-update
+    class: T4
+    area: delivery
+    method: PATCH
+    endpoint: /api/v1/projects/{id}
+    provocation: >-
+      N already-created projects are renamed to the same slug behind an
+      asyncio barrier
+    oracle: O4
+    expected: exactly one 2xx rename and the rest 409 (never a 500)
+    scenario: delivery_t4_update
+    repeats: 5
+    profile: nightly
+
+  - id: delivery-t6-task-claim
+    class: T6
+    area: delivery
+    method: POST
+    endpoint: /api/v1/tasks/{task_id}/claim
+    provocation: >-
+      N agents claim the same ready task behind an asyncio barrier
+    oracle: O5
+    expected: exactly one 2xx claim and the rest 409 (never a 500)
+    scenario: delivery_t6
+    repeats: 5
+    profile: nightly
+
+  # TASK-0272 / SPEC-0036 §16: the T5 slot in the smoke profile. UPCP has no
+  # Idempotency-Key, so "one effect, one object" is checked on the unique key
+  # the server derives itself (component slug from name): the same payload is
+  # sent by eight clients and then retried once.
+  - id: delivery-t5-component-double-submit
+    class: T5
+    area: delivery
+    method: POST
+    endpoint: /api/v1/projects/{project_id}/components
+    provocation: >-
+      eight clients submit the same component payload without a slug behind a
+      barrier, and the same payload is retried afterwards
+    oracle: O4
+    expected: >-
+      exactly one component exists (one 201, every other attempt 409); a second
+      201 duplicates the effect and a 500 means the unique index leaked
+    scenario: delivery_t5_component_double_submit
+    repeats: 5
+    profile: smoke
+
+  # TASK-0273: the lost-update class (T2). Four clients patch a *different*
+  # field of one project; a writer that saves the whole row from a stale
+  # snapshot reverts another client's accepted change. Codes look healthy, so
+  # the oracle compares the accepted values with the read-back.
+  - id: delivery-t2-project-lost-update
+    class: T2
+    area: delivery
+    method: PATCH
+    endpoint: /api/v1/projects/{project_id}
+    provocation: >-
+      four clients patch a different field (name, slug, description, status)
+      of the same project behind a barrier, then the row is read back
+    oracle: O2
+    expected: >-
+      every change the server accepted is visible in the read-back; a field
+      that reverted to an older value was overwritten from a stale snapshot
+    scenario: delivery_t2_lost_update
+    repeats: 5
+    profile: nightly
+
+  # TASK-0274: the write-skew class (T3). A ready task may be claimed or
+  # cancelled; both paths read the status and write it unconditionally, so
+  # both can commit and break the invariant "an active claim means claimed".
+  - id: delivery-t3-claim-vs-cancel
+    class: T3
+    area: delivery
+    method: POST
+    endpoint: /api/v1/tasks/{task_id}/claim
+    provocation: >-
+      an agent claims a ready task while a human cancels it in the same
+      instant (one asyncio barrier), then the task and its claims are read back
+    oracle: O3
+    expected: >-
+      at most one of the mutually exclusive transitions is accepted, and after
+      the race an active claim exists if and only if the task is claimed
+    scenario: delivery_t3_claim_vs_cancel
+    repeats: 5
+    profile: nightly

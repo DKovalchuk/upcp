@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.shared.errors import Conflict, NotFound
+from app.shared.integrity import conflict_on_unique
 from app.shared.text import slugify
 from app.structure.models import Component, Module
 
@@ -32,7 +33,10 @@ class ComponentService:
             status=status,
         )
         self._session.add(comp)
-        self._session.flush()
+        # The pre-check cannot see a row another request is committing; the
+        # (project_id, slug) index is the real guard (TASK-0290).
+        with conflict_on_unique(self._session, f"slug '{final_slug}' already exists in project"):
+            self._session.flush()
         return comp
 
     def get(self, component_id: str) -> Component:
@@ -58,7 +62,14 @@ class ComponentService:
         for key, value in fields.items():
             if value is not None:
                 setattr(comp, key, value)
-        self._session.flush()
+        new_slug = fields.get("slug")
+        message = (
+            f"slug '{new_slug}' already exists in project"
+            if new_slug is not None
+            else "component update conflict"
+        )
+        with conflict_on_unique(self._session, message):
+            self._session.flush()
         return comp
 
     def delete(self, component_id: str) -> None:
@@ -114,7 +125,9 @@ class ModuleService:
             status=status,
         )
         self._session.add(mod)
-        self._session.flush()
+        # Same TOCTOU, on (component_id, slug) — TASK-0290.
+        with conflict_on_unique(self._session, f"slug '{final_slug}' already exists in component"):
+            self._session.flush()
         return mod
 
     def get(self, module_id: str) -> Module:
@@ -140,7 +153,14 @@ class ModuleService:
         for key, value in fields.items():
             if value is not None:
                 setattr(mod, key, value)
-        self._session.flush()
+        new_slug = fields.get("slug")
+        message = (
+            f"slug '{new_slug}' already exists in component"
+            if new_slug is not None
+            else "module update conflict"
+        )
+        with conflict_on_unique(self._session, message):
+            self._session.flush()
         return mod
 
     def delete(self, module_id: str) -> None:

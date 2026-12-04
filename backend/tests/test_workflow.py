@@ -105,6 +105,25 @@ class TestClaimTask:
         with pytest.raises(Conflict):
             svc.claim(in_progress_task.id, agent_id="agent-001")
 
+    def test_claim_lost_to_the_unique_index_is_a_conflict(
+        self, _db, session, ready_task, monkeypatch
+    ):
+        """TASK-0294: the race loser gets 409, never a 500.
+
+        Interleaving reproduced without threads: request A's claim is already
+        inserted, while request B read "no active claim" and "still ready"
+        before that insert existed. The partial unique index is the only
+        guard left, and losing it used to surface as IntegrityError → 500.
+        """
+        svc = WorkflowService(session)
+        svc.claim(ready_task.id, agent_id="agent-001")
+        session.flush()
+        ready_task.status = "ready"  # B's stale read of the task row
+        monkeypatch.setattr(WorkflowService, "_active_claim", lambda self, task_id: None)
+
+        with pytest.raises(Conflict):
+            svc.claim(ready_task.id, agent_id="agent-002")
+
     def test_claim_nonexistent_task(self, _db, session):
         """Claiming a nonexistent task raises NotFound."""
         svc = WorkflowService(session)

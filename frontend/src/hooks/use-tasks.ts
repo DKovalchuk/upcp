@@ -4,12 +4,15 @@ import {
   fetchTask,
   createTask,
   updateTask,
+  moveTask,
   deleteTask,
   completeTask,
   bulkUpdateTasks,
   fetchComments,
   createComment,
 } from '@/lib/api';
+import { ApiError } from '@/lib/api/client';
+import { showToast } from '@/lib/toast';
 import type { TaskCreate, TaskUpdate } from '@/types/task';
 
 export function useTasks(
@@ -58,6 +61,32 @@ export function useUpdateTask() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', id] });
+    },
+  });
+}
+
+export function useMoveTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      moveTask(id, status),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', id] });
+      queryClient.invalidateQueries({ queryKey: ['project-tasks'] });
+    },
+    onError: (error, { id }) => {
+      // SPEC-0041: the task changed while it was being dragged. Refetch so the
+      // card sits in the column the server actually has, and say so plainly.
+      if (error instanceof ApiError && error.status === 409) {
+        showToast.info('Задача изменилась — обновляю');
+      } else {
+        showToast.error('Не удалось переместить задачу');
+      }
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', id] });
+      queryClient.invalidateQueries({ queryKey: ['project-tasks'] });
     },
   });
 }

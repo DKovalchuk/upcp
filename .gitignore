@@ -15,6 +15,7 @@ __pycache__/
 .env.dev
 .env.test
 .env.ci
+.env.race
 
 # Docker
 docker-compose.override.yml
@@ -45,8 +46,15 @@ htmlcov/
 # Docker data
 data/
 
-# Qwen
-.qwen/
+# Qwen (project role catalog and skills are versioned; local settings/state are not)
+.qwen/*
+!.qwen/agents/
+.qwen/agents/*
+!.qwen/agents/*.md
+!.qwen/skills/
+.qwen/skills/*
+!.qwen/skills/*/
+!.qwen/skills/*/*.md
 .qwen-orchestrator/
 
 # Local data
@@ -69,3 +77,9 @@ tests/e2e/.auth/
 # Quality gate aggregate report (generated locally / as CI artifact, TASK-0143)
 /quality-report.md
 /quality-report.json
+
+# race-hunting contour artifacts (SPEC-0036)
+tests/race/results/
+
+# gate app logs on failure (TASK-0303)
+tests/quality_gate/results/

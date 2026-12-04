@@ -51,6 +51,47 @@ export async function fetchTask(id: string): Promise<Task> {
   return apiRequest<Task>(`/api/v1/tasks/${id}`);
 }
 
+const PROJECT_TASK_PAGE_LIMIT = 100;
+const PROJECT_TASK_HARD_CAP = 1000;
+
+/**
+ * Load every task of a project (the API caps one page at 100).
+ * The kanban board and the overview widgets need the full set — a single
+ * default page silently hid 34 of 54 dev tasks (TASK-0187).
+ */
+export async function fetchAllProjectTasks(
+  projectId: string,
+  filters?: {
+    status?: string;
+    feature_id?: string;
+    assignee_type?: string;
+    priority?: number;
+    search?: string;
+  },
+): Promise<PaginatedResponse<Task>> {
+  const items: Task[] = [];
+  let total = 0;
+  let offset = 0;
+
+  while (items.length < PROJECT_TASK_HARD_CAP) {
+    const page = await fetchProjectTasks(projectId, filters, {
+      offset,
+      limit: PROJECT_TASK_PAGE_LIMIT,
+    });
+    total = page.total;
+    items.push(...page.items);
+    offset += page.items.length;
+    if (page.items.length === 0 || items.length >= total) break;
+  }
+
+  return {
+    items,
+    total: Math.max(total, items.length),
+    offset: 0,
+    limit: items.length,
+  };
+}
+
 export async function createTask(featureId: string, data: TaskCreate): Promise<Task> {
   return apiRequest<Task>(`/api/v1/features/${featureId}/tasks`, {
     method: 'POST',
@@ -62,6 +103,17 @@ export async function updateTask(id: string, data: TaskUpdate): Promise<Task> {
   return apiRequest<Task>(`/api/v1/tasks/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
+  });
+}
+
+/**
+ * Board/detail move: the backend walks the lifecycle path (TASK-0187), so
+ * Backlog → In Progress is a single request instead of a 422.
+ */
+export async function moveTask(id: string, status: string): Promise<Task> {
+  return apiRequest<Task>(`/api/v1/tasks/${id}/move`, {
+    method: 'POST',
+    body: JSON.stringify({ status }),
   });
 }
 

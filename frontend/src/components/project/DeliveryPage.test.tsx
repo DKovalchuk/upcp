@@ -25,8 +25,14 @@ vi.mock('@/hooks/use-tasks', () => ({
   useTask: vi.fn(() => ({ data: null, isLoading: false })),
   useCreateTask: vi.fn(),
   useUpdateTask: vi.fn(),
+  useMoveTask: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useDeleteTask: vi.fn(),
   useBulkUpdateTasks: vi.fn(() => ({ mutateAsync: vi.fn() })),
+}));
+
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchAllProjectTasks: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
 }));
 
 vi.mock('@/hooks/use-quality', () => ({
@@ -64,6 +70,13 @@ function renderDelivery() {
   );
 }
 
+async function openList() {
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('group', { name: 'Task board' })).not.toBeInTheDocument();
+  });
+}
+
 describe('DeliveryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -91,6 +104,24 @@ describe('DeliveryPage', () => {
     expect(screen.getByRole('heading', { name: 'Delivery' })).toBeInTheDocument();
   });
 
+  it('opens the kanban board by default (TASK-0187)', async () => {
+    mockUseFeatures.mockReturnValue({
+      data: {
+        items: [
+          { id: 'f1', project_id: 'p1', name: 'Auth', slug: 'auth', description: null, status: 'backlog', component_id: null, created_at: '', updated_at: '' },
+        ],
+        total: 1, offset: 0, limit: 20,
+      },
+      isLoading: false,
+    } as ReturnType<typeof useFeatures>);
+
+    renderDelivery();
+
+    expect(await screen.findByRole('group', { name: 'Task board' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Board view' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('renders create feature button in header', () => {
     mockUseFeatures.mockReturnValue({ data: { items: [], total: 0, offset: 0, limit: 20 }, isLoading: false } as ReturnType<typeof useFeatures>);
     renderDelivery();
@@ -99,7 +130,7 @@ describe('DeliveryPage', () => {
     expect(featureBtn).toBeInTheDocument();
   });
 
-  it('shows task count per feature', () => {
+  it('shows task count per feature', async () => {
     mockUseFeatures.mockReturnValue({
       data: {
         items: [
@@ -112,6 +143,7 @@ describe('DeliveryPage', () => {
     } as ReturnType<typeof useFeatures>);
 
     renderDelivery();
+    await openList();
     expect(screen.getByText('Auth')).toBeInTheDocument();
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
     // Both features show (0 tasks) when collapsed
@@ -119,7 +151,7 @@ describe('DeliveryPage', () => {
     expect(taskCounts.length).toBe(2);
   });
 
-  it('expands feature to show tasks', () => {
+  it('expands feature to show tasks', async () => {
     mockUseFeatures.mockReturnValue({
       data: {
         items: [
@@ -140,12 +172,13 @@ describe('DeliveryPage', () => {
     } as ReturnType<typeof useTasks>);
 
     renderDelivery();
+    await openList();
     fireEvent.click(screen.getByText('Auth'));
     expect(screen.getByText('Tasks')).toBeInTheDocument();
     expect(screen.getByText('Login form')).toBeInTheDocument();
   });
 
-  it('accordion header is a semantic button with ARIA state', () => {
+  it('accordion header is a semantic button with ARIA state', async () => {
     mockUseFeatures.mockReturnValue({
       data: {
         items: [
@@ -157,6 +190,7 @@ describe('DeliveryPage', () => {
     } as ReturnType<typeof useFeatures>);
 
     renderDelivery();
+    await openList();
     const header = screen.getByRole('button', { name: /Auth/ });
     expect(header).toHaveAttribute('type', 'button');
     expect(header).toHaveAttribute('aria-expanded', 'false');
@@ -184,7 +218,7 @@ describe('DeliveryPage', () => {
     expect(screen.getByPlaceholderText('Filter features...')).toBeInTheDocument();
   });
 
-  it('filters tasks by search', () => {
+  it('filters tasks by search', async () => {
     mockUseFeatures.mockReturnValue({
       data: {
         items: [
@@ -206,6 +240,7 @@ describe('DeliveryPage', () => {
     } as ReturnType<typeof useTasks>);
 
     renderDelivery();
+    await openList();
     fireEvent.click(screen.getByText('Auth'));
 
     // Both visible initially

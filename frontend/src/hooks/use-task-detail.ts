@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { useTask, useUpdateTask, useDeleteTask } from '@/hooks/use-tasks';
+import { useTask, useMoveTask, useDeleteTask } from '@/hooks/use-tasks';
 import {
   useCreateAcceptanceCriterion,
   useCreateDoDItem,
@@ -11,7 +11,7 @@ import { showToast } from '@/lib/toast';
 
 export function useTaskDetail(taskId: string | null) {
   const { data: task, isLoading } = useTask(taskId ?? '');
-  const updateTask = useUpdateTask();
+  const moveTask = useMoveTask();
   const deleteTask = useDeleteTask();
   const createAC = useCreateAcceptanceCriterion();
   const createDoD = useCreateDoDItem();
@@ -62,13 +62,19 @@ export function useTaskDetail(taskId: string | null) {
     async (newStatus: string) => {
       if (!taskId) return;
       try {
-        await updateTask.mutateAsync({ id: taskId, data: { status: newStatus } });
+        // /move walks the lifecycle path, so any column target is reachable
+        // (TASK-0187). PATCH would 422 on backlog → in_progress.
+        await moveTask.mutateAsync({ id: taskId, status: newStatus });
         showToast.updated('Task');
-      } catch {
-        showToast.mutationError('update', 'task');
+      } catch (error) {
+        showToast.error(
+          error instanceof Error && error.message
+            ? error.message
+            : 'Failed to update task',
+        );
       }
     },
-    [taskId, updateTask]
+    [taskId, moveTask]
   );
 
   const handleDelete = useCallback(async () => {

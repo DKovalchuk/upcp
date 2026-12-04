@@ -1,0 +1,16 @@
+# Dashboard provider — test-only panels (security suite results, TASK-0182).
+# Only the test stack mounts dashboards/test: its data source is the
+# Pushgateway, which dev/stage do not run.
+
+apiVersion: 1
+
+providers:
+  - name: UPCP Test
+    orgId: 1
+    folder: UPCP Test Environment
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards/test
+      foldersFromFilesStructure: false

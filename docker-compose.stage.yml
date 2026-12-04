@@ -55,6 +55,11 @@ services:
       # variable for deploy:stage) — never hardcoded (TASK-0167).
       UPCP_SECRET_KEY: ${UPCP_SECRET_KEY:?UPCP_SECRET_KEY is required - copy .env.stage.example to .env.stage and run openssl rand -base64 48}
       UPCP_DEBUG: "false"
+      # TASK-0180: OTLP/gRPC export to the observability contour. Active only
+      # when the collector runs (profile observability); until the next image
+      # build ships opentelemetry-exporter-otlp-proto-grpc the exporter keeps
+      # its current console-fallback behavior.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports:
       - "127.0.0.1:${UPCP_PORT_BACKEND:-38081}:8080"
     depends_on:
@@ -87,3 +92,132 @@ services:
     depends_on:
       - app
       - frontend
+
+  # ══════════════════════════════════════════════════════════════
+  # Observability Stack (profile: observability) — TASK-0180
+  # ══════════════════════════════════════════════════════════════
+  # Started manually on the host, never by the CI deploy jobs:
+  #   docker compose -f docker-compose.stage.yml --profile observability \
+  #     up -d prometheus grafana loki tempo otel-collector
+  # NB (env-precedence, caught live 2026-11-06): BOTH layers must be handled —
+  # the compose-dir root .env carries dev UPCP_PORT_*/GRAFANA_ADMIN_PASSWORD
+  # (replaced via --env-file .env.stage) AND an inherited shell env beats
+  # --env-file (strip via env -u …). See docs/11-docker-and-ports.md §
+  # Observability for the exact command.
+  # Note: with the profile off and the OTLP package present (next image build),
+  # the app's exporter retries against the missing collector — harmless but
+  # noisy; stop/start the contour with the profile commands above.
+
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${UPCP_PORT_PROMETHEUS:-39093}:9090"
+    volumes:
+      # deploy:dev runs this file under the upcp-dev project and mounts
+      # prometheus-dev.yml (environment: dev) via UPCP_PROMETHEUS_CONFIG
+      # (TASK-0188); stage keeps the stage default.
+      - ./observability/${UPCP_PROMETHEUS_CONFIG:-prometheus-stage.yml}:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-stage-data:/prometheus
+    profiles:
+      - observability
+
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${UPCP_PORT_GRAFANA:-33002}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_stage}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/common/overview.json
+    volumes:
+      # shared dashboards only (TASK-0182); the security dashboard is a
+      # test-stack artefact and is not mounted here
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards/common.yaml:/etc/grafana/provisioning/dashboards/common.yaml:ro
+      - ./observability/grafana/dashboards/common:/etc/grafana/dashboards/common:ro
+      - grafana-stage-data:/var/lib/grafana
+    profiles:
+      - observability
+
+  loki:
+    image: grafana/loki:3.4.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${UPCP_PORT_LOKI:-3102}:3100"
+    volumes:
+      - ./observability/loki-config.yaml:/etc/loki/config.yaml:ro
+      - loki-stage-data:/loki
+    command: -config.file=/etc/loki/config.yaml
+    profiles:
+      - observability
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${UPCP_PORT_TEMPO:-3202}:3200"
+    volumes:
+      - ./observability/tempo-config.yaml:/etc/tempo/config.yaml:ro
+      - tempo-stage-data:/var/tempo
+    command: -config.file=/etc/tempo/config.yaml
+    profiles:
+      - observability
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    restart: unless-stopped
+    environment:
+      # Labels metrics/traces of this contour (shared collector config).
+      # deploy:dev overrides this to dev (TASK-0188).
+      OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-stage}
+    ports:
+      - "127.0.0.1:${UPCP_PORT_OTEL_GRPC:-4321}:4317"
+      - "127.0.0.1:${UPCP_PORT_OTEL_HTTP:-4322}:4318"
+    volumes:
+      - ./observability/otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    command: --config=/etc/otel/config.yaml
+    profiles:
+      - observability
+
+  # Alert delivery for stage (TASK-0182).
+  alertmanager:
+    image: prom/alertmanager:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${UPCP_PORT_ALERTMANAGER:-39095}:9093"
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-stage-data:/alertmanager
+    profiles:
+      - observability
+
+  # Exporters backing the DB/Redis alerts (TASK-0182); internal-only.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-upcp}:${POSTGRES_PASSWORD:-upcp_local_change_me}@db:5432/${POSTGRES_DB:-upcp}?sslmode=disable
+    profiles:
+      - observability
+
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    profiles:
+      - observability
+
+# ══════════════════════════════════════════════════════════════
+# Named Volumes (TASK-0180 — stage suffix keeps them disjoint
+# from the test stack's *-test-data volumes)
+# ══════════════════════════════════════════════════════════════
+
+volumes:
+  prometheus-stage-data:
+  grafana-stage-data:
+  loki-stage-data:
+  tempo-stage-data:
+  alertmanager-stage-data:
