@@ -33,7 +33,9 @@ TASK-0275)**: `apply_status` делает `UPDATE … WHERE id=:id AND status=:e
 перегенерирован (`docs/contracts/openapi.json`). Проверки: проба
 `delivery-t3-claim-vs-cancel` на стенде — `clean (0/5) — state and claims
 agree (status=claimed, active=1)`; `backend/tests` — **1765 passed**;
-5 новых тестов на шве `apply_status`. Фронтенд для 409 — TASK-0276.
+5 новых тестов на шве `apply_status`. Фронтенд: `409` от `/move` даёт
+«Задача изменилась — обновляю» и refetch (TASK-0276; весь фронтенд —
+**504 passed**).
 
 **T3 подтвердил write skew: отменённая задача с живой заявкой (2026-12-04,
 TASK-0274)**: проба `delivery-t3-claim-vs-cancel` — агент клеймит задачу в
