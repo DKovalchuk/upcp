@@ -1130,6 +1130,16 @@ maintenance:cleanup:
           docker volume rm "$v" && echo "removed old cache volume $v" || true
         fi
       done
+    # 4. Race-contour run artifacts older than 30 days (SPEC-0036 §9). The
+    #    directory is gitignored and lives in the job's build dir on this
+    #    runner host, so nothing else ever removes it: every gate and nightly
+    #    run adds a `results/<run-id>/`. A fresh run re-creates the root.
+    - |
+      ROOT="$CI_PROJECT_DIR/tests/race/results"
+      if [ -d "$ROOT" ]; then
+        find "$ROOT" -mindepth 1 -maxdepth 1 -mtime +30 -print -exec rm -rf {} + \
+          | sed 's/^/removed old race artifact: /' || true
+      fi
     - docker system df
   when: manual
   allow_failure: true
