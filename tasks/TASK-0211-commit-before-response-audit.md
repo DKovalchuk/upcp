@@ -1,9 +1,8 @@
 # TASK-0211 — commit-до-ответа: системное решение для остальных POST-хендлеров
 
 **Spec:** — (продолжение TASK-0210, AC2)
-**Design:** пока нет — задача в статусе backlog; `## Design` заполняется
-на отдельном design review
-**Status:** backlog
+**Design:** `## Design` ниже (standard/feature — см. §Уровень)
+**Status:** design (ждёт approval)
 **Level:** standard
 **Branch:** `feature/TASK-0211-commit-before-response-audit`
 **Created:** 2026-11-13
@@ -58,12 +57,76 @@ teardown-commit и потенциально воспроизводят ту же
 3. Поведение на исключении: rollback остаётся в teardown — подтвердить,
    что системный commit не маскирует ошибки.
 
+
+## Design
+
+### Уровень
+
+По §4.1 это **feature**: 8 файлов `backend/app/api/v1/**` и шесть контекстов
+(projects, delivery, quality, structure, notifications, reporting/gitread/
+task_workflow). Но контракт один и правка механическая, поэтому дизайн живёт
+в задаче, а работа идёт **этапами** (см. §План) — каждый этап оставляет
+guard зелёным и сьют зелёным.
+
+### Что измерено (2026-12-04, AST по `backend/app/api/v1`)
+
+| Факт | Число |
+|---|---|
+| пишущих хендлеров (`post/patch/put/delete`) | **59** |
+| с явным `commit(` в теле | **5** |
+| на teardown-commit | **54** |
+
+`get_session` (`backend/app/shared/database.py`) коммитит в yield-teardown;
+явный commit есть у create projects/features/tasks/components/modules. Значит
+класс «ответ ушёл раньше commit» открыт на 54 ручках, и новый POST-хендлер
+воспроизведёт его по умолчанию.
+
+### Решение — вариант C (системная гарантия через контракт-страж)
+
+**A** (per-handler commit) — единственный паттерн, который сегодня реально
+работает и не зависит от внутренностей FastAPI; его и берём как форму записи.
+**B** (commit в middleware/обёртке) отклонён: глобальная правка меняет
+поведение 54 ручек сразу, а хуже всего взаимодействует со `StreamingResponse`,
+SSE (`notifications` stream) и `FileResponse` — там «до ответа» неоднозначно,
+и одна ошибка ломает всё. **C** = A + AST-тест, который не даёт новому
+хендлеру появиться без commit и не даёт списку долга вырасти.
+
+### Контракт
+
+- Каждая функция, декорированная `@router.post|patch|put|delete`, содержит
+  `commit(` в теле **или** внесена в `EXEMPT` с причиной.
+- `EXEMPT` — **сжимаемый** список: тест падает, если в нём появился новый
+  хендлер; уменьшается по мере миграции.
+- `commit` стоит до `return` (в теле функции, не в сервисе) — статически
+  проверяется по AST, поведенчески — существующим e2e/perf.
+
+### План (этапы, каждый — отдельный коммит в этой ветке)
+
+| Этап | Файлы | Что |
+|---|---|---|
+| 1 | `backend/tests/test_commit_before_response.py`, `docs/ops/commit-before-response.md` | AST-guard + инвентарь 59 ручек с состоянием; `EXEMPT` = 54 на старте |
+| 2 | `projects.py`, `structure.py` | PATCH/DELETE проектов и компонентов/модулей |
+| 3 | `delivery.py` | feature/task/subtask/comment |
+| 4 | `quality.py` | AC, DoD, evidence (включая upload), review |
+| 5 | `task_workflow.py`, `notifications.py`, `notification_channels.py` | claim/release/heartbeat/progress, отметки, каналы |
+| 6 | `reporting.py`, `gitread.py`, `reaper.py` | отчёты, провайдеры/связи, тик reaper |
+
+После каждого этапа: `EXEMPT` уменьшается, guard зелёный, сьют зелёный.
+
+### Риски
+
+- Двойной commit (хендлер + teardown): безопасен, второй — no-op.
+- `upload_evidence_file` пишет файл и строку БД: commit до ответа обязателен,
+  но файл остаётся при откате БД — отдельный класс, в объёме этапа 4 отмечаем.
+- Тесты не ловят «после ответа» на SQLite: контракт держит AST-тест, а
+  поведение — perf smoke и e2e (FK-класс).
+
 ## Acceptance Criteria
 
 - [ ] **AC1** Design с решением (A/B/C) и матрицей рисков утверждён до
       production-кода.
-- [ ] **AC2** Контракт «commit до ответа» закреплён тестом-стражем,
-      который падает на новом POST-хендлере без соблюдения контракта.
+- [ ] **AC2** Контракт «commit до ответа» закреплён AST-тестом-стражем:
+      новый пишущий хендлер без `commit(` падает, а `EXEMPT` не растёт.
 - [ ] **AC3** Существующий бэкенд-сьют зелёный; perf smoke в
       `quality:gate` без `FK 500`-класса.
 - [ ] **AC4** Список всех пишущих хендлеров и их состояние (commit /
@@ -71,8 +134,8 @@ teardown-commit и потенциально воспроизводят ту же
 
 ## Design gate
 
-- Level: standard
-- Design: — (будет создан)
+- Level: feature (8 файлов, 6 контекстов; дизайн — этот раздел)
+- Design: `## Design` выше
 - Red evidence: n/a (тесты появятся с design)
-- Open questions: 4 (см. `## Design questions`)
+- Open questions: 0 (A/B/C решено: C)
 - Approved: — (ожидается)
