@@ -216,7 +216,6 @@ def test_the_promotion_criterion_is_written_down() -> None:
     assert "10 прогонов подряд" in section, "promotion criterion has no clean-run threshold"
     assert "clean" in section and "nightly" in section, (
         "the criterion must say which profile proves the probe stable"
-        "the criterion must say which profile proves the probe stable"
     )
 
 
@@ -242,8 +241,26 @@ def test_the_order_of_states_probe_is_wired_end_to_end() -> None:
     )
     assert "/complete" in body and '"status": "needs_clarification"' in body, (
         "the probe must run both exclusive targets"
-        "the probe must run both exclusive targets"
     )
+
+
+def test_the_structure_probe_is_wired_end_to_end() -> None:
+    """TASK-0343: the structure context's first probe (`structure-t4-module-slug`).
+
+    Module slugs are unique per component; the probe has to create a component
+    first and then race N creates of the same module slug, judged by O4.
+    """
+    hypotheses = (RACE_DIR / "hypotheses" / "structure.yaml").read_text(encoding="utf-8")
+    assert "structure-t4-module-slug" in hypotheses
+    assert "class: T4" in hypotheses and "oracle: O4" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "structure_t4_modules.py"
+    assert scenario.is_file(), "missing the module-slug scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert "/modules" in body and "Barrier(" in body, (
+        "the probe must fire the module creates together, not one by one"
+    )
+    assert "components" in body, "a module needs its component seeded first"
 
 
 def test_quality_gate_aggregates_the_race_suite() -> None:

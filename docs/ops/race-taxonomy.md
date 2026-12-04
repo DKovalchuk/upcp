@@ -17,7 +17,7 @@
 | T1 | Видимость после коммита | создать X → сразу обратиться к Y(X.id) из другого соединения | зависимый запрос 2xx | O1 | `delivery-t1-project-then-feature`, `delivery-t1-project-persisted`, `identity-t1-agent-then-token`, `identity-t1-token-then-use` |
 | T2 | Lost update | N параллельных `PATCH` **разных** полей одной строки | все принятые изменения видны в GET | O2 | `delivery-t2-project-lost-update` |
 | T3 | Write skew | взаимоисключающие переходы (A→B и B→A) одновременно | успешен только допустимый переход | O3 | `delivery-t3-claim-vs-cancel` |
-| T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug/именем | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update`, `identity-t4-agent-name` |
+| T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug/именем | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update`, `identity-t4-agent-name`, `structure-t4-module-slug` |
 | T5 | Двойной сабмит / идемпотентность | тот же `POST` дважды (одновременно и ретраем) | один эффект, один объект | O4 | `delivery-t5-component-double-submit` |
 | T6 | Двойной claim | N параллельных `POST /tasks/{id}/claim` | один 2xx, остальные 409 | O5 | `delivery-t6-task-claim` |
 | T7 | Дедлок / порядок блокировок | два пути берут строки в разном порядке | нет 5xx/таймаутов, ответ в бюджете | — (см. §3) | — |
