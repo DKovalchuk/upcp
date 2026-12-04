@@ -85,6 +85,9 @@ lanes:
     # 225-231 are spent (verdict trust, MR-tier gate, telemetry, dashboards).
     reserved: [232, 269]
     extra_tasks: [225, 226, 228, 229, 230, 231]
+    slots:
+      # TASK-0232: the concurrency profile's contention oracle.
+      - {range: [232, 241], spec: SPEC-0035}
     paths:
       - tests/performance/**
       - tests/quality_gate/**
@@ -94,6 +97,8 @@ lanes:
       - design/DESIGN-0035*
       - design/DESIGN-0037*
       - docs/ops/journal/perf.md
+      # Perf baselines/budget doc — the lane's own reference page.
+      - docs/testing/performance-baselines.md
     stand: upcp-perf:3221
     journal: docs/ops/journal/perf.md
 
