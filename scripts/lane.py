@@ -392,6 +392,11 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"{name:10} {f'{low}-{high}{legacy}':12} {lane.stand:22} {lane.title}")
     print(f"shared: {', '.join(sorted(registry.shared))}")
     print(f"neutral: {', '.join(sorted(registry.neutral))}")
+    stands = [(name, lane.stand) for name, lane in registry.lanes.items() if lane.stand != "none"]
+    if stands:
+        print("stand lifecycle: raise it for one check, tear it down right after")
+        for name, stand in stands:
+            print(f"stand {stand}: raise it for one check, tear it down right after ({name} lane)")
     return 0
 
 

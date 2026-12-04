@@ -577,6 +577,21 @@ quality:gate:
     # `up -d` would reuse them and fail on a stale unhealthy redis before any
     # suite starts (pipelines 575/577). Always start from a clean project.
     - docker compose --env-file .env.ci down -v --remove-orphans || true
+    # TASK-0302: a busy host port is not a quality verdict (pipeline 793).
+    # Name the port and the holders, and say plainly that the run did not start.
+    - |
+      busy=0
+      for port in $(grep -E '^UPCP_PORT_(FRONTEND|BACKEND|POSTGRES|REDIS)=' .env.ci | cut -d= -f2); do
+        holders=$(docker ps --format '{{.Names}} ({{.Ports}})' | grep -F ":$port->" || true)
+        if [ -n "$holders" ]; then
+          echo "event=stand_port_busy port=$port holders=$holders"
+          busy=1
+        fi
+      done
+      if [ "$busy" = "1" ]; then
+        echo "stand could not start: a host port is busy — this is not a quality verdict"
+        exit 1
+      fi
     - docker compose --env-file .env.ci build app frontend nginx
     - docker compose --env-file .env.ci up -d db redis app frontend nginx
     - |

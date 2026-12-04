@@ -8,6 +8,7 @@ itself, so it cannot rot into a document nobody follows.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -279,3 +280,31 @@ def test_shared_files_are_declared_once(tmp_path: Path) -> None:
     bad = REGISTRY.replace("  - AGENTS.md\n", "  - PROJECT_STATUS.md\n")
     with pytest.raises(LaneError, match="duplicate"):
         _registry(tmp_path, bad)
+
+
+def test_lane_list_reminds_about_stand_teardown(capsys) -> None:
+    """TASK-0302: the rule is printed, not just documented.
+
+    Pipeline 793 died on a busy host port because a stand outlived its check;
+    the reminder lives where a developer looks before raising one.
+    """
+    from scripts.lane import cmd_list
+
+    registry_path = REPO_ROOT / "parallel" / "lanes.yaml"
+    assert cmd_list(argparse.Namespace(registry=registry_path)) == 0
+    out = capsys.readouterr().out
+    assert "raise it for one check, tear it down right after" in out
+    registry = load_registry(registry_path)
+    for lane in registry.lanes.values():
+        if lane.stand != "none":
+            assert f"stand {lane.stand}:" in out, f"no reminder for {lane.stand}"
+
+
+def test_gate_checks_ports_before_up_and_says_so() -> None:
+    """TASK-0302: a stand that cannot start must not read as a quality verdict."""
+    script = (REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
+    assert "event=stand_port_busy" in script
+    assert "this is not a quality verdict" in script
+    preflight = script.index("event=stand_port_busy")
+    up = script.index("up -d db redis app frontend nginx")
+    assert preflight < up, "the port preflight must run before the stack comes up"
