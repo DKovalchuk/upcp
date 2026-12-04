@@ -2,7 +2,7 @@
 
 **Spec:** SPEC-0036 (§9 Practices)
 **Design:** `## Design` ниже (micro, два пункта)
-**Status:** in_progress (approved 2026-12-04)
+**Status:** done (2026-12-04)
 **Level:** micro
 **Branch:** `feature/SPEC-0036-contour-retention`
 **Created:** 2026-12-04
@@ -67,3 +67,11 @@
 - `python -m pytest tests/quality_gate tests/race -q -o pythonpath=.` —
   **196 passed** (194 + 2 новых контрактных теста).
 - `python scripts/lane.py check` — см. блок ниже.
+
+## Develop evidence (2026-12-04)
+
+- MR **!195** слит: merge commit `0bf178e8a206`, develop сдвинут.
+- develop-пайплайн **816** (`c18f19b9`): `quality:gate` (7335) — `exit 0`,
+  `RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0 race=0`.
+- Шаг 4 живёт в джобе `maintenance:cleanup` (`find … -mtime +30 -print -exec
+  rm -rf {} +`), контрактный тест не даёт ему исчезнуть.

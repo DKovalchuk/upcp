@@ -4,6 +4,41 @@ Updated: 2026-12-04
 Version: 0.22.0 (see `VERSIONING.md` for scheme)
 Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
+**Контур гонок закрыт по эксплуатации и покрытию: 14 проб, гейт 10 проб,
+найдена и починена потеря перехода (2026-12-04, TASK-0340…0343)**. Заход
+«добить остатки» дал четыре задачи и один реальный дефект.
+
+- **TASK-0340** (!195): `maintenance:cleanup` шаг 4 удаляет
+  `tests/race/results/*` старше 30 дней (обещание SPEC-0036 §9); в runbook §6
+  записан критерий промоушена. Уточнено после мержа: в smoke ведут **два**
+  пути — по классу (T1/T4/T5 выбираются автоматически) и по решению
+  (находка + 10 `clean` ночей + минуты + решение владельца).
+- **TASK-0341** (!196 → батч): история прогонов `results/history.jsonl`,
+  opt-in метрики (`RACE_PUSHGATEWAY_URL`), `RACE_PARALLEL` (по умолчанию 1).
+- **TASK-0342** (!199 → батч): **находка** — проба
+  `quality-t8-complete-vs-cancel` дала `bug (5/5)`: `POST /tasks/{id}/complete`
+  и конкурентный `PATCH` оба отвечали 2xx, и один признанный переход молча
+  исчезал (`complete` писал статус без графа и без CAS). **Фикс:** `complete`
+  идёт `validate_transition` (422) + `apply_status` (409), исключение
+  реэкспортировано из `app.delivery.service`; новый оракул **O7**. Калибровка:
+  honest `bug` → после фикса `clean (0/5)` → мутант снова `bug (6/10)`.
+- **TASK-0343** (!200 → батч): область `structure` — `structure-t4-module-slug`
+  (O4), honest `clean`, мутант без `conflict_on_unique` — `bug` с `[500]`.
+
+**Слияние:** !195 слит `0bf178e8`; батч **!201** слит `241716f9`; пин
+opentelemetry (!202, TASK-0306) — `c18f19b9`, без него развивался дрейф
+зависимостей (`1.46.0` убрал `LoggingHandler`).
+
+**Мёрж-проверки:** develop-пайплайн **816** — `success`, `quality:gate`
+(7335) `exit 0`, `RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0 race=0`,
+**10** smoke-проб `clean (0/5)` (новая T4-проба вошла по классу
+автоматически), `backend:test` зелёный. Ручной **`race:hunt`** (7337) —
+**14/14 проб `clean (0/5)`**, `RC_RACE=0`, первая строка
+`results/history.jsonl` (13.6 с, 14 проб).
+
+Открыто по контуру: классы T7 (дедлок — нужен latency-инвариант) и T9–T15;
+включение перф-профиля `concurrency` в гейт (оракул готов, MR !198 ждёт).
+
 **Контур помнит прогоны, умеет метрики и параллель (2026-12-04, TASK-0341)**:
 `tests/race/results/history.jsonl` — append-only регистр прогонов (одна
 JSON-строка: run_id, profile, started_at UTC ISO, duration_s, outcome,

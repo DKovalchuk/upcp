@@ -3,7 +3,7 @@
 **Spec:** SPEC-0036 (§2.4 бюджет, §9 практики)
 **Design:** `## Design` ниже (standard, один контекст, только `tests/race/**`
 + операционные доки)
-**Status:** in_progress (approved 2026-12-04; ждёт ревью MR)
+**Status:** done (2026-12-04)
 **Level:** standard
 **Branch:** `feature/SPEC-0036-TASK-0341-contour-ops`
 **Base:** `feature/SPEC-0036-TASK-0340-contour-retention` (не `origin/develop`,
@@ -124,3 +124,12 @@ TASK-0340. Изменять шаг, которого нет в базе, и ду
   `_judge`, `_execute`) в `tests/race/executor.py`. Триггер — следующая
   правка runner.py объёмом больше ~30 строк; не сделано здесь, чтобы не
   смешивать рефакторинг с фичей.
+
+## Develop evidence (2026-12-04)
+
+- Слито в develop батчем — MR **!201**, merge commit `241716f9`; членский MR
+  !196 закрыт (его коммиты в батч-ветке).
+- develop-пайплайн **816**: `backend:test` и `quality:gate` зелёные; гейт
+  гоняет smoke-профиль с историей, метрики — no-op без `RACE_PUSHGATEWAY_URL`.
+- `RACE_PARALLEL` по умолчанию 1: гейт и ночь остались последовательными,
+  поведение не изменилось.

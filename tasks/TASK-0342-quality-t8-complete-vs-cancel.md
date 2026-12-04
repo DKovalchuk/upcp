@@ -2,7 +2,7 @@
 
 **Spec:** SPEC-0036 (таксономия §1, оракулы §2)
 **Design:** `## Design` ниже (standard)
-**Status:** in_progress (approved 2026-12-04)
+**Status:** done (2026-12-04)
 **Level:** standard
 **Branch:** `feature/SPEC-0036-TASK-0342-quality-t8`
 **Created:** 2026-12-04
@@ -104,3 +104,12 @@ path="complete")` → `409` при конкурентной смене; роут
 - `backend/tests` после фикса — **1773 passed**; четыре теста и RBAC-матрица
   обновлены под контракт: `complete` больше не назначает статус из любого
   состояния.
+
+## Develop evidence (2026-12-04)
+
+- Слито в develop батчем — MR **!201**, merge commit `241716f9`.
+- develop-пайплайн **816** (`c18f19b9`): `quality:gate` (7335) — `exit 0`,
+  `RCs … race=0`; `backend:test` зелёный с новым контрактом `complete`
+  (422 на недостижимом ребре, 409 при конкурентной смене).
+- Проба `quality-t8-complete-vs-cancel` живёт в nightly (smoke не расширяем без
+  критерия §6); в гейте 816 её нет по правилу класса.

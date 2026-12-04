@@ -6,7 +6,7 @@ remaining operational and coverage gaps and share `tests/race/**`,
 `docs/ops/race-taxonomy.md` and one line of `parallel/lanes.yaml`.
 **Develop baseline:** `0bf178e8` (2026-12-04, includes TASK-0340 via !195)
 **Batch branch:** `batch/race-contour-t8-structure`
-**Batch MR:** opened as `!201` (see the MR link for the live number)
+**Batch MR:** !201 — merged into develop as `241716f9`
 **Status:** frozen
 
 ## Members (merge order)
@@ -52,6 +52,6 @@ remaining operational and coverage gaps and share `tests/race/**`,
 
 ## Freeze
 
-- Freeze SHA: `1d925f4` + the taxonomy/contracts follow-up commit on top
+- Freeze SHA: `7f32afc5e4f362…` (head of the batch branch at merge time)
 - MR-tier pipeline: must be green; the heavy `quality:gate` runs once on
   `develop` after the merge (by design).

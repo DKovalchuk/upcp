@@ -2,7 +2,7 @@
 
 **Spec:** SPEC-0036 (таксономия §1, оракул O4)
 **Design:** `## Design` ниже (standard)
-**Status:** in_progress (approved 2026-12-04)
+**Status:** done (2026-12-04)
 **Level:** standard
 **Branch:** `feature/SPEC-0036-TASK-0343-structure-t4`
 **Created:** 2026-12-04
@@ -57,3 +57,12 @@ slug. Оракул O4 (уже реализован): ровно один 2xx, о
     conflict ([500])`;
   - файл восстановлен, стенд снесён (`down -v`, каталоги `data/race-ci-*`
     удалены, порты 38085/35437/36387 свободны).
+
+## Develop evidence (2026-12-04)
+
+- Слито в develop батчем — MR **!201**, merge commit `241716f9`.
+- develop-пайплайн **816**: `quality:gate` (7335) прогнал **10** smoke-проб —
+  профиль выбирает пробы по классу, поэтому `structure-t4-module-slug`
+  (класс T4) вошла в гейт автоматически: `clean (0/5) — O4: exactly one
+  winner among 8`.
+- `RCs: … race=0`, `quality gate exit: 0`.
