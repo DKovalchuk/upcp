@@ -35,6 +35,7 @@ RESULTS_ROOT = RACE_ROOT / "results"
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(RACE_ROOT.parent))
 
+from race import history  # noqa: E402
 from race.contract import Observation, RunContext, Verdict  # noqa: E402
 from race.notify import notify_report  # noqa: E402
 from race.oracles import ORACLES  # noqa: E402
@@ -430,13 +431,49 @@ def _write_report(
         "context": run_context(),
         "skipped_hypotheses": skipped or [],
         "findings": [f.as_dict() for f in findings],
+        "history": _history_block(findings),
     }
     (run_dir / "findings.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    _record_history(payload)
     if notify:
         _notify(payload, run_dir)
     return payload
+
+
+def _history_block(findings: list[Finding]) -> dict[str, Any]:
+    """What the last runs said about these probes (TASK-0341).
+
+    The block is computed before this run is appended, so it is strictly the
+    past: `runs` counts the previous runs in the window that reported the
+    probe, `last_verdicts` is their order. History is context, never a verdict.
+    """
+    probes = list(dict.fromkeys(finding.probe for finding in findings if finding.probe))
+    try:
+        block = history.probe_history(probes, path=RESULTS_ROOT / history.HISTORY_NAME)
+    except Exception as exc:  # noqa: BLE001 — a damaged history may not end a run
+        print(f"event=race_history status=failed reason={exc}")
+        block = {}
+    return {"window": history.HISTORY_WINDOW, "probes": block}
+
+
+def _record_history(payload: dict) -> None:
+    """Append this run to the durable history — best-effort, like the notify."""
+    try:
+        history.append_run(
+            history.run_record(
+                run_id=payload["run_id"],
+                profile=payload["profile"],
+                duration_s=payload["duration_s"],
+                outcome=payload["outcome"],
+                skipped=payload["skipped_hypotheses"],
+                findings=payload["findings"],
+            ),
+            RESULTS_ROOT / history.HISTORY_NAME,
+        )
+    except Exception as exc:  # noqa: BLE001 — history is evidence, not a gate
+        print(f"event=race_history status=failed reason={exc}")
 
 
 def run_context() -> dict[str, str]:

@@ -1134,10 +1134,14 @@ maintenance:cleanup:
     #    directory is gitignored and lives in the job's build dir on this
     #    runner host, so nothing else ever removes it: every gate and nightly
     #    run adds a `results/<run-id>/`. A fresh run re-creates the root.
+    #    `history.jsonl` (TASK-0341) is the durable run register and lives in
+    #    the same directory; it is excluded by name — deleting it would erase
+    #    the only trend across runs.
     - |
       ROOT="$CI_PROJECT_DIR/tests/race/results"
       if [ -d "$ROOT" ]; then
-        find "$ROOT" -mindepth 1 -maxdepth 1 -mtime +30 -print -exec rm -rf {} + \
+        find "$ROOT" -mindepth 1 -maxdepth 1 \
+          ! -name history.jsonl -mtime +30 -print -exec rm -rf {} + \
           | sed 's/^/removed old race artifact: /' || true
       fi
     - docker system df
