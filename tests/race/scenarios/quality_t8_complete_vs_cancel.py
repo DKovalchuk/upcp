@@ -1,15 +1,16 @@
 """T8 — order of states: a task cannot become `done` and `cancelled` at once.
 
-Two write paths move the same row and decide independently whether the move is
-allowed: ``POST /tasks/{id}/complete`` (the quality gate's "mark done") and
-``PATCH /tasks/{id}`` with a lifecycle target. ``complete`` assigns the status
-directly, while ``PATCH`` goes through the compare-and-set of SPEC-0041 — so
-under READ COMMITTED both can answer 2xx and the last writer wins, telling one
-caller that a transition happened that then disappeared.
+Two write paths move the same row out of ``in_progress``: ``POST
+/tasks/{id}/complete`` (the quality gate's "mark done") and ``PATCH
+/tasks/{id}`` with ``needs_clarification``. ``complete`` used to assign the
+status directly — no transition check, no compare-and-set — while ``PATCH``
+did both, so both could answer 2xx and the loser's transition vanished after
+being acknowledged.
 
 The invariant is visible over HTTP: at most one of the two exclusive targets
-may be accepted, and the row must read the accepted one. O7 judges that — it
-needs no side table, only the intent each write carries and the read-back.
+may be accepted, and the row must read the accepted one. Neither target is
+reachable from the other in the strict graph, so two 2xx is never a legal
+sequence. O7 judges that; it needs no side table.
 """
 
 from __future__ import annotations
@@ -83,28 +84,26 @@ async def run(client: httpx.AsyncClient, ctx: RunContext) -> list[Observation]:
             payload=json.dumps({"status": "done"}),
         )
 
-    async def cancel() -> Observation:
+    async def park() -> Observation:
         await barrier.wait()
-        # The board cancels through `/move` — the human graph allows
-        # `in_progress → cancelled`, plain PATCH does not. 5 ms is the legal
-        # schedule in which the compare-and-set of `move` commits first and
-        # `complete`, which compares nothing, overwrites it afterwards; without
-        # the head start the cheaper `complete` always wins and the class is
-        # never provoked.
-        await asyncio.sleep(0.005)
-        sent = {"status": "cancelled"}
-        response = await client.post(f"{path}/move", json=sent, headers=ctx.auth_headers())
+        # `needs_clarification` is the strict-graph edge out of `in_progress`
+        # that is not `done`: PATCH validates and compares, exactly like
+        # `complete` now does. Neither target is reachable from the other, so
+        # two 2xx cannot be a legal sequence — unlike `/move`, which can walk
+        # back from `done` to `cancelled` and would make the probe ambiguous.
+        sent = {"status": "needs_clarification"}
+        response = await client.patch(path, json=sent, headers=ctx.auth_headers())
         return Observation(
-            "POST",
-            f"{path}/move",
+            "PATCH",
+            path,
             response.status_code,
-            connection="cancel",
+            connection="park",
             check="write",
             detail="" if response.status_code < 300 else response.text[:200],
             payload=json.dumps(sent),
         )
 
-    observations = list(await asyncio.gather(complete(), cancel()))
+    observations = list(await asyncio.gather(complete(), park()))
 
     state = await client.get(path, headers=ctx.auth_headers())
     observations.append(

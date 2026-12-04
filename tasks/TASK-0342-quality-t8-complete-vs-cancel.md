@@ -41,10 +41,20 @@ nightly (smoke гейтит мержи — новую пробу туда не �
 Сценарий: проект → фича → задача в `in_progress`; `asyncio.Barrier(2)`;
 `complete` против `PATCH {"status":"cancelled"}`; read-back задачи.
 
-**Ожидаемая находка:** `complete` без CAS — при READ COMMITTED оба пути могут
-ответить 2xx и последний писатель затирает признанный переход. Если проба
-даст `bug`, фикс — в `complete` через `apply_status` (как в SPEC-0041) и
-регресс-тест, отдельной задачей.
+**Пара переходов выбрана так, чтобы 2xx от обоих не мог быть легальной
+последовательностью:** `complete` → `done` против `PATCH` →
+`needs_clarification` (обе — рёбра строгого графа из `in_progress`, и ни одна
+цель не достижима из другой). Вариант с отменой через `/move` отклонён: `/move`
+идёт по человеческому графу и умеет возвращаться `done → backlog → … →
+cancelled`, поэтому два 2xx там законны — проба была бы ложно-красной.
+
+**Находка и фикс (2026-12-04, D2):** `TaskService.complete` писал
+`status = "done"` напрямую — без `validate_transition` и без CAS, поэтому
+оба перехода получали 2xx. Фикс в двух строках: `validate_transition(status,
+"done")` → `422` при недостижимом ребре, затем `apply_status(..., "done",
+path="complete")` → `409` при конкурентной смене; роутер `/complete` ловит
+`InvalidTransition` (реэкспорт на публичной поверхности
+`app.delivery.service`, чтобы не тянуть delivery-внутренности в quality-роутер).
 
 ## Acceptance Criteria
 
@@ -52,10 +62,13 @@ nightly (smoke гейтит мержи — новую пробу туда не �
       не видно, оба отказа, три env-границы).
 - [x] **AC2** Сценарий и гипотеза `quality-t8-complete-vs-cancel` связаны:
       контрактный тест падает, если класс/оракул/разметка пропадут.
-- [x] **AC3** Живая калибровка на стенде: проба дала `bug (5/5)` — дефект есть
-      и проба его видит (findings.json в `tests/race/results/20261204T155719Z-nightly/`).
+- [x] **AC3** Живая калибровка на стенде: проба чувствительна — на старом
+      коде `bug`, на фиксе `clean (0/5)`, повтор на мутанте снова `bug`.
 - [x] **AC4** Таксономия и runbook обновлены: T8 → проба, O7 → реализован,
       число проб 13.
+- [x] **AC5** Дефект закрыт: `complete` соблюдает граф переходов и CAS,
+      покрыт швом в `backend/tests/test_task_state_cas.py`; полный бэкенд-сьют
+      зелёный; контракт перегенерирован.
 
 ## Design gate
 
@@ -78,8 +91,16 @@ nightly (smoke гейтит мержи — новую пробу туда не �
 - Причина по коду: `TaskService.complete` (`backend/app/delivery/service.py:359`)
   пишет `task.status = "done"` напрямую — ни `validate_transition`, ни
   `apply_status` (CAS из SPEC-0041). `/move` CAS делает, `complete` — нет.
-- Первая редакция пробы стартовала в `ready` и слала отмену в `PATCH`: там
-  `in_progress/ready → cancelled` через PATCH запрещён графом, проба получала
-  `422` и ложно «clean». Легальная пара — `in_progress` + `/move`; 5 мс
-  форы отмене нужны, иначе более дешёвый `complete` всегда приходит первым и
-  класс не провоцируется.
+- Чувствительность (стенд, 2026-12-04): honest-сборка **до** фикса — `bug`
+  (`both exclusive targets were accepted (done, needs_clarification)`); после
+  фикса — `clean (0/5) — at most one transition landed
+  (status=needs_clarification)`; мутант (старый `complete` через `docker cp` +
+  restart) — снова `bug (6/10)`. Проба краснеет на сломанном коде и зеленеет на
+  целом, без форы по времени и без пересборки образа.
+- Промежуточная редакция пробы ходила в отмену через `/move` и давала
+  `probabilistic bug` даже на фиксе: `/move` возвращается `done → backlog → …
+  → cancelled`, то есть два 2xx — легальная последовательность. Отсюда
+  окончательная пара `done` / `needs_clarification`.
+- `backend/tests` после фикса — **1773 passed**; четыре теста и RBAC-матрица
+  обновлены под контракт: `complete` больше не назначает статус из любого
+  состояния.
