@@ -23,6 +23,7 @@ from race.oracles import (  # noqa: E402
     o2_accepted_changes_are_visible,
     o3_mutually_exclusive_transitions,
     o6_success_then_visible,
+    o7_exclusive_targets_are_serialised,
 )
 
 CREATE = Observation("POST", "/api/v1/projects", 201, connection="A")
@@ -304,3 +305,69 @@ def test_o3_without_readbacks_is_environment() -> None:
 def test_o3_refuses_to_guess_without_a_parsable_payload() -> None:
     garbage = Observation("GET", TASK, 200, check="readback", payload="{not json")
     assert o3_mutually_exclusive_transitions([_claim(201), garbage, _claims(["active"])]).env
+
+
+# ── O7: mutually exclusive status targets (TASK-0342, class T8) ──
+
+
+def _complete(status: int = 200) -> Observation:
+    return Observation(
+        "POST",
+        f"{TASK}/complete",
+        status,
+        connection="complete",
+        check="write",
+        payload=json.dumps({"status": "done"}),
+    )
+
+
+def test_o7_passes_when_only_one_exclusive_target_is_accepted() -> None:
+    verdict = o7_exclusive_targets_are_serialised(
+        [_complete(200), _cancel(409), _task("done")]
+    )
+    assert verdict.ok, verdict.detail
+
+
+def test_o7_flags_two_accepted_exclusive_targets() -> None:
+    # `complete` writes the status unconditionally while the cancel goes
+    # through the compare-and-set path: both can answer 2xx, and the loser's
+    # effect is silently overwritten.
+    verdict = o7_exclusive_targets_are_serialised(
+        [_complete(200), _cancel(200), _task("done")]
+    )
+    assert not verdict.ok
+    assert not verdict.env
+    assert "both" in verdict.detail and "done" in verdict.detail
+
+
+def test_o7_flags_an_accepted_target_that_is_not_visible() -> None:
+    verdict = o7_exclusive_targets_are_serialised(
+        [_complete(200), _cancel(409), _task("cancelled")]
+    )
+    assert not verdict.ok
+    assert not verdict.env
+    assert "done" in verdict.detail and "cancelled" in verdict.detail
+
+
+def test_o7_passes_when_both_transitions_are_refused() -> None:
+    verdict = o7_exclusive_targets_are_serialised(
+        [_complete(409), _cancel(409), _task("in_progress")]
+    )
+    assert verdict.ok, verdict.detail
+
+
+def test_o7_without_a_readback_is_environment() -> None:
+    assert o7_exclusive_targets_are_serialised([_complete(200), _cancel(409)]).env
+
+
+def test_o7_without_two_distinct_targets_is_environment() -> None:
+    verdict = o7_exclusive_targets_are_serialised(
+        [_complete(200), _complete(200), _task("done")]
+    )
+    assert verdict.env
+    assert "two exclusive targets" in verdict.detail
+
+
+def test_o7_refuses_to_guess_without_a_parsable_payload() -> None:
+    garbage = Observation("PATCH", TASK, 200, check="write", payload="{not json")
+    assert o7_exclusive_targets_are_serialised([garbage, _cancel(409), _task("done")]).env

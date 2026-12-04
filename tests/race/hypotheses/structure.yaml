@@ -1,0 +1,21 @@
+# Structure area — components and modules were the last context without a probe.
+#
+# TASK-0343: module slugs are unique per component (`uq_module_component_slug`,
+# migration 0011), and the service pre-checks with a SELECT. The T4 question is
+# whether the constraint answers 409 or a 500 when the check loses the race.
+hypotheses:
+  - id: structure-t4-module-slug
+    class: T4
+    area: structure
+    method: POST
+    endpoint: /api/v1/components/{component_id}/modules
+    provocation: >-
+      N clients post a module with the same slug into one component behind an
+      asyncio barrier
+    oracle: O4
+    expected: >-
+      exactly one 201 and the rest 409; a 500 means the unique constraint
+      reached the client as a server error instead of a conflict
+    scenario: structure_t4_modules
+    repeats: 5
+    profile: nightly

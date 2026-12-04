@@ -193,13 +193,16 @@ def test_the_cleanup_job_retains_race_artifacts_for_30_days() -> None:
 
     The artifacts live in the job's build dir and are gitignored, so nothing
     else on the runner host ever removes them; without this step the promise
-    is only a sentence in a spec.
+    is only a sentence in a spec. The step must spare `history.jsonl`
+    (TASK-0341): it is the durable register the trend is read from, and it is
+    older than 30 days by definition of being long-lived.
     """
     ci = (REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
     start = ci.index("maintenance:cleanup:")
     job = ci[start : ci.index("\nrace:hunt:", start)]
     assert "tests/race/results" in job, "cleanup job does not mention tests/race/results"
     assert "-mtime +30" in job, "cleanup job does not age out race artifacts"
+    assert "! -name history.jsonl" in job, "cleanup job would delete the durable run history"
 
 
 def test_the_promotion_criterion_is_written_down() -> None:
@@ -214,6 +217,50 @@ def test_the_promotion_criterion_is_written_down() -> None:
     assert "clean" in section and "nightly" in section, (
         "the criterion must say which profile proves the probe stable"
     )
+
+
+def test_the_order_of_states_probe_is_wired_end_to_end() -> None:
+    """TASK-0342: T8/O7 — `complete` must not land on top of a cancel.
+
+    The quality context had no probe. `POST /tasks/{id}/complete` writes the
+    status directly, while `PATCH` goes through the SPEC-0041 compare-and-set;
+    O7 needs each write to say which target it aimed at, plus one read-back.
+    """
+    from race.oracles import ORACLES
+
+    assert "O7" in ORACLES, "O7 is not registered"
+    hypotheses = (RACE_DIR / "hypotheses" / "quality.yaml").read_text(encoding="utf-8")
+    assert "quality-t8-complete-vs-cancel" in hypotheses
+    assert "class: T8" in hypotheses and "oracle: O7" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "quality_t8_complete_vs_cancel.py"
+    assert scenario.is_file(), "missing the order-of-states scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert 'check="write"' in body and 'check="readback"' in body, (
+        "O7 compares the accepted target with the read-back row"
+    )
+    assert "/complete" in body and '"status": "needs_clarification"' in body, (
+        "the probe must run both exclusive targets"
+    )
+
+
+def test_the_structure_probe_is_wired_end_to_end() -> None:
+    """TASK-0343: the structure context's first probe (`structure-t4-module-slug`).
+
+    Module slugs are unique per component; the probe has to create a component
+    first and then race N creates of the same module slug, judged by O4.
+    """
+    hypotheses = (RACE_DIR / "hypotheses" / "structure.yaml").read_text(encoding="utf-8")
+    assert "structure-t4-module-slug" in hypotheses
+    assert "class: T4" in hypotheses and "oracle: O4" in hypotheses
+
+    scenario = RACE_DIR / "scenarios" / "structure_t4_modules.py"
+    assert scenario.is_file(), "missing the module-slug scenario"
+    body = scenario.read_text(encoding="utf-8")
+    assert "/modules" in body and "Barrier(" in body, (
+        "the probe must fire the module creates together, not one by one"
+    )
+    assert "components" in body, "a module needs its component seeded first"
 
 
 def test_quality_gate_aggregates_the_race_suite() -> None:

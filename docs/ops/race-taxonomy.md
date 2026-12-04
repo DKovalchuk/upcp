@@ -17,11 +17,11 @@
 | T1 | Видимость после коммита | создать X → сразу обратиться к Y(X.id) из другого соединения | зависимый запрос 2xx | O1 | `delivery-t1-project-then-feature`, `delivery-t1-project-persisted`, `identity-t1-agent-then-token`, `identity-t1-token-then-use` |
 | T2 | Lost update | N параллельных `PATCH` **разных** полей одной строки | все принятые изменения видны в GET | O2 | `delivery-t2-project-lost-update` |
 | T3 | Write skew | взаимоисключающие переходы (A→B и B→A) одновременно | успешен только допустимый переход | O3 | `delivery-t3-claim-vs-cancel` |
-| T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug/именем | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update`, `identity-t4-agent-name` |
+| T4 | Гонка уникальности | N параллельных `POST`/`PATCH` с одним slug/именем | один 2xx, остальные 409 | O4 | `delivery-t4-project-slug`, `delivery-t4-feature-slug`, `delivery-t4-project-slug-update`, `identity-t4-agent-name`, `structure-t4-module-slug` |
 | T5 | Двойной сабмит / идемпотентность | тот же `POST` дважды (одновременно и ретраем) | один эффект, один объект | O4 | `delivery-t5-component-double-submit` |
 | T6 | Двойной claim | N параллельных `POST /tasks/{id}/claim` | один 2xx, остальные 409 | O5 | `delivery-t6-task-claim` |
 | T7 | Дедлок / порядок блокировок | два пути берут строки в разном порядке | нет 5xx/таймаутов, ответ в бюджете | — (см. §3) | — |
-| T8 | Порядок состояний | `claim`/`release`/`move` внахлёст | последовательность состояний допустима | O7 | — |
+| T8 | Порядок состояний | два перехода в разные статусы одновременно (`complete` → `done` и `PATCH` → `needs_clarification`) | принят только один, row читается принятым | O7 | `quality-t8-complete-vs-cancel` |
 | T9 | SSE/WS ordering | запись → поток событий → сразу REST | событие не опережает данные | O8 | — |
 | T10 | At-least-once / ретраи | повтор с тем же телом и `X-Request-Id` | второй эффект отсутствует | O9 | — |
 | T11 | Authz race | менять роль и читать защищённый ресурс одновременно | отзыв виден не позже следующего запроса | O10 | — |
@@ -40,7 +40,7 @@
 | O4 | при уникальном ключе успешен ровно один create (остальные 409, не 500) | ✅ |
 | O5 | при claim успешен ровно один (остальные 409) | ✅ |
 | O6 | запись, ответившая 2xx, читается по id на следующем запросе | ✅ `o6_success_then_visible` |
-| O7 | последовательность состояний допустима | — |
+| O7 | два перехода в разные статусы не оба успешны и принятый виден | ✅ `o7_exclusive_targets_are_serialised` |
 | O8 | SSE ⇒ данные доступны | — |
 | O9 | повтор не даёт второго эффекта | — |
 | O10 | отзыв прав виден не позже следующего запроса | — |
@@ -58,16 +58,17 @@ T7 остаётся без оракула до появления настоящ
 
 ## 3. Покрытие на 2026-12-04
 
-- **Реализовано 12 проб:** T1 ×4, T2 ×1, T3 ×1, T4 ×4, T5 ×1, T6 ×1 (T1 —
+- **Реализовано 14 проб:** T1 ×4, T2 ×1, T3 ×1, T4 ×5, T5 ×1, T6 ×1, T8 ×1 (T1 —
   `project-then-feature`, `project-persisted`, `identity-t1-agent-then-token`,
   `identity-t1-token-then-use`; T2 — `project-lost-update`; T3 —
-  `claim-vs-cancel`; T4 — project/feature slug + PATCH + имя агента; T5 —
-  double submit компонента; T6 — claim).
+  `claim-vs-cancel`; T4 — project/feature slug + PATCH + имя агента + slug
+  модуля; T5 — double submit компонента; T6 — claim; T8 —
+  `quality-t8-complete-vs-cancel`).
 - **Smoke гейта:** классы T1, T4, T5 (`PROFILE_CLASSES`) — все три заполнены.
   T2 и T3 живут только в nightly: промоушена в гейт не было.
 - **Пробелы по приоритету (анализ `docs/drafts/race-contour-analysis-2026-12-02.md`):**
-  T7/T8 (жизненный цикл), новые области — `structure` (slug компонента/модуля),
-  `quality` (evidence + review); оставшиеся слоты T9–T15.
+  T7 (дедлок — ждёт latency-инвариант) и T9–T15. Области `quality` (TASK-0342,
+  проба T8) и `structure` (TASK-0343, проба T4) закрыты.
 - **Перф-профиль `concurrency`** остаётся без оракула: либо получает O5, либо
   убирается в пользу контура — иначе он даёт ложное чувство покрытия.
 

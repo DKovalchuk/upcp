@@ -16,6 +16,7 @@ import app.delivery.models  # noqa: F401
 import app.projects.models  # noqa: F401
 import app.structure.models  # noqa: F401
 import pytest
+from app.delivery.lifecycle import InvalidTransition
 from app.delivery.models import Feature, Task, TaskClaim
 from app.delivery.service import TaskService, apply_status
 from app.delivery.workflow import WorkflowService
@@ -100,3 +101,45 @@ def test_a_lost_claim_leaves_no_claim_row(db_session) -> None:
         ).scalar_one()
         == 0
     )
+
+
+def test_complete_moves_in_progress_to_done(db_session) -> None:
+    """The quality gate's own "done" edge keeps working (TASK-0342)."""
+    task = _seed(db_session, status="in_progress")
+    completed = TaskService(db_session).complete(task.id)
+    db_session.flush()
+    assert completed.status == "done"
+
+
+def test_complete_refuses_done_from_ready(db_session) -> None:
+    """`done` is a lifecycle edge, not an assignment (TASK-0342).
+
+    The probe `quality-t8-complete-vs-cancel` showed `complete` writing `done`
+    from any status: a concurrent cancel was acknowledged and then overwritten.
+    """
+    task = _seed(db_session, status="ready")
+    with pytest.raises(InvalidTransition):
+        TaskService(db_session).complete(task.id)
+    db_session.flush()
+    db_session.expire_all()
+    assert db_session.get(Task, task.id).status == "ready"
+
+
+def test_complete_rejects_a_status_that_changed_under_it(db_session) -> None:
+    """The compare-and-set half: the cancel committed first (TASK-0342)."""
+    task = _seed(db_session, status="in_progress")
+    _bump_out_of_band(db_session, task.id, "cancelled")
+    with pytest.raises(Conflict, match="expected 'in_progress'"):
+        TaskService(db_session).complete(task.id)
+    db_session.flush()
+    db_session.expire_all()
+    assert db_session.get(Task, task.id).status == "cancelled"
+
+
+def test_complete_counts_its_conflict(db_session) -> None:
+    task = _seed(db_session, status="in_progress")
+    _bump_out_of_band(db_session, task.id, "cancelled")
+    before = task_status_conflicts_total.labels(path="complete")._value.get()
+    with pytest.raises(Conflict):
+        TaskService(db_session).complete(task.id)
+    assert task_status_conflicts_total.labels(path="complete")._value.get() == before + 1

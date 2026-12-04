@@ -8616,15 +8616,11 @@
           "404": {
             "description": "Task not found"
           },
+          "409": {
+            "description": "Task state changed under the request (SPEC-0041)"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "The task cannot move to done from its current status"
           }
         },
         "summary": "Mark a task as complete",
