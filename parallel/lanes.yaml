@@ -22,6 +22,13 @@ neutral:
   - tasks/**
   - docs/drafts/**
 
+# Areas where an unowned path is an ERROR, not a warning (TASK-0304). Without
+# this the whole code tree was "unowned" and the warning meant nothing: a
+# foreign edit of backend code looked exactly like a legitimate one. Extending
+# this list (frontend, tests, tooling) is a separate reviewed decision.
+must_own:
+  - backend/**
+
 lanes:
   race:
     title: "Контур охоты за гонками и конкурентные дефекты (SPEC-0036)"
@@ -99,7 +106,7 @@ lanes:
     journal: docs/ops/journal/perf.md
 
   platform:
-    title: "Процессы, роли агентов, параллельная работа, документация процесса"
+    title: "Процессы, роли агентов, параллельная работа, документация процесса, общий код `backend/**`"
     reserved: [300, 339]
     slots:
       - {range: [300, 309], tail: true}
@@ -108,7 +115,14 @@ lanes:
       - .qwen/skills/**
       - parallel/**
       - scripts/lane.py
+      # The code tree (TASK-0304): platform owns it as a folder, so any
+      # backend edit has a name. A domain lane that changes a specific file
+      # declares that file too (race: app/delivery/*, test_task_state_cas.py);
+      # co-ownership is allowed and visible — `lane check` reports both owners.
+      - backend/**
       - backend/tests/test_parallel_lanes.py
+      # Generated from backend/app — an edit here is an edit of the code tree.
+      - docs/contracts/**
       - docs/ops/parallel-work.md
       - docs/ops/merge-batches.md
       - docs/templates/**

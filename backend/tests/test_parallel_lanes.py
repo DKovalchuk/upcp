@@ -9,6 +9,7 @@ itself, so it cannot rot into a document nobody follows.
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
@@ -308,3 +309,87 @@ def test_gate_checks_ports_before_up_and_says_so() -> None:
     preflight = script.index("event=stand_port_busy")
     up = script.index("up -d db redis app frontend nginx")
     assert preflight < up, "the port preflight must run before the stack comes up"
+
+
+# TASK-0304 — the code tree used to belong to nobody: `lane check` said WARN
+# "unowned path" and the run stayed green, so a foreign edit of backend code
+# was indistinguishable from a legitimate one. `must_own` areas turn that
+# silence into an error.
+
+MUST_OWN_REGISTRY = """\
+version: 1
+must_own:
+  - backend/**
+lanes:
+  platform:
+    title: platform
+    reserved: [300, 339]
+    paths:
+      - frontend/**
+    stand: none
+    journal: docs/ops/journal/platform.md
+"""
+
+
+def _real_registry():  # noqa: ANN202
+    return load_registry(REPO_ROOT / "parallel" / "lanes.yaml")
+
+
+def test_unowned_path_inside_a_must_own_area_is_an_error(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, MUST_OWN_REGISTRY)
+    result = classify(registry, lane="platform", task_id=301, changed=["backend/app/x.py"])
+    assert not result.ok
+    assert any(
+        "backend/app/x.py" in error and "must-own area (backend/**)" in error
+        for error in result.errors
+    )
+
+
+def test_unowned_path_outside_a_must_own_area_stays_a_warning(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, MUST_OWN_REGISTRY)
+    result = classify(registry, lane="platform", task_id=301, changed=["Makefile.unknown"])
+    assert result.ok
+    assert any("unowned" in warning for warning in result.warnings)
+
+
+def test_owned_paths_inside_a_must_own_area_are_silent(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, MUST_OWN_REGISTRY)
+    result = classify(registry, lane="platform", task_id=301, changed=["frontend/src/app.tsx"])
+    assert result.ok
+    assert result.warnings == []
+
+
+def test_real_registry_declares_backend_as_must_own() -> None:
+    assert "backend/**" in _real_registry().must_own
+
+
+def test_real_registry_gives_the_backend_tree_an_owner() -> None:
+    """platform owns the folder; a domain lane names the files it changes."""
+    registry = _real_registry()
+    assert which_owns(registry, "backend/app/projects/service.py") == ["platform"]
+    assert which_owns(registry, "backend/tests/test_parallel_lanes.py") == ["platform"]
+    assert "race" in which_owns(registry, "backend/app/delivery/service.py")
+
+
+def test_every_tracked_backend_file_has_an_owner() -> None:
+    """No file under backend/** may be unowned — that is the whole point."""
+    registry = _real_registry()
+    listed = subprocess.run(
+        ["git", "ls-files", "backend"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+    if listed.returncode != 0:
+        pytest.skip("git ls-files is unavailable — cannot enumerate backend files")
+    files = [line for line in listed.stdout.splitlines() if line]
+    assert len(files) > 100, "backend/** looks empty — the guard would be vacuous"
+    assert [path for path in files if not which_owns(registry, path)] == []
+
+
+def test_a_domain_lane_may_edit_a_file_it_names_beside_the_folder_owner() -> None:
+    registry = _real_registry()
+    mine = classify(registry, lane="race", task_id=291, changed=["backend/app/delivery/service.py"])
+    assert mine.ok, mine.errors
+    foreign = classify(
+        registry, lane="perf", task_id=250, changed=["backend/app/delivery/service.py"]
+    )
+    assert not foreign.ok
+    assert any("delivery/service.py" in error for error in foreign.errors)
