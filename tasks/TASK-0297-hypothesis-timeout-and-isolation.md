@@ -79,6 +79,6 @@ SPEC-0036 §2.4 уже требует таймаут гипотезы и бюд�
 ## Closure (2026-12-04)
 
 Слито в develop (`130054a`, MR !183). Develop-пайплайн **775** (`9d728db`):
-прогон уложился целиком, `outcome` не `budget_exhausted`, ни одна из 10 проб
-не ушла в `env` по таймауту; `race=0`. Локально `tests/quality_gate tests/race`
+прогон уложился целиком, `outcome` не `budget_exhausted`, ни одна из 9 проб
+smoke не ушла в `env` по таймауту; `race=0`. Локально `tests/quality_gate tests/race`
 — **180 passed** (в т.ч. `test_isolation.py`, 7 тестов).

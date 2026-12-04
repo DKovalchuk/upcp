@@ -6,8 +6,9 @@ Milestone: M19 ✅ DONE; M20 ✅ DONE (0.22.0 bumped 2026-10-17)
 
 **Статусы задач приведены к факту, гейт на пинах зелёный (2026-12-04)**:
 develop-пайплайн **775** (`9d728db`) — `success`, `quality:gate` `exit 0`,
-`RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0 race=0`, все 10 проб
-`clean (0/5)`. Десять файлов задач получили статус `done` с блоком
+`RCs: e2e=0 e2e_fe=0 chaos=0 security=0 perf=0 race=0`, все 9 проб smoke
+`clean (0/5)` (T6 и T2 живут в nightly и в гейт не входят). Десять файлов
+задач получили статус `done` с блоком
 `## Closure` и ссылкой на этот пайплайн: TASK-0272, 0280, 0281, 0295–0299,
 0300, 0301; у 0300/0301 закрыты последние AC (`lane:check` зелёный в MR
 764/768/774 и в develop). Локально `tests/quality_gate tests/race` — **180
@@ -33,7 +34,9 @@ TASK-0302/0304 (backlog).
 accepted change is visible (4 field(s))`; мутант «запись всей строки из
 устаревшего снимка» (пауза 50 мс между чтением и записью) — `bug (5/5)` с
 именем потерянного поля. В smoke пробу не продвигали: T2 живёт в nightly.
-`tests/race`+`tests/quality_gate` — **187 passed**.
+`tests/race`+`tests/quality_gate` — **187 passed**. Develop-пайплайн **782**
+(`d4dd3a2`) — `success`, `quality:gate` `exit 0`, `RCs: … race=0`, 9 проб smoke
+`clean (0/5)`: T2 в гейт не входит, как и задумано.
 
 **Контур слит в develop и закрыл пустой слот T5 (2026-12-03)**: MR **!183**
 слит (`130054a`), контур в develop. Следом — `delivery-t5-component-double-submit`
