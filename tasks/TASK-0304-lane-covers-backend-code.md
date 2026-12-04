@@ -2,7 +2,7 @@
 
 **Spec:** — (механизм параллельной работы, TASK-0300)
 **Design:** `## Design` ниже
-**Status:** design
+**Status:** done (2026-12-04) — `backend/**` у platform, `must_own` делает немой путь ошибкой
 **Level:** standard
 **Branch:** `feature/TASK-0304-lane-covers-backend`
 **Created:** 2026-11-17
@@ -120,4 +120,48 @@ Approved: Dmitry 2026-12-04 — «Давай добивать остатки» (
   `docs/ops/parallel-work.md` §2 всё ещё перечисляет `shared` без него.
   Доки — этой дорожки: дописать `parallel/lanes.yaml` в список и строку про
   файл, которым владеют две дорожки (`tests/quality_gate/aggregate.py`
-  объявлен и в race, и в perf).
+  объявлен и в race, и в perf). — **закрыто 2026-12-04**: §2 переписан
+  (три ключа верхнего уровня, `parallel/lanes.yaml` в `shared`, абзац про
+  совладение), добавлен §2a и рецепт G.
+
+## Stage log
+
+| Дата | Шаг |
+|---|---|
+| 2026-12-04 | Red: 6 контрактов добавлены в `backend/tests/test_parallel_lanes.py`, 4 падают (нет `must_own`, нет `backend/**` у platform) |
+| 2026-12-04 | Green: `must_own` в `Registry`/`classify`, `backend/**` + `docs/contracts/**` у platform, строка `must-own` в `lane.py list` |
+| 2026-12-04 | Docs: §2 (ключи), §2a (владение кодом), §4 (чтение двух ERROR), §6 G, §7/§8 |
+| 2026-12-04 | Проверки ниже; `extra_tasks` race не тронуты |
+
+## Evidence
+
+```text
+$ python -m pytest backend/tests/test_parallel_lanes.py -q
+32 passed, 1 warning in 0.85s          # было 25 тестов, 4 из 6 новых — red
+
+$ python -m pytest backend/tests -q
+1776 passed, 530 warnings in 99.14s
+
+$ python -m ruff check scripts/lane.py backend/tests/test_parallel_lanes.py
+All checks passed!
+
+$ python scripts/lane.py check
+lane=platform branch=feature/TASK-0304-lane-covers-backend task=304 files=4 base=origin/develop
+WARN  parallel/lanes.yaml: shared file — edit only your lane's entry
+lane check: OK
+
+# чужой путь по-прежнему ошибка (perf на файле race):
+$ python scripts/lane.py check --lane perf --files backend/app/delivery/service.py
+ERROR backend/app/delivery/service.py: owned by lane(s) ['platform', 'race'], not 'perf'
+lane check: FAILED (2 error(s))
+
+# must-own ловит немой путь (реестр с суженым platform — временный файл):
+$ python scripts/lane.py --registry /tmp/task0304/narrow.yaml check --files backend/app/x.py
+ERROR backend/app/x.py: unowned path in a must-own area (backend/**) — declare it in your lane or add a folder glob to parallel/lanes.yaml
+lane check: FAILED (1 error(s))
+```
+
+Открытый вопрос, который остался спорным: `backend/**` целиком у `platform`
+делает её дефолтной дорожкой для бэкенда (конфликты при параллельных правках
+кода). Это фактическое состояние, названное явно; продуктовая дорожка со
+своим диапазоном номеров сузит глоб отдельной правкой реестра.
