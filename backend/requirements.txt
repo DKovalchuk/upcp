@@ -25,7 +25,12 @@ pytest-cov>=5.0,<8.0
 pytest-xdist>=3.5,<4.0
 ruff>=0.6,<1.0
 mypy>=1.11,<2.0
-opentelemetry-api>=1.0.0
-opentelemetry-sdk>=1.0.0
-opentelemetry-exporter-otlp-proto-grpc>=1.0.0
+# Pinned, not ranged (TASK-0308/TASK-0306): 1.46.0 turned
+# `opentelemetry.sdk._logs` into a deprecated alias that no longer re-exports
+# `LoggingHandler`, and CI resolved it between two green pipelines — the same
+# way the FastAPI/Pydantic ranges reddened `docs:contracts`. The stdlib log
+# bridge needs a migration before moving to 1.46.
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
 redis>=5.0.0
